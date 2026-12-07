@@ -686,6 +686,7 @@ public:
     static bool             sNoAlpha;
     static bool             sUseFarClip;
     static bool             sShadowRender;
+    static S32              sShadowCascade;     // sun shadow cascade being rendered, -1 outside those passes
     static bool             sDynamicLOD;
     static bool             sPickAvatar;
     static bool             sReflectionRender;

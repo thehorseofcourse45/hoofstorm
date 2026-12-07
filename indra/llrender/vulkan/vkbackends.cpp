@@ -211,6 +211,7 @@ void VulkanVertexBufferBackend::destroyStorage(VkDevice device, StorageSlabs& sl
 
 void VulkanVertexBufferBackend::recycleStorage(BufferKind kind, const BufferStorage& storage)
 {
+    if (!storage.buffer) return;    // an allocation that failed (see failedStorage) has nothing to pool or free
     // Retain only completed buffers, with a separate 64 MiB cap from in-flight renamed storage.
     // Idle pooled storage is released after kPoolIdleFrames so a quiet scene does not keep a busy scene's memory.
     if (mCtx->frameCounter >= mLastPoolTrim + 300)
@@ -305,6 +306,16 @@ VkResult VulkanVertexBufferBackend::allocateHostMemory(const VkMemoryRequirement
     return allocated;
 }
 
+// Out of memory after every recovery step: hand back storage without a buffer. Uploads to it are dropped and draws that use it are
+// skipped (the geometry is missing until the buffer is rebuilt), which beats aborting the viewer mid-session.
+VulkanVertexBufferBackend::BufferStorage VulkanVertexBufferBackend::failedStorage(BufferStorage& b, VkDeviceSize bytes, VkResult result)
+{
+    fprintf(stderr, "WARNING: vertex/index buffer (%llu bytes) not allocated, VkResult %d\n", (unsigned long long) bytes, (int) result);
+    vkDestroyBuffer(mCtx->device, b.buffer, nullptr);
+    ++mCtx->bufferAllocationFailures;
+    return BufferStorage{};
+}
+
 VulkanVertexBufferBackend::BufferStorage VulkanVertexBufferBackend::createStorage(BufferKind kind, U32 size)
 {
     const VkDeviceSize capacity = (VkDeviceSize(size) + 4095) & ~VkDeviceSize(4095);
@@ -346,8 +357,7 @@ VulkanVertexBufferBackend::BufferStorage VulkanVertexBufferBackend::createStorag
             VkMemoryRequirements slabReq = req;
             slabReq.size = StorageSlabs::kBlock;
             VkResult allocated = allocateHostMemory(slabReq, memoryType, block.memory, block.memoryType);
-            if (allocated != VK_SUCCESS) vkDestroyBuffer(mCtx->device, b.buffer, nullptr);
-            VK_CHECK(allocated);
+            if (allocated != VK_SUCCESS) return failedStorage(b, req.size, allocated);
             mSlabs->device = mCtx->device;
             ++mCtx->bufferMemoryAllocations;
             mCtx->hostBufferMemBytes += (int64_t) StorageSlabs::kBlock;
@@ -372,8 +382,7 @@ VulkanVertexBufferBackend::BufferStorage VulkanVertexBufferBackend::createStorag
     b.allocationBytes = req.size;
     uint32_t actualType = memoryType;
     VkResult allocated = allocateHostMemory(req, memoryType, b.memory, actualType);
-    if (allocated != VK_SUCCESS) vkDestroyBuffer(mCtx->device, b.buffer, nullptr);
-    VK_CHECK(allocated);
+    if (allocated != VK_SUCCESS) return failedStorage(b, req.size, allocated);
     ++mCtx->bufferMemoryAllocations;
     mCtx->hostBufferMemBytes += (int64_t) req.size;
     VK_CHECK(vkBindBufferMemory(mCtx->device, b.buffer, b.memory, 0));
@@ -478,6 +487,7 @@ void VulkanVertexBufferBackend::upload(BufferKind kind, BufferHandle handle, U32
         abort();
     }
     auto& buffer = it->second;
+    if (!buffer.buffer) return;     // its allocation failed (see failedStorage)
     dropDeviceCopy(buffer);
     buffer.uploadFrame = mCtx->frameCounter;
     const size_t len = (size_t) end - start + 1;
@@ -516,6 +526,7 @@ void VulkanVertexBufferBackend::upload(BufferKind kind, BufferHandle handle, U32
             else
             {
                 replacement = createStorage(buffer.kind, buffer.size);
+                if (!replacement.buffer) return;   // keep the current storage; this update is lost
                 mBytes += replacement.allocationBytes;
                 mRetiredBytes += replacement.allocationBytes;
             }
@@ -864,7 +875,7 @@ VulkanVertexBufferBackend::Buf& VulkanVertexBufferBackend::resolve(BufferHandle 
     }
     cache->usedFrame = mCtx->frameCounter;
     // Only buffers left alone for about two seconds: earlier, periodic buffers were dropped again by the next upload.
-    if (!cache->deviceCopy.buffer && cache->size && cache->demotions < 2 &&
+    if (cache->buffer && !cache->deviceCopy.buffer && cache->size && cache->demotions < 2 &&
         cache->uploadFrame + (120ull << cache->demotions) < mCtx->frameCounter && mDeviceBytes + cache->size <= kDeviceCap)
     {
         if (mPromotionFrame != mCtx->frameCounter) { mPromotionFrame = mCtx->frameCounter; mPromotionsThisFrame = 0; }
@@ -1076,6 +1087,7 @@ bool VulkanVertexBufferBackend::recordCommon(U32 mode, bool indexed, bool vertex
     ++mCtx->statPassDraws[{mCtx->framebuffers->getBound(), renderExtent.width, renderExtent.height, mCtx->framebuffers->colorCount()}].first;
     if (!vertexInput) { ++drawCalls; return true; }
     VkBuffer vb = resolve(mCurVB, mCurVBp).drawBuffer();
+    if (!vb) { ++mCtx->pipelineDrawsSkipped; return false; }   // allocation failed (see failedStorage)
     U32 mask = mAttribMask & ((1u << TYPE_MAX) - 1u);
     while (mask)
     {
@@ -1118,6 +1130,7 @@ void VulkanVertexBufferBackend::drawIndexed(U32 mode, U32 start, U32 end, U32 co
 
     const U32 indexSize = type == IndexType::U32 ? 4 : 2;
     Buf& ib = resolve(mCurIB, mCurIBp);
+    if (!ib.drawBuffer()) return;   // allocation failed (see failedStorage)
     const VkIndexType indexType = type == IndexType::U32 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16;
     auto& dc = mCtx->drawCache;
     if (dc.indexBuffer != ib.drawBuffer() || dc.indexType != indexType)
