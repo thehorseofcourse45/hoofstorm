@@ -150,6 +150,7 @@ set(viewer_SOURCE_FILES
     fsfloatervoicecontrols.cpp
     fsfloatervolumecontrols.cpp
     fsfloatervramusage.cpp
+    fsgithubupdater.cpp
     fsfloaterwearablefavorites.cpp
     fsfloaterwhitelisthelper.cpp
     fsjointpose.cpp
@@ -1020,6 +1021,7 @@ set(viewer_HEADER_FILES
     fsfloatervoicecontrols.h
     fsfloatervolumecontrols.h
     fsfloatervramusage.h
+    fsgithubupdater.h
     fsfloaterwearablefavorites.h
     fsfloaterwhitelisthelper.h
     fsjointpose.h
