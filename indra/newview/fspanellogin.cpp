@@ -42,6 +42,9 @@
 #if LL_VELOPACK
 #include "llvelopack.h"
 #endif
+#include "fsgithubupdater.h"
+#include "llcorehttputil.h"
+#include "llcoros.h"
 #include "llcheckboxctrl.h"
 #include "llcommandhandler.h"       // for secondlife:///app/login/
 #include "llcombobox.h"
@@ -67,6 +70,7 @@
 #include "llmediactrl.h"
 #include "llrootview.h"
 
+#include "llfloaterjoin.h"
 #include "llfloatertos.h"
 #include "lltrans.h"
 #include "llglheaders.h"
@@ -92,6 +96,9 @@ std::string FSPanelLogin::sPendingNewGridURI{};
 // Helper for converting a user name into the canonical "Firstname Lastname" form.
 // For new accounts without a last name "Resident" is added as a last name.
 static std::string canonicalize_username(const std::string& name);
+
+// Hoofstorm splash: Second Life in-world count, digits only because it is pasted into a script.
+static std::string sHoofstormInWorld;
 
 class LLLoginLocationAutoHandler : public LLCommandHandler
 {
@@ -527,6 +534,23 @@ void FSPanelLogin::reshapePanel()
     }
 }
 
+//static
+void FSPanelLogin::setCredentialFields(const std::string& username, const std::string& password)
+{
+    if (!sInstance)
+        return;
+    sInstance->getChild<LLComboBox>("username_combo")->setLabel(username);
+    sInstance->mUsernameLength = static_cast<unsigned int>(username.length());
+    sInstance->getChild<LLUICtrl>("password_edit")->setValue(password);
+    sInstance->mPasswordLength = static_cast<unsigned int>(password.length());
+    sInstance->mPasswordModified = true;
+    sInstance->updateLoginButtons();
+
+    LLUICtrl* remember_password = sInstance->getChild<LLUICtrl>("remember_check");
+    remember_password->setValue(true);
+    remember_password->setEnabled(true);
+}
+
 // static
 void FSPanelLogin::setFields(LLPointer<LLCredential> credential, bool from_startup /* = false*/)
 {
@@ -908,6 +932,58 @@ void FSPanelLogin::loadLoginPage()
         });
         login_page = LLURI(force_login_url);
     }
+    else
+    {
+        // Hoofstorm: local splash page instead of the Firestorm web splash; it also shows update status.
+        fs_github_updater_start();
+
+        // The in-world count feed sends no CORS header, so the page cannot fetch it; we fetch it and push it in.
+        static bool in_world_requested = false;
+        if (!in_world_requested)
+        {
+            in_world_requested = true;
+            LLCoros::instance().launch("HoofstormInWorldCount", []()
+            {
+                LLCore::HttpRequest::policy_t policy(LLCore::HttpRequest::DEFAULT_POLICY_ID);
+                auto adapter = std::make_shared<LLCoreHttpUtil::HttpCoroutineAdapter>("HoofstormInWorldCount", policy);
+                LLSD result = adapter->getRawAndSuspend(std::make_shared<LLCore::HttpRequest>(),
+                                                        "https://api.secondlife.com/datafeeds/homepage.txt");
+                if (!LLCoreHttpUtil::HttpCoroutineAdapter::getStatusFromLLSD(result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS]))
+                {
+                    return;
+                }
+                // The feed is alternating "key" and "value" lines.
+                const LLSD::Binary& raw = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_RAW].asBinary();
+                std::istringstream in(std::string(raw.begin(), raw.end()));
+                std::string key, value;
+                while (std::getline(in, key) && std::getline(in, value))
+                {
+                    LLStringUtil::trim(key);
+                    LLStringUtil::trim(value);
+                    if (key == "inworld" && !value.empty() && value.size() < 10 && LLStringOps::isDigit(value[0]) &&
+                        value.find_first_not_of("0123456789") == std::string::npos)
+                    {
+                        sHoofstormInWorld = value;
+                    }
+                }
+                if (sInstance)
+                {
+                    sInstance->pushInWorldCount();
+                }
+            });
+        }
+
+        std::string page = gDirUtilp->getExpandedFilename(LL_PATH_DEFAULT_SKIN, "html", "common", "hoofstorm/index.html");
+        LLStringUtil::replaceChar(page, '\\', '/');
+        std::string url = "file:///" + page + "?version=" + LLURI::escape(LLVersionInfo::getInstance()->getVersion());
+        LLMediaCtrl* web_browser = sInstance->getChild<LLMediaCtrl>("login_html");
+        web_browser->addObserver(sInstance); // navigate-complete pushes the in-world count
+        if (web_browser->getCurrentNavUrl() != url)
+        {
+            web_browser->navigateTo(url, HTTP_CONTENT_TEXT_HTML);
+        }
+        return;
+    }
 
     // Language
     params["lang"] = LLUI::getLanguage();
@@ -978,6 +1054,18 @@ void FSPanelLogin::loadLoginPage()
 
 void FSPanelLogin::handleMediaEvent(LLPluginClassMedia* /*self*/, EMediaEvent event)
 {
+    if (event == MEDIA_EVENT_NAVIGATE_COMPLETE)
+    {
+        pushInWorldCount();
+    }
+}
+
+void FSPanelLogin::pushInWorldCount()
+{
+    if (!sHoofstormInWorld.empty())
+    {
+        getChild<LLMediaCtrl>("login_html")->executeJavaScript("window.hsSetInWorld && hsSetInWorld(" + sHoofstormInWorld + ")");
+    }
 }
 
 //---------------------------------------------------------------------------
@@ -1074,21 +1162,24 @@ void FSPanelLogin::onClickConnect(void *)
 // static
 void FSPanelLogin::onClickNewAccount(void*)
 {
-    if (sInstance)
-    {
 #ifdef OPENSIM
-        LLSD grid_info;
-        LLGridManager::getInstance()->getGridData(grid_info);
+    LLSD grid_info;
+    LLGridManager::getInstance()->getGridData(grid_info);
 
-        if (LLGridManager::getInstance()->isInOpenSim() && grid_info.has(GRID_REGISTER_NEW_ACCOUNT))
+    if (LLGridManager::getInstance()->isInOpenSim())
+    {
+        if (grid_info.has(GRID_REGISTER_NEW_ACCOUNT))
+        {
             LLWeb::loadURLInternal(grid_info[GRID_REGISTER_NEW_ACCOUNT]);
-        else
-#endif // OPENSIM
-            // <FS:PP> Load Firestorm's registration page from within the viewer itself
-            // LLWeb::loadURLExternal(LLTrans::getString("create_account_url"));
-            LLWeb::loadURLInternal(LLTrans::getString("create_account_url"));
-            // </FS:PP>
+        }
     }
+    else
+#endif // OPENSIM
+        // <FS:PP> Load Firestorm's registration page from within the viewer itself
+        // LLWeb::loadURLExternal(LLTrans::getString("create_account_url"));
+        LLWeb::loadURLInternal(LLTrans::getString("create_account_url"));
+        // LLFloaterReg::showInstance("join"); // New LL account creation floater, not used by FS for now
+        // </FS:PP>
 }
 
 

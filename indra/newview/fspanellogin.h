@@ -58,6 +58,7 @@ public:
     static void setFields(LLPointer<LLCredential> credential, bool from_startup = false);
 
     static void getFields(LLPointer<LLCredential>& credential, bool& remember);
+    static void setCredentialFields(const std::string& username, const std::string& password);
 
     static bool isCredentialSet() { return sCredentialSet; }
 
@@ -78,6 +79,7 @@ public:
 
     // inherited from LLViewerMediaObserver
     /*virtual*/ void handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event);
+    void pushInWorldCount();
     static void updateServer();  // update the combo box, change the login page to the new server, clear the combo
 
     /// to be called from LLStartUp::setStartSLURL
