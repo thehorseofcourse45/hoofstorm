@@ -159,3 +159,16 @@ endif()
 if (USE_PRECOMPILED_HEADERS)
  target_precompile_headers(llrender REUSE_FROM llprecompiled)
 endif ()
+
+if (LL_TESTS)
+  include(LLAddBuildTest)
+  LL_ADD_INTEGRATION_TEST(llgltexture "" "llrender")
+  # <FS:Beq> Context-free regression tests for pooled-buffer binding and layout.
+  # Hoofstorm: disabled. The test drives LLVertexBuffer GL internals (sGLRenderBuffer, sVBOPool) that
+  # live in the GL backend (llvertexbuffer_gl.cpp) here; the same fix is ported there instead.
+  #if (LINUX AND USE_SDL_WINDOW)
+  #  LL_ADD_INTEGRATION_TEST(llvertexbuffer_pool "" "llrender")
+  #endif ()
+  # </FS:Beq>
+endif ()
+

@@ -5815,6 +5815,9 @@ void LLPipeline::renderFocusPoint()
         gGL.flush();
         gDebugProgram.unbind();
     }
+
+    // renderDoF() sets this again on frames where DoF runs, so the crosshair isn't left behind when DoF is skipped
+    sDoFEnabled = false;
 }
 // </FS:Beq>
 
@@ -7212,6 +7215,12 @@ void LLPipeline::setupHWLights()
         return;
     }
 
+    // This runs several times a frame (deferred, post deferred, lighting and probe passes),
+    // so only the first call of a frame moves the light fades forward
+    static U32 last_fade_frame = 0;
+    const F32 fade_step = last_fade_frame != gFrameCount ? gFrameIntervalSeconds.value() : 0.f;
+    last_fade_frame = gFrameCount;
+
     F32 light_scale = 1.f;
 
     if (gCubeSnapshot)
@@ -7331,12 +7340,12 @@ void LLPipeline::setupHWLights()
                 if (fade >= 0.f)
                 {
                     fade = fade / LIGHT_FADE_TIME;
-                    ((Light*) (&(*iter)))->fade += gFrameIntervalSeconds.value();
+                    ((Light*) (&(*iter)))->fade += fade_step;
                 }
                 else
                 {
                     fade = 1.f + fade / LIGHT_FADE_TIME;
-                    ((Light*) (&(*iter)))->fade -= gFrameIntervalSeconds.value();
+                    ((Light*) (&(*iter)))->fade -= fade_step;
                 }
                 fade = llclamp(fade,0.f,1.f);
                 light_color *= fade;
@@ -9585,7 +9594,7 @@ void LLPipeline::renderDoF(LLRenderTarget* src, LLRenderTarget* dst, LLRenderTar
 
             if (focus_point.isExactlyZero())
             {
-                if (LLViewerJoystick::getInstance()->getOverrideCamera() || LLPipeline::FSFocusPointFollowsPointer) // <FS:Beq/> FIRE-16728 Add free aim mouse and focus lock
+                if (gAgent.isCameraExternallyDriven() || LLPipeline::FSFocusPointFollowsPointer) // <FS:Beq/> FIRE-16728 Add free aim mouse and focus lock
                 { // focus on point under cursor
                     focus_point.set(gDebugRaycastIntersection.getF32ptr());
                 }
@@ -9861,8 +9870,7 @@ void LLPipeline::renderFinalize()
 
     // <FS:Beq> Restore shader post proc for Vignette
     LLRenderTarget* auxActiveBuffer = sourceBuffer;
-    // FSR 2: mRT->screen is render size, so the free display-size target of the pair is used
-    LLRenderTarget* auxTargetBuffer = fsr2_chain ? targetBuffer : (RenderFSAAType ? &mRT->screen : &mPostPingMap);
+    LLRenderTarget* auxTargetBuffer = targetBuffer; // also covers FSR 2, whose mRT->screen is render size
 // [RLVa:KB] - @setsphere
     if (RlvActions::hasBehaviour(RLV_BHVR_SETSPHERE))
     {

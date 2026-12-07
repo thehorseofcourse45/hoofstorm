@@ -387,10 +387,7 @@ void LLKeywords::processTokensGroup(const LLSD& tokens, std::string_view group)
                         break;
                     case LLKeywordToken::TT_FUNCTION:
                         tooltip = getAttribute("return") + " " + outer_itr->first + "(" + getArguments(arguments) + ");";
-                        // <FS:TJ> Fix crash in OpenSim when editing scripts
-                        //if (std::stod(getAttribute("energy")) >= 0)
                         if (getAttribute("energy").empty() || std::stod(getAttribute("energy")) >= 0)
-                        // </FS:TJ>
                         {
                             tooltip.append("\nEnergy: ");
                             tooltip.append(getAttribute("energy").empty() ? "0.0" : getAttribute("energy"));
@@ -399,6 +396,7 @@ void LLKeywords::processTokensGroup(const LLSD& tokens, std::string_view group)
                         {
                             tooltip += ", Sleep: " + getAttribute("sleep");
                         }
+                        break;
                     default:
                         break;
                 }
@@ -908,7 +906,6 @@ bool LLKeywords::applySegmentOpsRange(std::vector<LLTextSegmentPtr> *seg_list,
             //LLTextSegmentPtr text_segment = new LLLineBreakTextSegment(style, op.start);
             LLTextSegmentPtr text_segment = new LLLineBreakTextSegment(getDefaultStyle(editor), op.start);
             // </FS:Ansariel>
-            text_segment->setToken( 0 );
             insertSegment( *seg_list, text_segment, text_len, style, editor);
         }
         else
@@ -974,7 +971,6 @@ void LLKeywords::insertSegments(const LLWString& wtext, std::vector<LLTextSegmen
         //LLTextSegmentPtr text_segment = new LLLineBreakTextSegment(style, static_cast<S32>(pos));
         LLTextSegmentPtr text_segment = new LLLineBreakTextSegment(getDefaultStyle(editor), static_cast<S32>(pos));
         // </FS:Ansariel>
-        text_segment->setToken( cur_token );
         insertSegment( seg_list, text_segment, text_len, style, editor);
 
         seg_start = static_cast<S32>(pos) + 1;
