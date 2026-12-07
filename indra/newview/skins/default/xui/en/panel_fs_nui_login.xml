@@ -6,7 +6,7 @@
   name="panel_login"
   focus_root="true"
   background_visible="true"
-  bg_opaque_color="0.16 0.16 0.16 1"
+  bg_opaque_color="0.043 0.051 0.063 1"
   background_opaque="true"
   width="1024">
   <panel.string
@@ -50,11 +50,11 @@
       min_width="970"
       height="152">
   <icon
-    height="125"
-    width="125"
-    image_name="login_fs_logo"
-    left="0"
-    top="10"
+    height="96"
+    width="96"
+    image_name="login_hoofstorm_logo"
+    left="14"
+    top="26"
     name="sl_logo_small" />
 
     <layout_stack
@@ -65,7 +65,7 @@
       layout="topleft"
       orientation="vertical"
       top="0"
-      left_pad="10"
+      left_pad="25"
       width="685"
       height="152">
     <layout_panel
@@ -118,7 +118,7 @@
       tab_stop="false"
       control_name="FSRememberUsername"
       follows="left|top|right"
-      font="SansSerifLarge"
+      font="SansSerif"
       left="2"
       top_pad="10"
       height="18"
@@ -177,7 +177,7 @@
       control_name="RememberPassword"
       enabled_control="FSRememberUsername"
       follows="left|top|right"
-      font="SansSerifLarge"
+      font="SansSerif"
       left="2"
       height="18"
       label="Remember password"
@@ -278,7 +278,8 @@
       visible="true">
     <text
       follows="left|bottom"
-      font="SansSerifLarge"
+      font="SansSerif"
+      text_color="0.61 0.63 0.66 1"
       height="32"
       name="grid_login_text"
       valign="center"
@@ -327,7 +328,8 @@
       height="66">
     <text
       follows="right|top"
-      font="SansSerifLarge"
+      font="SansSerif"
+      text_color="0.61 0.63 0.66 1"
       halign="right"
       valign="center"
       height="32"
@@ -382,11 +384,12 @@
     </layout_stack> <!-- vert_stack -->
   <button
     follows="left|top|right"
-    image_unselected="PushButton_Login"
-    image_pressed="PushButton_Login_Pressed"
-    image_hover_unselected="PushButton_Login_Over"
+    image_unselected="PushButton_Login_Amber"
+    image_pressed="PushButton_Login_Amber_Pressed"
+    image_hover_unselected="PushButton_Login_Amber_Over"
     label="Log In"
-    label_color="White"
+    label_color="0.043 0.051 0.063 1"
+    label_color_selected="0.043 0.051 0.063 1"
     font="SansSerifLarge"
     name="connect_btn"
     width="140"
@@ -395,8 +398,8 @@
     top="25"/>
     <text
       follows="left|top|right"
-      font="SansSerifMedium"
-      text_color="EmphasisColor"
+      font="SansSerif"
+      text_color="0.61 0.63 0.66 1"
       left_delta="0"
       height="16"
       name="create_new_account_text"
@@ -406,8 +409,8 @@
     </text>
     <text
       follows="left|top|right"
-      font="SansSerifMedium"
-      text_color="EmphasisColor"
+      font="SansSerif"
+      text_color="0.61 0.63 0.66 1"
       left_delta="0"
       height="16"
       name="forgot_password_text"
