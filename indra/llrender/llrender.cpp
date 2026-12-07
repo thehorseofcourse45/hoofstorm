@@ -1963,17 +1963,10 @@ void LLRender::setLineWidth(F32 width)
 {
     gGL.flush();
 
-    // <FS:Ansariel> For for smooth line width
-    //width = llclamp(width, gGLManager.mAliasedLineRange[0], gGLManager.mAliasedLineRange[1]);
     if (!isVulkanRenderBackendActive())  // the GL line ranges are not queried under Vulkan
     {
-        if (getRenderStateBackend().isCapabilityEnabled(GL_LINE_SMOOTH))
-            width = llclamp(width, gGLManager.mSmoothLineRange[0], gGLManager.mSmoothLineRange[1]);
-        else
-            width = llclamp(width, gGLManager.mAliasedLineRange[0], gGLManager.mAliasedLineRange[1]);
+        width = llclamp(width, gGLManager.mAliasedLineRange[0], gGLManager.mAliasedLineRange[1]);
     }
-    // </FS:Ansariel>
-
     if(mLineWidth != width)
     {
         mLineWidth = width;
