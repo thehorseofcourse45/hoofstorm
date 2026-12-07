@@ -28,6 +28,7 @@
 
 #include "llfasttimer.h"
 #include "llsys.h"
+#include "lltimer.h"
 #include "llvertexbuffer.h"
 #include "llvertexbufferbackend.h"
 // #include "llrender.h"
@@ -456,10 +457,17 @@ LLVertexBuffer::LLVertexBuffer(U32 typemask)
 // NOTE: must not be LLPointer<LLVertexBuffer> to avoid breaking non-ref-counted LLVertexBuffer instances
 static std::vector<LLVertexBuffer*> sMappedBuffers;
 
+F64 LLVertexBuffer::sStatAllocMs = 0.0;
+F64 LLVertexBuffer::sStatFlushMs = 0.0;
+U64 LLVertexBuffer::sStatAllocs = 0;
+U64 LLVertexBuffer::sStatUploadBytes = 0;
+
 //static
 void LLVertexBuffer::flushBuffers()
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_VERTEX;
+    if (sMappedBuffers.empty()) return;
+    LLTimer timer;
     // must only be called from main thread
     for (auto& buffer : sMappedBuffers)
     {
@@ -468,6 +476,7 @@ void LLVertexBuffer::flushBuffers()
     }
 
     sMappedBuffers.resize(0);
+    sStatFlushMs += timer.getElapsedTimeF64() * 1000.0;
 }
 
 //static
@@ -690,8 +699,11 @@ bool LLVertexBuffer::allocateBuffer(U32 nverts, U32 nindices)
 
     bool success = true;
 
+    LLTimer timer;
     success &= updateNumVerts(nverts);
     success &= updateNumIndices(nindices);
+    sStatAllocMs += timer.getElapsedTimeF64() * 1000.0;
+    ++sStatAllocs;
 
     return success;
 }
@@ -811,6 +823,7 @@ void LLVertexBuffer::flush_vbo(BufferKind kind, U32 start, U32 end, void* data, 
     else
     {
         sBackend->upload(kind, kind == BufferKind::Vertex ? mBuffer : mIndices, start, end, data);
+        sStatUploadBytes += end - start + 1;
     }
 }
 

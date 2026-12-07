@@ -52,8 +52,16 @@ int main(int argc,char** argv)
                 check(ctx.hostBufferMemBytes.load()>before,"spill: preferred type failed, block allocated from another host-visible type");
                 vb.upload(BufferKind::Vertex,spilled,0,16,triangle);vb.free(BufferKind::Vertex,200000,spilled,spillShadow);
                 ctx.failMemoryTypes=0xFFFFFFFFu;bool threw=false;BufferHandle none;U8* noneShadow=nullptr;
-                try{vb.allocate(BufferKind::Vertex,400000,none,noneShadow);}catch(const std::exception&){threw=true;}
-                check(threw,"spill: every type failing still reports the error");ctx.failMemoryTypes=0;ctx.collectReleasedResources();
+                const auto failuresBefore=ctx.bufferAllocationFailures;
+                try{vb.allocate(BufferKind::Vertex,400000,none,noneShadow);vb.upload(BufferKind::Vertex,none,0,16,triangle);}catch(const std::exception&){threw=true;}
+                check(!threw,"every type failing: the allocation and a later upload do not abort");
+                check(ctx.bufferAllocationFailures==failuresBefore+1,"every type failing: the failed buffer is counted");
+                vb.free(BufferKind::Vertex,400000,none,noneShadow);
+                ctx.failMemoryTypes=0;ctx.collectReleasedResources();
+                BufferHandle again;U8* againShadow=nullptr;vb.allocate(BufferKind::Vertex,400000,again,againShadow);
+                vb.upload(BufferKind::Vertex,again,0,16,triangle);
+                check(ctx.bufferAllocationFailures==failuresBefore+1,"after a failure the next allocation succeeds and is not served from the freed failed one");
+                vb.free(BufferKind::Vertex,400000,again,againShadow);ctx.collectReleasedResources();
             }
             shaders.use(0);shaders.deleteProgramAndObjects(program);
         }

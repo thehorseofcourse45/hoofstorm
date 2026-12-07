@@ -390,6 +390,7 @@ bool    LLPipeline::sBakeSunlight = false;
 bool    LLPipeline::sNoAlpha = false;
 bool    LLPipeline::sUseFarClip = true;
 bool    LLPipeline::sShadowRender = false;
+S32     LLPipeline::sShadowCascade = -1;
 bool    LLPipeline::sRenderGlow = false;
 bool    LLPipeline::sReflectionRender = false;
 bool    LLPipeline::sDistortionRender = false;
@@ -3776,6 +3777,11 @@ void LLPipeline::clearRebuildDrawables()
     mShiftList.clear();
 }
 
+// postSort stage timing for the world camera (see postSort): 0 drawable rebuildGeom, 1 notifyLoadedMeshes, 2 priority rebuildGeom,
+// 3 render map, 4 delayed rebuildMesh, 5 alpha sort, 6 beacons and highlights, 7 LLVertexBuffer::flushBuffers.
+static bool sPostSortTimed = false;
+static F64 sPostSortMs[8] = {};
+
 void LLPipeline::rebuildPriorityGroups()
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_PIPELINE;
@@ -3785,6 +3791,7 @@ void LLPipeline::rebuildPriorityGroups()
     assertInitialized();
 
     gMeshRepo.notifyLoadedMeshes();
+    if (sPostSortTimed) sPostSortMs[1] += update_timer.getElapsedTimeF64() * 1000.0;
 
     mGroupQ1Locked = true;
     // Iterate through all drawables on the priority build queue,
@@ -4094,6 +4101,26 @@ void LLPipeline::stateSort(LLCamera& camera, LLCullResult &result)
     LL_PROFILE_ZONE_SCOPED_CATEGORY_PIPELINE;
     LL_PROFILE_GPU_ZONE("stateSort");
 
+    // Stage timing for the world camera, 300-frame averages in #FrameSpike#, to split the "to Display:Sky" phase.
+    // Slot 0-3 are the sun shadow cascades (renderShadow), slot 4 the world camera.
+    const S32 slot = gCubeSnapshot ? -1 : (sShadowRender ? sShadowCascade : (LLViewerCamera::sCurCameraID == LLViewerCamera::CAMERA_WORLD ? 4 : -1));
+    const bool timed = slot >= 0 && slot < 5;
+    static F64 stage_ms_all[5][7] = {};
+    static U32 stage_frames_all[5] = {}, rebuild_calls_all[5] = {};
+    F64 (&stage_ms)[7] = stage_ms_all[timed ? slot : 0];
+    U32& stage_frames = stage_frames_all[timed ? slot : 0];
+    U32& rebuild_calls = rebuild_calls_all[timed ? slot : 0];
+    LLTimer stage_timer;
+    auto mark = [&](int i) { if (timed) stage_ms[i] += stage_timer.getElapsedTimeAndResetF64() * 1000.0; };
+    auto timed_rebuild = [&](LLSpatialGroup* group)
+    {
+        if (!timed) { group->rebuildMesh(); return; }
+        LLTimer t;
+        group->rebuildMesh();
+        stage_ms[6] += t.getElapsedTimeF64() * 1000.0;
+        ++rebuild_calls;
+    };
+
     if (hasAnyRenderType(LLPipeline::RENDER_TYPE_AVATAR,
                       LLPipeline::RENDER_TYPE_CONTROL_AV,
                       LLPipeline::RENDER_TYPE_TERRAIN,
@@ -4110,6 +4137,7 @@ void LLPipeline::stateSort(LLCamera& camera, LLCullResult &result)
     //LLVertexBuffer::unbind();
 
     grabReferences(result);
+    mark(0);
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("checkOcclusionAndRebuildMesh");
     for (LLCullResult::sg_iterator iter = sCull->beginDrawableGroups(); iter != sCull->endDrawableGroups(); ++iter)
@@ -4134,11 +4162,12 @@ void LLPipeline::stateSort(LLCamera& camera, LLCullResult &result)
             }
 
             { //rebuild mesh as soon as we know it's visible
-                group->rebuildMesh();
+                timed_rebuild(group);
             }
         }
     }
     }
+    mark(1);
 
     if (LLViewerCamera::sCurCameraID == LLViewerCamera::CAMERA_WORLD && !gCubeSnapshot)
     {
@@ -4176,6 +4205,7 @@ void LLPipeline::stateSort(LLCamera& camera, LLCullResult &result)
             last_group->mLastUpdateDistance = last_group->mDistance;
         }
     }
+    mark(2);
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("StateSort: visible groups");
     for (LLCullResult::sg_iterator iter = sCull->beginVisibleGroups(); iter != sCull->endVisibleGroups(); ++iter)
@@ -4196,10 +4226,11 @@ void LLPipeline::stateSort(LLCamera& camera, LLCullResult &result)
             stateSort(group, camera);
 
             { //rebuild mesh as soon as we know it's visible
-                group->rebuildMesh();
+                timed_rebuild(group);
             }
         }
     }}
+    mark(3);
 
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_DRAWABLE("stateSort"); // LL_RECORD_BLOCK_TIME(FTM_STATESORT_DRAWABLE);
@@ -4213,8 +4244,20 @@ void LLPipeline::stateSort(LLCamera& camera, LLCullResult &result)
             }
         }
     }
+    mark(4);
 
     postSort(camera);
+    mark(5);
+
+    if (timed && ++stage_frames == 300)
+    {
+        LL_INFOS("FrameSpike") << "stateSort avg ms over 300 frames (slot " << slot << ", 4=world): reset+grab=" << stage_ms[0] / 300 << " drawable groups=" << stage_ms[1] / 300
+            << " bridges=" << stage_ms[2] / 300 << " visible groups=" << stage_ms[3] / 300 << " drawables=" << stage_ms[4] / 300
+            << " postSort=" << stage_ms[5] / 300 << " (rebuildMesh inside the two group stages=" << stage_ms[6] / 300
+            << ", calls/frame=" << rebuild_calls / 300.0 << ")" << LL_ENDL;
+        std::fill(std::begin(stage_ms), std::end(stage_ms), 0.0);
+        stage_frames = rebuild_calls = 0;
+    }
 }
 
 void LLPipeline::stateSort(LLSpatialGroup* group, LLCamera& camera)
@@ -4558,6 +4601,11 @@ void LLPipeline::postSort(LLCamera &camera)
     assertInitialized();
     sVolumeSAFrame = 0.f; //ZK LBG
 
+    sPostSortTimed = LLViewerCamera::sCurCameraID == LLViewerCamera::CAMERA_WORLD && !gCubeSnapshot;
+    static U32 timed_frames = 0;
+    LLTimer stage_timer;
+    auto mark = [&](int i) { if (sPostSortTimed) sPostSortMs[i] += stage_timer.getElapsedTimeAndResetF64() * 1000.0; };
+
     LL_PUSH_CALLSTACKS();
 
     if (!gCubeSnapshot)
@@ -4578,13 +4626,24 @@ void LLPipeline::postSort(LLCamera &camera)
         LL_PUSH_CALLSTACKS();
         // rebuild groups
         sCull->assertDrawMapsEmpty();
+        mark(0);
 
-        rebuildPriorityGroups();
+        const F64 meshes_before = sPostSortMs[1];
+        rebuildPriorityGroups();    // adds its notifyLoadedMeshes() share to sPostSortMs[1]
+        if (sPostSortTimed)
+        {
+            const F64 ms = stage_timer.getElapsedTimeAndResetF64() * 1000.0;
+            sPostSortMs[2] += ms - (sPostSortMs[1] - meshes_before);
+        }
     }
 
     LL_PUSH_CALLSTACKS();
 
     // build render map
+    static LLCachedControl<F32> shadow_min_size_setting(gSavedSettings, "FSShadowCasterMinSize", 0.5f);
+    const F32 shadow_min_size = shadow_min_size_setting;
+    static U64 shadow_groups_skipped_total = 0, shadow_groups_seen_frames = 0;
+    U32 shadow_groups_skipped = 0;
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("build render map");
     for (LLCullResult::sg_iterator i = sCull->beginVisibleGroups(); i != sCull->endVisibleGroups(); ++i)
@@ -4600,6 +4659,15 @@ void LLPipeline::postSort(LLCamera &camera)
             (RenderAutoHideSurfaceAreaLimit > 0.f &&
              group->mSurfaceArea > RenderAutoHideSurfaceAreaLimit * llmax(group->mObjectBoxSize, 10.f)))
         {
+            continue;
+        }
+
+        // Far sun shadow cascades skip groups whose whole content is small: their shadow covers a few texels. The cutoff grows
+        // with the cascade (cascade 1: min, 2: 2x min, 3: 3x min). Avatar groups are never skipped.
+        if (sShadowRender && sShadowCascade > 0 && !group->mAvatarp && shadow_min_size > 0.f
+            && group->mObjectBoxSize < shadow_min_size * (F32) sShadowCascade)
+        {
+            ++shadow_groups_skipped;
             continue;
         }
 
@@ -4667,6 +4735,17 @@ void LLPipeline::postSort(LLCamera &camera)
         }
     }
     }
+    mark(3);
+    if (sShadowRender && sShadowCascade > 0)
+    {
+        shadow_groups_skipped_total += shadow_groups_skipped;
+        if (++shadow_groups_seen_frames == 900)    // 300 frames x cascades 1-3
+        {
+            LL_INFOS("FrameSpike") << "shadow casters: groups skipped per far cascade pass over 900 passes=" << (F64) shadow_groups_skipped_total / 900.0
+                << " (FSShadowCasterMinSize=" << shadow_min_size << ")" << LL_ENDL;
+            shadow_groups_skipped_total = shadow_groups_seen_frames = 0;
+        }
+    }
 
     /*bool use_transform_feedback = gTransformPositionProgram.mProgramObject && !mMeshDirtyGroup.empty();
 
@@ -4700,6 +4779,7 @@ void LLPipeline::postSort(LLCamera &camera)
     }*/
 
     mMeshDirtyGroup.clear();
+    mark(4);
 
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("sort alpha groups");
@@ -4712,6 +4792,7 @@ void LLPipeline::postSort(LLCamera &camera)
         std::sort(sCull->beginRiggedAlphaGroups(), sCull->endRiggedAlphaGroups(), LLSpatialGroup::CompareRenderOrder());
     }
     }
+    mark(5);
 
     LL_PUSH_CALLSTACKS();
     {
@@ -4864,9 +4945,23 @@ void LLPipeline::postSort(LLCamera &camera)
         }
     }
 
+    mark(6);
     LLVertexBuffer::flushBuffers();
+    mark(7);
     // LLSpatialGroup::sNoDelete = false;
     LL_PUSH_CALLSTACKS();
+
+    if (sPostSortTimed && ++timed_frames == 300)
+    {
+        LL_INFOS("FrameSpike") << "postSort avg ms over 300 frames: drawable rebuildGeom=" << sPostSortMs[0] / 300
+            << " notifyLoadedMeshes=" << sPostSortMs[1] / 300 << " priority rebuildGeom=" << sPostSortMs[2] / 300
+            << " render map=" << sPostSortMs[3] / 300 << " delayed rebuildMesh=" << sPostSortMs[4] / 300
+            << " alpha sort=" << sPostSortMs[5] / 300 << " beacons+highlights=" << sPostSortMs[6] / 300
+            << " flushBuffers=" << sPostSortMs[7] / 300 << LL_ENDL;
+        std::fill(std::begin(sPostSortMs), std::end(sPostSortMs), 0.0);
+        timed_frames = 0;
+    }
+    sPostSortTimed = false;
 }
 
 
@@ -11351,9 +11446,25 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
 
     LLGLDepthTest depth_test(GL_TRUE, GL_TRUE, GL_LESS);
 
+    // Main-thread phase timing per sun cascade (cull, stateSort, simple+rigged, geom, alpha), averaged and logged every 300 frames.
+    static F64 phase_ms[4][5] = {};
+    static U32 phase_frames = 0;
+    LLTimer phase_timer;
+    const S32 phase_cascade = sShadowCascade;
+    S32 phase_idx = 0;
+    auto lap = [&]()
+    {
+        const F64 now = phase_timer.getElapsedTimeF64() * 1000.0;
+        if (phase_cascade >= 0 && phase_cascade < 4 && phase_idx < 5) { phase_ms[phase_cascade][phase_idx] += now; }
+        ++phase_idx;
+        phase_timer.reset();
+    };
+
     updateCull(shadow_cam, result);
+    lap();
 
     stateSort(shadow_cam, result);
+    lap();
 
     //generate shadow map
     gGL.matrixMode(LLRender::MM_PROJECTION);
@@ -11409,6 +11520,8 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
         gGL.getTexUnit(0)->enable(LLTexUnit::TT_TEXTURE);
     }
 
+    lap();
+
     if (LLPipeline::sUseOcclusion > 1)
     { // do occlusion culling against non-masked only to take advantage of hierarchical Z
         doOcclusion(shadow_cam);
@@ -11419,6 +11532,7 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
         LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("shadow geom");
         renderGeomShadow(shadow_cam);
     }
+    lap();
 
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("shadow alpha");
@@ -11500,6 +11614,18 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
             gGL.loadMatrix(gGLModelView);
             gGLLastMatrix = NULL;
         }
+    }
+
+    lap();
+    if (phase_cascade == 3 && ++phase_frames == 300)
+    {
+        for (S32 c = 0; c < 4; ++c)
+        {
+            LL_INFOS("FrameSpike") << "renderShadow avg ms c" << c << " over 300 frames: cull=" << phase_ms[c][0] / 300 << " stateSort=" << phase_ms[c][1] / 300
+                << " simple=" << phase_ms[c][2] / 300 << " geom=" << phase_ms[c][3] / 300 << " alpha=" << phase_ms[c][4] / 300 << LL_ENDL;
+            for (F64& v : phase_ms[c]) { v = 0; }
+        }
+        phase_frames = 0;
     }
 
     gDeferredShadowCubeProgram.bind();
@@ -11980,8 +12106,57 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
     }
     else
     {
+        // Cascades 1-3 can be redrawn every Nth frame, staggered (cascade 1 on frame % N == 0, 2 on 1, 3 on 2). In between, the previous
+        // shadow map is kept together with its matrices (nothing below runs for a skipped cascade), so shadows stay correct in world
+        // space and only miss changes made since. A cascade is redrawn at once when the camera or the sun has moved noticeably.
+        static LLCachedControl<U32> far_interval_setting(gSavedSettings, "FSShadowFarCascadeInterval", 2);
+        struct CascadeSnapshot { LLVector3 pos, at, light; U32 frame = 0; S32 detail = -1; bool valid = false; };
+        static CascadeSnapshot rendered[4];
+        const U32 far_interval = llclamp((U32) far_interval_setting, 1u, 4u);
+        const U32 frame_now = (U32) LLFrameTimer::getFrameCount();
+        static U32 stat_skipped = 0, stat_frames = 0;
+        static F64 cascade_ms[4] = { 0, 0, 0, 0 };
+        if (!gCubeSnapshot && ++stat_frames == 300)
+        {
+            LL_INFOS("FrameSpike") << "shadow cascades skipped per frame over 300 frames=" << stat_skipped / 300.0
+                << " (FSShadowFarCascadeInterval=" << far_interval << ")" << LL_ENDL;
+            LL_INFOS("FrameSpike") << "shadow cascade avg ms per frame over 300 frames: c0=" << cascade_ms[0] / 300 << " c1=" << cascade_ms[1] / 300
+                << " c2=" << cascade_ms[2] / 300 << " c3=" << cascade_ms[3] / 300 << LL_ENDL;
+            stat_skipped = stat_frames = 0;
+            cascade_ms[0] = cascade_ms[1] = cascade_ms[2] = cascade_ms[3] = 0;
+        }
+        // Main-thread time spent per cascade; the guard adds to cascade_ms[j] on every exit of the loop body, including continue.
+        struct CascadeTimeGuard
+        {
+            F64& acc; LLTimer t;
+            explicit CascadeTimeGuard(F64& a) : acc(a) {}
+            ~CascadeTimeGuard() { acc += t.getElapsedTimeF64() * 1000.0; }
+        };
+
         for (S32 j = 0; j < (gCubeSnapshot ? 2 : 4); j++)
         {
+            if (!gCubeSnapshot && !hasRenderDebugMask(RENDER_DEBUG_SHADOW_FRUSTA))
+            {
+                CascadeSnapshot& last = rendered[j];
+                const bool its_turn = j == 0 || far_interval <= 1 || frame_now % far_interval == (U32) (j - 1) % far_interval;
+                const bool unchanged = last.valid && last.detail == RenderShadowDetail && frame_now - last.frame <= far_interval
+                    && (camera.getOrigin() - last.pos).magVecSquared() < 1.f && camera.getAtAxis() * last.at > 0.9986f
+                    && lightDir * last.light > 0.99999f;
+                if (!its_turn && unchanged)
+                {
+                    ++stat_skipped;
+                    continue;
+                }
+                last.pos = camera.getOrigin();
+                last.at = camera.getAtAxis();
+                last.light = lightDir;
+                last.frame = frame_now;
+                last.detail = RenderShadowDetail;
+                last.valid = true;
+            }
+
+            CascadeTimeGuard cascade_guard(cascade_ms[j]);
+
             if (!hasRenderDebugMask(RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
             {
                 mShadowFrustPoints[j].clear();
@@ -12339,7 +12514,9 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
 
             {
                 static LLCullResult result[4];
+                sShadowCascade = j;
                 renderShadow(view[j], proj[j], shadow_cam, result[j], true);
+                sShadowCascade = -1;
             }
 
             mRT->shadow[j].flush();

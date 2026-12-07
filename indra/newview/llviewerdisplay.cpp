@@ -957,7 +957,19 @@ void display(bool rebuild, F32 zoom_factor, int subfield, bool for_snapshot)
                 glm::mat4 mod = get_current_modelview();
                 gGL.setViewport(0,0,512,512);
 
-                LLVOAvatar::updateImpostors();
+                {
+                    static F64 impostor_ms = 0;
+                    static U32 impostor_frames = 0;
+                    LLTimer impostor_timer;
+                    LLVOAvatar::updateImpostors();
+                    impostor_ms += impostor_timer.getElapsedTimeF64() * 1000.0;
+                    if (++impostor_frames == 300)
+                    {
+                        LL_INFOS("FrameSpike") << "updateImpostors avg ms over 300 frames=" << impostor_ms / 300 << LL_ENDL;
+                        impostor_ms = 0;
+                        impostor_frames = 0;
+                    }
+                }
 
                 set_current_projection(proj);
                 set_current_modelview(mod);
