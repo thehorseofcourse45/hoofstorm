@@ -39,6 +39,7 @@
 #include "llmemory.h"
 
 #include <chrono>
+#include <cstring>
 #include <list>
 #include <unordered_map>
 #include <vector>
@@ -50,6 +51,20 @@ U32 nhpo2(U32 v);
 static U32 sGLRenderBuffer = 0;
 static U32 sGLRenderIndices = 0;
 static U32 sLastMask = 0;
+
+// Attribute pointers actually configured on the current VAO. Port of upstream FS:Beq layout
+// tracking (and secondlife/viewer#6576): allocation/upload binds move sGLRenderBuffer without
+// setting up pointers, and pooled GL names are reused with other offsets, so a matching bound
+// name alone does not mean the pointers are right.
+static U32 sConfiguredBuffer = 0;
+static U32 sConfiguredMask = 0;
+static U32 sConfiguredOffsets[LLVertexBuffer::TYPE_MAX] = {};
+
+static void invalidate_attribute_setup()
+{
+    sConfiguredBuffer = 0;
+    sConfiguredMask = 0;
+}
 
 //============================================================================
 // Pool of reusable VertexBuffer state
@@ -108,6 +123,22 @@ static void delete_buffers(S32 count, GLuint* buffers)
 
         if (!sFreeList[idx].empty())
         {
+            // Deleting a name detaches it from the current VAO and resets its bindings to 0.
+            for (GLuint name : sFreeList[idx])
+            {
+                if (name == sConfiguredBuffer)
+                {
+                    invalidate_attribute_setup();
+                }
+                if (name == sGLRenderBuffer)
+                {
+                    sGLRenderBuffer = 0;
+                }
+                if (name == sGLRenderIndices)
+                {
+                    sGLRenderIndices = 0;
+                }
+            }
             glDeleteBuffers((GLsizei)sFreeList[idx].size(), sFreeList[idx].data());
             sFreeList[idx].resize(0);
         }
@@ -628,9 +659,14 @@ public:
         STOP_GLERROR;
         sGLRenderBuffer = 0;
         sGLRenderIndices = 0;
+        invalidate_attribute_setup();
     }
 
-    void invalidateBufferBinding() override { sGLRenderBuffer = 0; }
+    void invalidateBufferBinding() override
+    {
+        sGLRenderBuffer = 0;
+        invalidate_attribute_setup();
+    }
 
     void upload(BufferKind kind, BufferHandle handle, U32 start, U32 end, const void* data) override
     {
@@ -663,13 +699,17 @@ public:
         {
             glBindBuffer(GL_ARRAY_BUFFER, (GLuint) vb.id);
             sGLRenderBuffer = (U32) vb.id;
-
-            setup_vertex_attributes(attribMask, offsets);
         }
-        else if (sLastMask != attribMask)
+
+        // Binding and attribute pointers are separate state: set up pointers unless this exact
+        // buffer/mask/offset layout is the one last submitted. (sLastMask tracks enabled arrays only.)
+        if (sConfiguredBuffer != vb.id || sConfiguredMask != attribMask ||
+            memcmp(sConfiguredOffsets, offsets, sizeof(sConfiguredOffsets)) != 0)
         {
             setup_vertex_attributes(attribMask, offsets);
-            sLastMask = attribMask;
+            sConfiguredBuffer = (U32) vb.id;
+            sConfiguredMask = attribMask;
+            memcpy(sConfiguredOffsets, offsets, sizeof(sConfiguredOffsets));
         }
 
         if (sGLRenderIndices != ib.id)
@@ -703,6 +743,7 @@ public:
         U32 ret;
         glGenVertexArrays(1, &ret);
         glBindVertexArray(ret);
+        invalidate_attribute_setup(); // a new VAO has no configured pointers
     }
 
     void drawArraysNoInput(U32 mode, U32 first, U32 count) override

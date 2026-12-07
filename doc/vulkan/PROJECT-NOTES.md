@@ -1,5 +1,14 @@
 # Vulkan project notes
 
+## Current status: Hoofstorm login splash and GitHub auto-update, 2026-12-07
+
+- The login screen's middle area is now a local page, `skins/default/html/common/hoofstorm/index.html` (loaded by `FSPanelLogin::loadLoginPage` as a `file:///` URL with `?version=`). It shows the installed version, update status and the latest release notes from the GitHub API. `ForceLoginURL` still overrides it.
+- `fsgithubupdater.cpp`: once per session at the login screen (Windows, setting `FSHoofstormAutoUpdate`, default on) it reads `api.github.com/repos/thehorseofcourse45/hoofstorm/releases`, takes the newest non-draft release (pre-releases count) and compares the version in its `-win64.zip` asset name with `LLVersionInfo::getVersion()`. A newer zip downloads in the background with `%SystemRoot%\System32\curl.exe` to `%TEMP%\hoofstorm-update\`, then notification `HoofstormUpdateReady` offers "Restart now". The accepted restart writes `install.ps1` there, starts it detached (`autokill=false`) and quits; the script waits for the viewer PID, extracts with `tar.exe`, robocopies the zip's single top folder over the exe directory, deletes the zip and relaunches the same exe name. Errors pop up a message and leave `install.log`.
+- Release rule this creates: the asset name must stay `Hoofstorm-<major.minor.patch.build>-win64.zip` with one top folder, and the build number must grow, or clients will not see the update.
+- Splash also shows a grid row: status from `status.secondlifegrid.net/api/v2/status.json` (CORS allowed, refreshed every 5 minutes), SL time (America/Los_Angeles), and the in-world count. `api.secondlife.com/datafeeds/homepage.txt` sends no CORS header, so `FSPanelLogin::loadLoginPage` fetches it once per session and `pushInWorldCount()` calls the page's `hsSetInWorld(n)` via `executeJavaScript` (digits only), also on `MEDIA_EVENT_NAVIGATE_COMPLETE`. Background image: `background.webp` next to the page; `viewer_manifest.py` now packages `*/*/*.webp` under `html/`.
+- Login bar (`panel_fs_nui_login.xml`, default skin only): Hoofstorm logo (`login_hoofstorm_logo`), bar colour `0.043 0.051 0.063` to match the splash, muted small labels, flat amber Log In button (`PushButton_Login_Amber*`, dark label). `menu_login.xml` uses the same bar colour; the in-world menu bar is unchanged. The legacy `panel_fs_login.xml` and the Starlight skins are not restyled.
+- Checked: install script dry run on a fake zip (files replaced, extra files kept, relaunch ran); version-compare cases; GitHub API response shape. Not checked in the viewer: the update flow (needs a release newer than the running build), the in-world count push, the login bar look.
+
 ## Current status: review fixes on vulkan-texture-memory-pooling, 2026-11-21
 
 - Reviewed the two pooling commits (`fc81bf879c`, `815625d807`) and the uncommitted OOM/avatar changes. Fixed (uncommitted):

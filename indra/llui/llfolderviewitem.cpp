@@ -613,7 +613,15 @@ bool LLFolderViewItem::isRemovable()
 
 void LLFolderViewItem::destroyView()
 {
-    getRoot()->removeFromSelectionList(this);
+    LLFolderView* root = getRoot();
+    if (root)
+    {
+        root->removeFromSelectionList(this);
+        if (root->getRenameItem() == this)
+        {
+            root->cancelRenaming();
+        }
+    }
 
     if (mParentFolder)
     {
@@ -1945,15 +1953,13 @@ void LLFolderViewFolder::extractItem( LLFolderViewItem* item, bool deparent_mode
 {
     if (item->isSelected())
         getRoot()->clearSelection();
+    if (getRoot() && getRoot()->getRenameItem() == item)
+        getRoot()->cancelRenaming();
     items_t::iterator it = std::find(mItems.begin(), mItems.end(), item);
     if(it == mItems.end())
     {
-        // This is an evil downcast. However, it's only doing
-        // pointer comparison to find if (which it should be ) the
-        // item is in the container, so it's pretty safe.
-        LLFolderViewFolder* f = static_cast<LLFolderViewFolder*>(item);
         folders_t::iterator ft;
-        ft = std::find(mFolders.begin(), mFolders.end(), f);
+        ft = std::find(mFolders.begin(), mFolders.end(), item);
         if (ft != mFolders.end())
         {
             mFolders.erase(ft);

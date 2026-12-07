@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hoofstorm</title>
+<style>
+  :root {
+    --ink: #0b0d10;
+    --text: #f2f3f5;
+    --muted: rgba(242, 243, 245, 0.62);
+    --rule: rgba(242, 243, 245, 0.16);
+    --accent: #f2b233;
+    --ok: #7fd49a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--ink) url("background.webp") center 35% / cover no-repeat;
+    color: var(--text);
+    font: 14px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Readable left column over the photo; the right side stays mostly clear. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: clamp(560px, 58vw, 980px);
+    background: linear-gradient(90deg, rgba(11, 13, 16, 0.93) 0%, rgba(11, 13, 16, 0.86) 55%, rgba(11, 13, 16, 0.45) 78%, rgba(11, 13, 16, 0) 100%);
+  }
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: linear-gradient(0deg, rgba(11, 13, 16, 0.6) 0%, rgba(11, 13, 16, 0) 28%);
+    pointer-events: none;
+  }
+  main {
+    position: relative;
+    height: 100%;
+    width: min(440px, 100% - 48px);
+    margin-left: clamp(24px, 6vw, 96px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1 {
+    margin: 10px 0 0;
+    font: 700 clamp(44px, 6vw, 72px)/0.95 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    letter-spacing: -0.035em;
+  }
+  .status {
+    display: flex;
+    gap: 20px;
+    margin: 0;
+    padding: 14px 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    font-size: 12.5px;
+  }
+  .stats { margin-top: 28px; }
+  .status + .status { border-top: none; }
+  .status > div { min-width: 92px; }
+  .status dt { color: var(--muted); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .status dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; }
+  #update.ok { color: var(--ok); }
+  #update.new, #grid.warn { color: var(--accent); }
+  #grid.ok { color: var(--ok); }
+  #grid.down { color: #ff7b72; }
+  .release { margin-top: 24px; }
+  .release h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .release .date { color: var(--muted); font-size: 12px; }
+  #notes {
+    margin: 10px 0 14px;
+    color: var(--muted);
+    white-space: pre-line;
+    display: -webkit-box;
+    -webkit-line-clamp: 7;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  a { color: var(--text); font-size: 12.5px; text-decoration: none; border-bottom: 1px solid var(--rule); padding-bottom: 1px; }
+  a:hover { border-color: var(--text); }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Firestorm, rebuilt on Vulkan</div>
+  <h1>Hoofstorm</h1>
+
+  <div class="stats">
+    <dl class="status">
+      <div><dt>Installed</dt><dd id="installed">unknown</dd></div>
+      <div><dt>Updates</dt><dd id="update">Checking</dd></div>
+    </dl>
+    <dl class="status">
+      <div><dt>Grid</dt><dd id="grid">Checking</dd></div>
+      <div><dt>In-world</dt><dd id="inworld">–</dd></div>
+      <div><dt>SL time</dt><dd id="sltime">–</dd></div>
+    </dl>
+  </div>
+
+  <div class="release">
+    <h2 id="rel-name">Latest release</h2>
+    <div class="date" id="rel-date"></div>
+    <div id="notes">Loading release notes.</div>
+    <a id="rel-link" target="_external" href="https://github.com/thehorseofcourse45/hoofstorm/releases">Release notes on GitHub</a>
+  </div>
+</main>
+<script>
+  // Mirrors the viewer's check in fsgithubupdater.cpp: version comes from the zip asset name.
+  var REPO = "thehorseofcourse45/hoofstorm";
+  var installed = new URLSearchParams(location.search).get("version") || "";
+  document.getElementById("installed").textContent = installed || "unknown";
+
+  function parts(v) {
+    var m = /(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?/.exec(v || "");
+    return m ? [+m[1], +m[2], +m[3], +(m[4] || 0)] : null;
+  }
+  function newer(a, b) {
+    for (var i = 0; i < 4; i++) if (a[i] !== b[i]) return a[i] > b[i];
+    return false;
+  }
+  function setStatus(text, cls) {
+    var el = document.getElementById("update");
+    el.textContent = text;
+    el.className = cls || "";
+  }
+  // Release bodies are Markdown; show them as plain text.
+  function plain(md) {
+    return md.replace(/\r/g, "").replace(/^#+\s*/gm, "").replace(/\*\*|__|`/g, "")
+             .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^\s*[-*]\s+/gm, "· ").trim();
+  }
+
+  // Grid: status page has CORS; the in-world count comes from the viewer (hsSetInWorld) or ?inworld=.
+  window.hsSetInWorld = function (n) {
+    document.getElementById("inworld").textContent = Number(n).toLocaleString();
+  };
+  var q = new URLSearchParams(location.search).get("inworld");
+  if (q) hsSetInWorld(q);
+
+  var slTime = new Intl.DateTimeFormat(undefined, { timeZone: "America/Los_Angeles", hour: "numeric", minute: "2-digit" });
+  function tick() { document.getElementById("sltime").textContent = slTime.format(new Date()); }
+  tick();
+  setInterval(tick, 15000);
+
+  function gridStatus() {
+    var el = document.getElementById("grid");
+    fetch("https://status.secondlifegrid.net/api/v2/status.json")
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (d) {
+        var i = d.status.indicator;
+        el.textContent = i === "none" ? "Online" : i === "minor" ? "Minor issues" : i === "maintenance" ? "Maintenance" : "Major outage";
+        el.title = d.status.description;
+        el.className = i === "none" ? "ok" : i === "minor" || i === "maintenance" ? "warn" : "down";
+      })
+      .catch(function () { el.textContent = "Unknown"; el.className = ""; });
+  }
+  gridStatus();
+  setInterval(gridStatus, 300000);
+
+  fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=10")
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function (list) {
+      var rel = list.filter(function (r) { return !r.draft; })[0];
+      if (!rel) { setStatus("No releases yet"); return; }
+      var asset = (rel.assets || []).filter(function (a) { return /-win64\.zip$/.test(a.name); })[0];
+      var latest = parts(asset ? asset.name : rel.tag_name);
+      var mine = parts(installed);
+
+      document.getElementById("rel-name").textContent = rel.name || rel.tag_name;
+      document.getElementById("rel-date").textContent =
+        new Date(rel.published_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+      document.getElementById("notes").textContent = plain(rel.body || "") || "No release notes.";
+      document.getElementById("rel-link").href = rel.html_url;
+
+      if (latest && mine && newer(latest, mine)) {
+        setStatus(latest.join(".") + " downloading", "new");
+      } else {
+        setStatus("Up to date", "ok");
+      }
+    })
+    .catch(function () {
+      setStatus("Offline");
+      document.getElementById("notes").textContent = "Release notes are unavailable offline.";
+    });
+</script>
+</body>
+</html>
