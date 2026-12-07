@@ -282,6 +282,7 @@ LLFloaterScriptSearch::LLFloaterScriptSearch(LLScriptEdCore* editor_core)
     mEditorCore(editor_core)
 {
     buildFromFile("floater_script_search.xml");
+    setCanMinimize(false);
 
     sInstance = this;
 
@@ -1665,6 +1666,7 @@ void LLScriptEdCore::doSave(bool close_after_save, bool sync /*= true*/)
     }
     else
     {
+        enableSave(true); // <FS:Trish> FIRE-37113 Necessary while Lua skips the preprocessor
         if( mSaveCallback )
         {
             mSaveCallback( mUserdata, close_after_save, sync );

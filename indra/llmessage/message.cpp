@@ -82,8 +82,6 @@
 #include "llproxy.h"
 #include "llrand.h"
 
-#include "nd/ndexceptions.h" // <FS:ND/> For ndxran
-
 // Constants
 //const char* MESSAGE_LOG_FILENAME = "message.log";
 static const F32Seconds CIRCUIT_DUMP_TIMEOUT(30.f);
@@ -573,7 +571,9 @@ bool LLMessageSystem::checkMessages(LockMessageChecker&, S64 frame_count )
 
             // process the message as normal
             mIncomingCompressedSize = zeroCodeExpand(&buffer, &receive_size);
-            mCurrentRecvPacketID = ntohl(*((U32*)(&buffer[1])));
+            U32 packet_id;
+            memcpy(&packet_id, &buffer[1], sizeof(packet_id));
+            mCurrentRecvPacketID = ntohl(packet_id);
             LLHost host = getSender();
 
             const bool resetPacketId = true;
@@ -695,12 +695,15 @@ bool LLMessageSystem::checkMessages(LockMessageChecker&, S64 frame_count )
                 logValidMsg(cdp, host, recv_reliable, recv_resent, num_acks>0, recv_packet_id_checked );
 
                 // <FS:ND> Handle invalid packets by throwing an exception and a graceful continue
-
                 // valid_packet = mTemplateMessageReader->readMessage(buffer, host);
-
-                try { valid_packet = mTemplateMessageReader->readMessage(buffer, host); }
-                catch( nd::exceptions::xran &ex ) { LL_WARNS() << ex.what() << LL_ENDL; }
-
+                try
+                {
+                    valid_packet = mTemplateMessageReader->readMessage(buffer, host);
+                }
+                catch (const std::exception& ex)
+                {
+                    LL_WARNS() << ex.what() << LL_ENDL;
+                }
                 // </FS:ND>
             }
 
@@ -1045,7 +1048,9 @@ S32 LLMessageSystem::bufferInboundPacket()
     {
         const char* data = pkt.getData();
         LLCircuitData* cdp = mCircuitInfo.findCircuit(pkt.getHost());
-        TPACKETID recv_packet_id = ntohl(*((U32*)(&data[1])));
+        U32 packet_id;
+        memcpy(&packet_id, &data[1], sizeof(packet_id));
+        TPACKETID recv_packet_id = ntohl(packet_id);
 
         // Harvest piggybacked ACKs for outbound messages from the packet tail of this inbound message
         if (cdp && (data[0] & LL_ACK_FLAG))
@@ -1503,7 +1508,8 @@ S32 LLMessageSystem::sendMessage(const LLHost &host)
     cdp->nextPacketOutID();
 
     // Packet ID size is always 4
-    *((S32*)&mSendBuffer[PHL_PACKET_ID]) = htonl(cdp->getPacketOutID());
+    U32 packet_id = htonl(cdp->getPacketOutID());
+    memcpy(&mSendBuffer[PHL_PACKET_ID], &packet_id, sizeof(packet_id));
 
     // Compress the message, which will usually reduce its size.
     U8 * buf_ptr = (U8 *)mSendBuffer;
@@ -3533,7 +3539,7 @@ void LLMessageSystem::dumpPacketToLog()
     LL_WARNS("Messaging") << "Packet Size:" << mTrueReceiveSize << LL_ENDL;
     char line_buffer[256];      /* Flawfinder: ignore */
     S32 i;
-    S32 cur_line_pos = 0;
+    U32 cur_line_pos = 0;
     S32 cur_line = 0;
 
     for (i = 0; i < mTrueReceiveSize; i++)
