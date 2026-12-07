@@ -15069,6 +15069,20 @@ Reset the URL to default?
   </notification>
 
   <notification
+   icon="alertmodal.tga"
+   name="HoofstormUpdateReady"
+   type="alertmodal">
+    <unique/>
+Hoofstorm [VERSION] has been downloaded.
+
+Restart now to install it? The viewer will close, update its files and start again.
+    <usetemplate
+     name="okcancelbuttons"
+     notext="Later"
+     yestext="Restart now"/>
+  </notification>
+
+  <notification
    icon="notifytip.tga"
    name="WarnScriptedCamera"
    type="notifytip">

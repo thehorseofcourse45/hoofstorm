@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <menu_bar
+ bg_color="0.043 0.051 0.063 1"
  follows="left|top"
  height="18"
  layout="topleft"
