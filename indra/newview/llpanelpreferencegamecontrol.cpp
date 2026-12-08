@@ -146,7 +146,10 @@ namespace
     // so the icons read clearly.
     const LLFontGL* promptFontForCell()
     {
-        return LLFontGL::getFont(LLFontDescriptor("SecondLife-game-control", "Huge", 0));
+        // Firestorm loads one font set file (FSFontSettingsFile); a set without this
+        // family returns null, and scroll list cells dereference their font.
+        const LLFontGL* font = LLFontGL::getFont(LLFontDescriptor("SecondLife-game-control", "Huge", 0));
+        return font ? font : LLFontGL::getFontSansSerif();
     }
 }
 
