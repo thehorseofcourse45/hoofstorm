@@ -287,6 +287,7 @@ struct VkContext
     size_t lastCollectCount = 0;
     double pipelineCreationMs = 0;
     uint64_t bufferRenames = 0, pipelinesCreated = 0, pipelineCacheHits = 0;
+    uint64_t bufferAllocationFailures = 0;   // vertex/index buffers left without memory after every recovery step
     uint64_t bufferPromotions = 0, bufferDemotions = 0, bufferVramBytes = 0;   // vertex/index copies kept in VRAM
     // A draw whose pipeline is missing is skipped while a worker compiles it, instead of stalling the frame. Off unless the owner
     // enables it; syncPipelineScopes > 0 forces synchronous builds (benchmarks, tests that need every draw).

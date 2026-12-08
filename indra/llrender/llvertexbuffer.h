@@ -343,6 +343,10 @@ public:
     static U64 getBytesAllocated();
     static const U32 sTypeSize[TYPE_MAX];
     static U32 sVertexCount;
+
+    // Main-thread cost counters, read and reset by the rebuildGeom timing log in llvovolume.cpp.
+    static F64 sStatAllocMs, sStatFlushMs;
+    static U64 sStatAllocs, sStatUploadBytes;
 };
 
 #if LL_PROFILER_ENABLE_RENDER_DOC
