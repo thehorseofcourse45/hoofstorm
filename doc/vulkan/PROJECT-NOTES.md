@@ -1,5 +1,11 @@
 # Vulkan project notes
 
+## Current status: Preferences crash on the Game Control tab, 2026-12-08
+
+- Crash on 2026-12-07 (log `Firestorm.old`, ends 3 s after `createFont failed, no template found for SecondLife-game-control`): opening Preferences builds the Game Control panel, `promptFontForCell()` got a null `LLFontGL`, and `LLScrollListText` dereferences its font.
+- Cause: Firestorm loads one font set file (`FSFontSettingsFile`, from `Release\fonts\*.xml`), not the skin's `fonts.xml`. The source files in `indra/newview/fonts/` have the upstream `SecondLife-game-control` entry, but `Release\fonts\*.xml` dated from 2026-11-04 because the copy step after upstream merges never refreshed `fonts`. The 0.1.4 zip was made from that folder, so it likely ships the stale files too.
+- Fix: `promptFontForCell()` falls back to SansSerif when the family is missing (also covers user font sets in `user_settings\fonts`). Release font XMLs refreshed by robocopy. Not checked in the viewer.
+
 ## Current status: Hoofstorm login splash and GitHub auto-update, 2026-12-07
 
 - The login screen's middle area is now a local page, `skins/default/html/common/hoofstorm/index.html` (loaded by `FSPanelLogin::loadLoginPage` as a `file:///` URL with `?version=`). It shows the installed version, update status and the latest release notes from the GitHub API. `ForceLoginURL` still overrides it.
@@ -735,8 +741,8 @@ because NSIS is not installed. That is harmless; ignore it. Run the exe from ins
 
 - Do not use the guide's `--chan`. Set the channel with `-DVIEWER_CHANNEL:STRING=FSdev`.
 - The MSBuild viewer target is `firestorm-bin`, not `newview`.
-- Package upgrades (a changed archive in `autobuild.xml`, e.g. after an upstream merge) fail configure with WinError 123 on a path like `build-vc${AUTOBUILD_VSVER|170}-$AUTOBUILD_ADDRSIZE\packages\...`: autobuild uninstalls the old version against the unexpanded `build_directory` template. Workaround used 2026-12-07: delete the files in the old package's `manifest` from `build-vc170-64\packages` and remove its entry from `packages\installed-packages.xml` (autobuild's `llsd` module in `C:s-build-venv`), then configure again.
-- After an upstream merge, the build and even `copy_w_viewer_manifest` leave `Release\app_settings` and `Release\skins` stale. Delete `Release\copy_touched.bat` to force the manifest (fonts, DLLs), then robocopy `indra\newview\app_settings` and `skins` into `Release`.
+- Package upgrades (a changed archive in `autobuild.xml`, e.g. after an upstream merge) fail configure with WinError 123 on a path like `build-vc${AUTOBUILD_VSVER|170}-$AUTOBUILD_ADDRSIZE\packages\...`: autobuild uninstalls the old version against the unexpanded `build_directory` template. Workaround used 2026-12-07: delete the files in the old package's `manifest` from `build-vc170-64\packages` and remove its entry from `packages\installed-packages.xml` (autobuild's `llsd` module in `C:\fs-build-venv`), then configure again.
+- After an upstream merge, the build and even `copy_w_viewer_manifest` leave `Release\app_settings` and `Release\skins` stale. Delete `Release\copy_touched.bat` to force the manifest (fonts, DLLs), then robocopy `indra\newview\app_settings`, `skins` and `fonts` into `Release` (stale `fonts\*.xml` crashed Preferences, 2026-12-08).
 - Writing files to the `C:\` root is blocked for the assistant; use the repo or the scratchpad.
 - Background-task "completed (exit code 0)" notices only reflect the wrapper command. Check the log for the real result.
 - Python: only Miniconda's 3.13 works. `C:\Users\TheTaZe\AppData\Local\Programs\Python\Python313` is broken and the
