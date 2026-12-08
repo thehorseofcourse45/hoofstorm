@@ -257,6 +257,28 @@
     <real>10.0</real>
   </map>
 
+  <key>FSShadowFarCascadeInterval</key>
+  <map>
+    <key>Comment</key>
+    <string>Redraw sun shadow cascades 1-3 only every Nth frame (staggered), reusing the previous shadow map in between. The camera or sun moving noticeably forces a redraw. 1 redraws every frame (off), 4 is the maximum.</string>
+    <key>Persist</key>
+    <integer>1</integer>
+    <key>Type</key>
+    <string>U32</string>
+    <key>Value</key>
+    <integer>1</integer>
+  </map>
+  <key>FSShadowCasterMinSize</key>
+  <map>
+    <key>Comment</key>
+    <string>Far sun shadow cascades skip objects whose whole group of objects is smaller than this many meters (radius), times the cascade number (cascade 1: this value, 2: twice, 3: three times). Cuts shadow draw calls with little visible change. 0 disables.</string>
+    <key>Persist</key>
+    <integer>1</integer>
+    <key>Type</key>
+    <string>F32</string>
+    <key>Value</key>
+    <real>0.5</real>
+  </map>
   <key>FSDistantAvatarAnimPixelArea</key>
   <map>
     <key>Comment</key>

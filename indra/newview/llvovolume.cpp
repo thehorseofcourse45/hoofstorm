@@ -5929,15 +5929,40 @@ static inline void add_face(T*** list, U32* count, T* face)
     }
 }
 
+// rebuildGeom timing, averaged per frame over every 300 frames in #FrameSpike#: whole rebuildGeom, its face-list phase,
+// the face geometry fill inside genDrawInfo, plus LLVertexBuffer allocation, flush and upload counters.
+static F64 sRebuildGeomMs = 0.0, sRebuildFaceListMs = 0.0, sRebuildFillMs = 0.0;
+static U64 sRebuildGroups = 0;
+
+static void log_rebuild_geom_stats()
+{
+    static U32 window_start = LLFrameTimer::getFrameCount();
+    const U32 frames = LLFrameTimer::getFrameCount() - window_start;
+    if (frames < 300) return;
+    LL_INFOS("FrameSpike") << "rebuildGeom avg per frame over " << frames << " frames: total ms=" << sRebuildGeomMs / frames
+        << " face list ms=" << sRebuildFaceListMs / frames << " geometry fill ms=" << sRebuildFillMs / frames
+        << " groups=" << (F64) sRebuildGroups / frames << "; vertex buffers: allocs=" << (F64) LLVertexBuffer::sStatAllocs / frames
+        << " alloc ms=" << LLVertexBuffer::sStatAllocMs / frames << " flush ms=" << LLVertexBuffer::sStatFlushMs / frames
+        << " upload KiB=" << LLVertexBuffer::sStatUploadBytes / 1024.0 / frames << LL_ENDL;
+    sRebuildGeomMs = sRebuildFaceListMs = sRebuildFillMs = 0.0;
+    sRebuildGroups = 0;
+    LLVertexBuffer::sStatAllocMs = LLVertexBuffer::sStatFlushMs = 0.0;
+    LLVertexBuffer::sStatAllocs = LLVertexBuffer::sStatUploadBytes = 0;
+    window_start = LLFrameTimer::getFrameCount();
+}
+
 void LLVolumeGeometryManager::rebuildGeom(LLSpatialGroup* group)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_VOLUME;
     llassert(!gCubeSnapshot);
 
+    log_rebuild_geom_stats();
     if (group->isDead())
     {
         return;
     }
+    LLTimer rebuild_timer;
+    struct AddOnExit { LLTimer& t; ~AddOnExit() { sRebuildGeomMs += t.getElapsedTimeF64() * 1000.0; ++sRebuildGroups; } } add_on_exit{rebuild_timer};
 
     if (group->changeLOD())
     {
@@ -6010,6 +6035,7 @@ void LLVolumeGeometryManager::rebuildGeom(LLSpatialGroup* group)
     bool pelvisGotSet = false;
 #endif
 
+    LLTimer face_list_timer;
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_VOLUME("rebuildGeom - face list");
 
@@ -6418,6 +6444,7 @@ void LLVolumeGeometryManager::rebuildGeom(LLSpatialGroup* group)
             }
         }
     }
+    sRebuildFaceListMs += face_list_timer.getElapsedTimeF64() * 1000.0;
 
     //PROCESS NON-ALPHA FACES
     U32 simple_mask = LLVertexBuffer::MAP_TEXCOORD0 | LLVertexBuffer::MAP_NORMAL | LLVertexBuffer::MAP_VERTEX | LLVertexBuffer::MAP_COLOR;
@@ -6900,11 +6927,13 @@ U32 LLVolumeGeometryManager::genDrawInfo(LLSpatialGroup* group, U32 mask, LLFace
 
                     U32 te_idx = facep->getTEOffset();
 
+                    LLTimer fill_timer;
                     if (!facep->getGeometryVolume(*volume, te_idx,
                         vobj->getRelativeXform(), vobj->getRelativeXformInvTrans(), index_offset,true))
                     {
                         LL_WARNS() << "Failed to get geometry for face!" << LL_ENDL;
                     }
+                    sRebuildFillMs += fill_timer.getElapsedTimeF64() * 1000.0;
 
                     if (drawablep->isState(LLDrawable::ANIMATED_CHILD))
                     {

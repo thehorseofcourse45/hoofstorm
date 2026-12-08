@@ -163,6 +163,7 @@ private:
     U64 mPromotionFrame = 0;
     U32 mPromotionsThisFrame = 0;
     BufferStorage createStorage(BufferKind kind, U32 size);
+    BufferStorage failedStorage(BufferStorage& b, VkDeviceSize bytes, VkResult result);
     static void destroyStorage(VkDevice device, StorageSlabs& slabs, const BufferStorage& storage);
     void recycleStorage(BufferKind kind, const BufferStorage& storage);
 
