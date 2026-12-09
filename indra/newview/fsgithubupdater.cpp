@@ -21,12 +21,14 @@
 #include "llcoros.h"
 #include "lleventcoro.h"
 #include "llfile.h"
+#include "llsdjson.h"
 #include "llnotificationsutil.h"
 #include "llprocess.h"
 #include "llversioninfo.h"
 #include "llviewercontrol.h"
 
 #include <array>
+#include <boost/json.hpp>
 #include <boost/regex.hpp>
 
 namespace
@@ -134,7 +136,9 @@ void check_coro()
     auto headers = std::make_shared<LLCore::HttpHeaders>();
     headers->append(HTTP_OUT_HEADER_ACCEPT, "application/vnd.github+json");
 
-    LLSD result = adapter->getJsonAndSuspend(request, RELEASES_URL, std::make_shared<LLCore::HttpOptions>(), headers);
+    // Raw GET and our own parse: getJsonAndSuspend gave an empty release list for
+    // GitHub's (valid) response, so 0.1.4 never saw 0.1.5 (2026-12-08).
+    LLSD result = adapter->getRawAndSuspend(request, RELEASES_URL, std::make_shared<LLCore::HttpOptions>(), headers);
     LLCore::HttpStatus status = LLCoreHttpUtil::HttpCoroutineAdapter::getStatusFromLLSD(
         result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS]);
     if (!status)
@@ -143,9 +147,22 @@ void check_coro()
         return;
     }
 
+    const LLSD::Binary& raw = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_RAW].asBinary();
+    const std::string body(raw.begin(), raw.end());
+    boost::system::error_code ec;
+    const boost::json::value json = boost::json::parse(body, ec);
+    if (ec.failed())
+    {
+        LL_WARNS("Updater") << "Could not parse the release list (" << body.size() << " bytes): " << ec.message()
+                            << "; starts with: " << body.substr(0, 200) << LL_ENDL;
+        return;
+    }
+    const LLSD releases = LlsdFromJson(json);
+    LL_INFOS("Updater") << "Release list: " << releases.size() << " entries, " << body.size() << " bytes" << LL_ENDL;
+
     // Releases come newest first; take the first published one and its win64 zip.
     LLSD asset;
-    for (const LLSD& release : llsd::inArray(result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_CONTENT]))
+    for (const LLSD& release : llsd::inArray(releases))
     {
         if (release["draft"].asBoolean())
         {
