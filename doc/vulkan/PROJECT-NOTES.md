@@ -5,6 +5,8 @@
 - Crash on 2026-12-07 (log `Firestorm.old`, ends 3 s after `createFont failed, no template found for SecondLife-game-control`): opening Preferences builds the Game Control panel, `promptFontForCell()` got a null `LLFontGL`, and `LLScrollListText` dereferences its font.
 - Cause: Firestorm loads one font set file (`FSFontSettingsFile`, from `Release\fonts\*.xml`), not the skin's `fonts.xml`. The source files in `indra/newview/fonts/` have the upstream `SecondLife-game-control` entry, but `Release\fonts\*.xml` dated from 2026-11-04 because the copy step after upstream merges never refreshed `fonts`. The 0.1.4 zip was made from that folder, so it likely ships the stale files too.
 - Fix: `promptFontForCell()` falls back to SansSerif when the family is missing (also covers user font sets in `user_settings\fonts`). Release font XMLs refreshed by robocopy. Not checked in the viewer.
+- Released as pre-release `v0.1.5` (0.1.5.83550, built from `3fec57c525`, `revision`=83550). First real test of the auto-updater: run 0.1.4 and let it update.
+- Updater test failed (2026-12-08): 0.1.4 logged `No newer release than 0.1.4.83548`. GitHub answered 200 with valid gzip JSON (headers logged), but `getJsonAndSuspend` returned no `content`, so the release list was empty. Exact cause inside the JSON handler not pinned down (a standalone boost::json parse of the same body works). Fix in `fsgithubupdater.cpp`: `getRawAndSuspend` plus our own `boost::json::parse`, which logs the error and the first 200 bytes on failure. Verified in the viewer: `Release list: 7 entries, 34388 bytes`. 0.1.4 installs cannot update themselves; they need a manual install of the next release.
 
 ## Current status: Hoofstorm login splash and GitHub auto-update, 2026-12-07
 
