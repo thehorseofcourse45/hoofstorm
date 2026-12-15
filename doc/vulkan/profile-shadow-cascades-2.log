@@ -1,0 +1,175 @@
+main thread 18904: 800 samples, 3 in a wait/sleep (0%)
+
+== inclusive (share of samples containing the function)
+100.0%  LLAppViewer::doFrame
+100.0%  __scrt_common_main_seh
+100.0%  wWinMain
+100.0%  LLAppViewer::frame
+100.0%  BaseThreadInitThunk
+100.0%  RtlUserThreadStart
+ 76.9%  display
+ 37.0%  LLPipeline::generateSunShadow
+ 30.4%  LLPipeline::renderShadow
+ 22.4%  LLPipeline::stateSort
+ 16.8%  LLAppViewer::idle
+ 15.5%  LLOctreeTraveler<LLViewerOctreeEntry,LLPointer<LLViewerOctreeEntry> >::traverse
+ 11.0%  LLPipeline::postSort
+  9.6%  LLPipeline::updateCull
+  9.4%  LLViewerObjectList::update
+  9.0%  LLViewerOctreeCull::traverse
+  8.9%  LLSpatialPartition::cull
+  8.9%  LLPipeline::renderGeomDeferred
+  8.1%  LLPipeline::renderDeferredLighting
+  7.4%  LLPipeline::renderGeomPostDeferred
+  6.6%  LLPipeline::getVisiblePointCloud
+  6.5%  LLOctreeCullVisExtents::traverse
+  6.5%  LLSpatialPartition::getVisibleExtents
+  5.1%  LLPipeline::markVisible
+  5.0%  LLDrawPoolAlpha::renderPostDeferred
+  4.8%  LLVOAvatar::idleUpdate
+  4.6%  LLDrawPoolAlpha::renderAlpha
+  4.6%  LLDrawPoolAlpha::forwardRender
+  4.5%  LLRenderPass::pushBatch
+  4.5%  LLPipeline::renderObjects
+  4.4%  LLSpatialGroup::rebuildGeom
+  4.2%  LLPipeline::rebuildPriorityGroups
+  4.2%  LLOcclusionCullingGroup::checkOcclusion
+  4.1%  LLRenderPass::pushBatches
+  4.1%  SleepEx
+  4.1%  RtlDelayExecution
+  4.1%  ZwDelayExecution
+  4.0%  render_ui
+  3.9%  LLTexUnit::bindFast
+  3.9%  memmove
+  3.9%  LLVOAvatar::flushDeferredMotions
+  3.6%  rt::Thread::append
+  3.6%  LLSpatialBridge::setVisible
+  3.5%  LLOctreeCull::earlyFail
+  3.5%  LLTreeNode<LLViewerOctreeEntry>::getListener
+  3.1%  LLVOAvatar::updateCharacter
+  3.0%  LLDrawPoolMaterials::renderDeferred
+  2.9%  LLVertexBuffer::setBuffer
+  2.9%  LLMotionController::updateMotions
+  2.9%  LLViewerOctreeCull::visit
+  2.8%  LLPipeline::renderMaskedObjects
+  2.8%  LLOctreeCullVisExtents::earlyFail
+  2.6%  LLParticlePartition::rebuildGeom
+  2.6%  LLPipeline::markNotCulled
+  2.5%  LLVOAvatar::idleUpdateMisc
+  2.5%  LLVertexBuffer::drawRange
+  2.5%  LLViewerPartSim::updateSimulation
+  2.4%  LLMotionController::updateMotionsByType
+  2.4%  LLVOAvatar::updateSkinInfoMatrixPalette
+  2.2%  LLRenderPass::pushMaskBatches
+  2.2%  LLViewerTextureList::updateImages
+  2.2%  LLRenderPass::pushUntexturedRiggedBatches
+  2.2%  LLPipeline::renderGeomShadow
+  2.1%  LLVOAvatar::renderSkinned
+  2.0%  LLViewerTextureList::updateImagesFetchTextures
+  2.0%  LLOctreeMarkNotCulled::traverse
+  2.0%  LLPipeline::updateGeom
+  2.0%  LLDrawPoolAvatar::renderShadow
+  1.9%  LLViewerTextureList::updateImageDecodePriority
+  1.8%  LLPipeline::doOcclusion
+
+== self (first C++ frame of each sample)
+  5.8%  LLPipeline::postSort
+  4.2%  LLAppViewer::doFrame
+  3.6%  rt::Thread::append
+  3.5%  LLTreeNode<LLViewerOctreeEntry>::getListener
+  3.0%  LLTexUnit::bindFast
+  2.8%  LLOctreeCullVisExtents::earlyFail
+  2.6%  LLOcclusionCullingGroup::checkOcclusion
+  2.0%  LLViewerOctreeCull::traverse
+  2.0%  LLPipeline::stateSort
+  1.8%  LLOctreeCull::earlyFail
+  1.4%  LLPipeline::markNotCulled
+  1.4%  LLJoint::touch
+  1.2%  LLOctreeCullVisExtents::traverse
+  1.1%  LLPipeline::markVisible
+  1.1%  rt::VertexProxy::setBuffers
+  1.1%  LLParticlePartition::addGeometryCount
+  1.1%  LLSpatialBridge::setVisible
+  1.1%  std::_Hash<std::_Umap_traits<unsigned __int64,LLVOAvatar::MatrixPaletteCache,std::_Uhash_compare<unsigned __int64,std::hash<unsigned __int64>,std::equ
+  1.1%  LLVertexBuffer::setBuffer
+  1.0%  rt::ShaderProxy::uniformMatrix3x4fv
+  1.0%  LLSpatialPartition::calcDistance
+  1.0%  LLViewerPartGroup::updateParticles
+  0.9%  LLRenderPass::pushBatch
+  0.9%  LLViewerTextureList::updateImageDecodePriority
+  0.8%  LLRenderPass::pushBatches
+  0.8%  LLVOAvatar::idleUpdateMisc
+  0.8%  LLVOPartGroup::updateGeometry
+  0.8%  VulkanQueryBackend::read
+  0.8%  LLVertexBuffer::flush_vbo
+  0.8%  VulkanQueryBackend::object
+  0.6%  LLDrawPoolAlpha::renderAlpha
+  0.6%  LLKeyframeMotion::RotationCurve::getValue
+  0.6%  LLVOVolume::getLightRadius
+  0.6%  LLAvatarJoint::updateLOD
+  0.6%  LLFontGL::render
+  0.6%  LLCamera::AABBInFrustum
+  0.5%  LLOcclusionCullingGroup::doOcclusion
+  0.5%  LLFace::setSize
+  0.5%  std::_Tree<std::_Tmap_traits<LLTextureKey,LLPointer<LLViewerFetchedTexture>,std::less<LLTextureKey>,std::allocator<std::pair<LLTextureKey const ,LLPoi
+  0.5%  LLGLSLShader::uniform_value_map_t::find
+
+== stacks through renderShadow
+  3.5%  LLPipeline::postSort < LLPipeline::stateSort < LLPipeline::renderShadow < LLPipeline::generateSunShadow < display < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  1.5%  LLOctreeCull::earlyFail < LLViewerOctreeCull::traverse < LLOctreeTraveler<LLViewerOctreeEntry,LLPointer<LLViewerOctre < LLViewerOctreeCull::traverse < LLOctreeTraveler<LLViewerOctreeEntry,LLPointer<LLViewerOctre < LLViewerOctreeCull::traverse < LLOctreeTraveler<LLViewerOctreeEntry,LLPointer<LLViewerOctre < LLViewerOctreeCull::traverse < LLOctreeTraveler<LLViewerOctreeEntry,LLPointer<LLViewerOctre < LLViewerOctreeCull::traverse < LLOctreeTraveler<LLViewerOctreeEntry,LLPointer<LLViewerOctre < LLViewerOctreeCull::traverse < LLOctreeTraveler<LLViewerOctreeEntry,LLPointer<LLViewerOctre < LLViewerOctreeCull::traverse
+  1.1%  LLParticlePartition::addGeometryCount < LLParticlePartition::rebuildGeom < LLSpatialGroup::rebuildGeom < LLPipeline::rebuildPriorityGroups < LLPipeline::postSort < LLPipeline::stateSort < LLPipeline::renderShadow < LLPipeline::generateSunShadow < display < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk
+  1.1%  LLSpatialBridge::setVisible < LLPipeline::markVisible < LLPipeline::stateSort < LLPipeline::renderShadow < LLPipeline::generateSunShadow < display < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  0.8%  LLPipeline::markVisible < LLPipeline::stateSort < LLPipeline::renderShadow < LLPipeline::generateSunShadow < display < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  0.8%  LLPipeline::markNotCulled < LLViewerOctreeCull::visit < LLOctreeTraveler<LLViewerOctreeEntry,LLPointer<LLViewerOctre < LLViewerOctreeCull::traverse < LLOctreeTraveler<LLViewerOctreeEntry,LLPointer<LLViewerOctre < LLViewerOctreeCull::traverse < LLOctreeTraveler<LLViewerOctreeEntry,LLPointer<LLViewerOctre < LLViewerOctreeCull::traverse < LLOctreeTraveler<LLViewerOctreeEntry,LLPointer<LLViewerOctre < LLViewerOctreeCull::traverse < LLOctreeTraveler<LLViewerOctreeEntry,LLPointer<LLViewerOctre < LLViewerOctreeCull::traverse < LLOctreeTraveler<LLViewerOctreeEntry,LLPointer<LLViewerOctre < LLViewerOctreeCull::traverse
+  0.8%  LLPipeline::stateSort < LLPipeline::renderShadow < LLPipeline::generateSunShadow < display < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  0.6%  LLRenderPass::pushBatches < LLPipeline::renderObjects < LLPipeline::renderShadow < LLPipeline::generateSunShadow < display < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+
+== 1 below renderShadow
+ 14.4%  LLPipeline::stateSort
+  4.5%  LLPipeline::renderObjects
+  4.5%  LLPipeline::updateCull
+  2.8%  LLPipeline::renderMaskedObjects
+  1.9%  LLVOAvatar::renderSkinned
+  1.0%  LLPipeline::renderAlphaObjects
+  0.2%  LLRenderPass::pushUntexturedRiggedGLTFBatches
+  0.2%  LLRenderPass::pushGLTFBatches
+  0.2%  LLPipeline::renderGeomShadow
+  0.1%  LLGLSLShader::uniform1f
+  0.1%  LLRenderPass::pushMaskBatches
+  0.1%  LLVOAvatar::isImpostor
+  0.1%  LLRender::diffuseColor4f
+  0.1%  rt::VertexProxy::unbind
+
+== 2 below renderShadow
+  8.6%  LLPipeline::postSort
+  4.4%  LLSpatialPartition::cull
+  3.8%  LLPipeline::markVisible
+  2.2%  LLRenderPass::pushBatches
+  2.2%  LLRenderPass::pushUntexturedRiggedBatches
+  1.9%  LLRenderPass::pushMaskBatches
+  1.4%  LLVOAvatar::updateMeshData
+  0.9%  LLRenderPass::pushRiggedMaskBatches
+  0.9%  LLRenderPass::pushBatch
+  0.2%  LLPipeline::stateSort
+  0.2%  LLOcclusionCullingGroup::checkOcclusion
+  0.2%  LLSpatialGroup::changeLOD
+  0.2%  LLViewerJoint::render
+  0.2%  LLTimer::LLTimer
+  0.2%  LLGLState::~LLGLState
+
+== 3 below renderShadow
+  4.4%  LLViewerOctreeCull::traverse
+  4.2%  LLPipeline::rebuildPriorityGroups
+  2.8%  LLSpatialBridge::setVisible
+  1.6%  LLRenderPass::pushBatch
+  1.5%  LLVOAvatar::updateSkinInfoMatrixPalette
+  1.0%  LLVertexBuffer::setBuffer
+  0.9%  LLGLSLShader::uniformMatrix3x4fv
+  0.9%  LLVertexBuffer::drawRange
+  0.8%  LLVertexBuffer::unmapBuffer
+  0.6%  LLTexUnit::bindFast
+  0.4%  LLAvatarJoint::updateFaceData
+  0.4%  LLCullResult::pushDrawInfo
+  0.2%  LLVertexBuffer::flushBuffers
+  0.2%  RtlQueryPerformanceCounter
+  0.1%  LLVOVolume::isAttachment
