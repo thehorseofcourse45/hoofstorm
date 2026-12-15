@@ -5930,7 +5930,7 @@ static inline void add_face(T*** list, U32* count, T* face)
 }
 
 // rebuildGeom timing, averaged per frame over every 300 frames in #FrameSpike#: whole rebuildGeom, its face-list phase,
-// the face geometry fill inside genDrawInfo, plus LLVertexBuffer allocation, flush and upload counters.
+// face processing inside genDrawInfo, plus LLVertexBuffer allocation, flush and upload counters.
 static F64 sRebuildGeomMs = 0.0, sRebuildFaceListMs = 0.0, sRebuildFillMs = 0.0;
 static U64 sRebuildGroups = 0;
 
@@ -5940,7 +5940,7 @@ static void log_rebuild_geom_stats()
     const U32 frames = LLFrameTimer::getFrameCount() - window_start;
     if (frames < 300) return;
     LL_INFOS("FrameSpike") << "rebuildGeom avg per frame over " << frames << " frames: total ms=" << sRebuildGeomMs / frames
-        << " face list ms=" << sRebuildFaceListMs / frames << " geometry fill ms=" << sRebuildFillMs / frames
+        << " face list ms=" << sRebuildFaceListMs / frames << " face processing ms=" << sRebuildFillMs / frames
         << " groups=" << (F64) sRebuildGroups / frames << "; vertex buffers: allocs=" << (F64) LLVertexBuffer::sStatAllocs / frames
         << " alloc ms=" << LLVertexBuffer::sStatAllocMs / frames << " flush ms=" << LLVertexBuffer::sStatFlushMs / frames
         << " upload KiB=" << LLVertexBuffer::sStatUploadBytes / 1024.0 / frames << LL_ENDL;
@@ -6535,10 +6535,7 @@ void LLVolumeGeometryManager::rebuildMesh(LLSpatialGroup* group)
 
             group->mBuilt = 1.f;
 
-            static std::vector<LLVertexBuffer*> locked_buffer;
-            locked_buffer.resize(0);
-
-            U32 buffer_count = 0;
+            std::vector<LLVertexBuffer*> rebuilt_buffers;
 
             for (LLSpatialGroup::element_iter drawable_iter = group->getDataBegin(); drawable_iter != group->getDataEnd(); ++drawable_iter)
             {
@@ -6570,6 +6567,7 @@ void LLVolumeGeometryManager::rebuildMesh(LLSpatialGroup* group)
                             LLVertexBuffer* buff = face->getVertexBuffer();
                             if (buff)
                             {
+                                rebuilt_buffers.push_back(buff);
                                 if (!face->getGeometryVolume(*volume, // volume
                                     face->getTEOffset(),              // face_index
                                     vobj->getRelativeXform(),         // mat_vert_in
@@ -6597,7 +6595,8 @@ void LLVolumeGeometryManager::rebuildMesh(LLSpatialGroup* group)
 
             {
                 LL_PROFILE_ZONE_NAMED_CATEGORY_VOLUME("rebuildMesh - flush");
-                LLVertexBuffer::flushBuffers();
+                // Flush only this group's buffers; other mapped buffers stay pending for the caller's flush.
+                LLVertexBuffer::flushBuffers(rebuilt_buffers);
             }
 
             group->clearState(LLSpatialGroup::MESH_DIRTY | LLSpatialGroup::NEW_DRAWINFO);
@@ -6888,6 +6887,7 @@ U32 LLVolumeGeometryManager::genDrawInfo(LLSpatialGroup* group, U32 mask, LLFace
 
         U32 indices_index = 0;
         U16 index_offset = 0;
+        LLTimer face_processing_timer;
 
         while (face_iter < i)
         {
@@ -6927,13 +6927,11 @@ U32 LLVolumeGeometryManager::genDrawInfo(LLSpatialGroup* group, U32 mask, LLFace
 
                     U32 te_idx = facep->getTEOffset();
 
-                    LLTimer fill_timer;
                     if (!facep->getGeometryVolume(*volume, te_idx,
                         vobj->getRelativeXform(), vobj->getRelativeXformInvTrans(), index_offset,true))
                     {
                         LL_WARNS() << "Failed to get geometry for face!" << LL_ENDL;
                     }
-                    sRebuildFillMs += fill_timer.getElapsedTimeF64() * 1000.0;
 
                     if (drawablep->isState(LLDrawable::ANIMATED_CHILD))
                     {
@@ -7293,6 +7291,7 @@ U32 LLVolumeGeometryManager::genDrawInfo(LLSpatialGroup* group, U32 mask, LLFace
 
             ++face_iter;
         }
+        sRebuildFillMs += face_processing_timer.getElapsedTimeF64() * 1000.0;
     }
 
     group->mBufferMap[mask].clear();
