@@ -3794,17 +3794,32 @@ void LLPipeline::rebuildPriorityGroups()
     if (sPostSortTimed) sPostSortMs[1] += update_timer.getElapsedTimeF64() * 1000.0;
 
     mGroupQ1Locked = true;
-    // Iterate through all drawables on the priority build queue,
-    for (LLSpatialGroup::sg_vector_t::iterator iter = mGroupQ1.begin();
-         iter != mGroupQ1.end(); ++iter)
+    // Limit rebuild bursts during scene churn; visible dirty groups are rebuilt before their render map is submitted.
+    constexpr F64 kRebuildBudgetMs = 4.0;
+    LLTimer rebuild_timer;
+    LLSpatialGroup::sg_vector_t remaining;
+    auto iter = mGroupQ1.begin();
+    for (; iter != mGroupQ1.end(); ++iter)
     {
         LLSpatialGroup* group = *iter;
+        if (!group || group->isDead())
+        {
+            if (group) group->clearState(LLSpatialGroup::IN_BUILD_Q1);
+            continue;
+        }
+
         group->rebuildGeom();
         group->clearState(LLSpatialGroup::IN_BUILD_Q1);
+        if (rebuild_timer.getElapsedTimeF64() * 1000.0 >= kRebuildBudgetMs)
+        {
+            ++iter;
+            break;
+        }
     }
 
+    remaining.insert(remaining.end(), iter, mGroupQ1.end());
     mGroupSaveQ1 = mGroupQ1;
-    mGroupQ1.clear();
+    mGroupQ1.swap(remaining);
     mGroupQ1Locked = false;
 
 }
@@ -4627,20 +4642,12 @@ void LLPipeline::postSort(LLCamera &camera)
         // rebuild groups
         sCull->assertDrawMapsEmpty();
         mark(0);
-
-        const F64 meshes_before = sPostSortMs[1];
-        rebuildPriorityGroups();    // adds its notifyLoadedMeshes() share to sPostSortMs[1]
-        if (sPostSortTimed)
-        {
-            const F64 ms = stage_timer.getElapsedTimeAndResetF64() * 1000.0;
-            sPostSortMs[2] += ms - (sPostSortMs[1] - meshes_before);
-        }
     }
 
     LL_PUSH_CALLSTACKS();
 
     // build render map
-    static LLCachedControl<F32> shadow_min_size_setting(gSavedSettings, "FSShadowCasterMinSize", 0.5f);
+    static LLCachedControl<F32> shadow_min_size_setting(gSavedSettings, "FSShadowCasterMinSize", 2.0f);
     const F32 shadow_min_size = shadow_min_size_setting;
     static U64 shadow_groups_skipped_total = 0, shadow_groups_seen_frames = 0;
     U32 shadow_groups_skipped = 0;
@@ -11410,6 +11417,10 @@ static LLTrace::BlockTimerStatHandle FTM_SHADOW_ALPHA_TREE("Alpha Tree");
 static LLTrace::BlockTimerStatHandle FTM_SHADOW_ALPHA_GRASS("Alpha Grass");
 static LLTrace::BlockTimerStatHandle FTM_SHADOW_FULLBRIGHT_ALPHA_MASKED("Fullbright Alpha Masked");
 
+// Main-thread phase timing per sun cascade (cull, stateSort, simple+rigged, geom, alpha), averaged and logged every 300 frames from generateSunShadow.
+static F64 sShadowPhaseMs[4][5] = {};
+static U32 sShadowPhaseFrames = 0;
+
 void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCamera& shadow_cam, LLCullResult& result, bool depth_clamp)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_PIPELINE; //LL_RECORD_BLOCK_TIME(FTM_SHADOW_RENDER);
@@ -11446,16 +11457,13 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
 
     LLGLDepthTest depth_test(GL_TRUE, GL_TRUE, GL_LESS);
 
-    // Main-thread phase timing per sun cascade (cull, stateSort, simple+rigged, geom, alpha), averaged and logged every 300 frames.
-    static F64 phase_ms[4][5] = {};
-    static U32 phase_frames = 0;
     LLTimer phase_timer;
     const S32 phase_cascade = sShadowCascade;
     S32 phase_idx = 0;
     auto lap = [&]()
     {
         const F64 now = phase_timer.getElapsedTimeF64() * 1000.0;
-        if (phase_cascade >= 0 && phase_cascade < 4 && phase_idx < 5) { phase_ms[phase_cascade][phase_idx] += now; }
+        if (!gCubeSnapshot && phase_cascade >= 0 && phase_cascade < 4 && phase_idx < 5) { sShadowPhaseMs[phase_cascade][phase_idx] += now; }
         ++phase_idx;
         phase_timer.reset();
     };
@@ -11617,16 +11625,6 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
     }
 
     lap();
-    if (phase_cascade == 3 && ++phase_frames == 300)
-    {
-        for (S32 c = 0; c < 4; ++c)
-        {
-            LL_INFOS("FrameSpike") << "renderShadow avg ms c" << c << " over 300 frames: cull=" << phase_ms[c][0] / 300 << " stateSort=" << phase_ms[c][1] / 300
-                << " simple=" << phase_ms[c][2] / 300 << " geom=" << phase_ms[c][3] / 300 << " alpha=" << phase_ms[c][4] / 300 << LL_ENDL;
-            for (F64& v : phase_ms[c]) { v = 0; }
-        }
-        phase_frames = 0;
-    }
 
     gDeferredShadowCubeProgram.bind();
     gGLLastMatrix = NULL;
@@ -11876,6 +11874,15 @@ public:
 
 void LLPipeline::generateSunShadow(LLCamera& camera)
 {
+    // Rebuild dirty priority groups once per frame before the sun cascades, so the shadow passes see fresh geometry.
+    static U64 sPriorityRebuildFrame = ~0ULL;
+    const U64 rebuild_frame = LLFrameTimer::getFrameCount();
+    if (!gCubeSnapshot && sPriorityRebuildFrame != rebuild_frame)
+    {
+        sPriorityRebuildFrame = rebuild_frame;
+        rebuildPriorityGroups();
+    }
+
     if (!sRenderDeferred || RenderShadowDetail <= 0)
     {
         return;
@@ -12109,7 +12116,7 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
         // Cascades 1-3 can be redrawn every Nth frame, staggered (cascade 1 on frame % N == 0, 2 on 1, 3 on 2). In between, the previous
         // shadow map is kept together with its matrices (nothing below runs for a skipped cascade), so shadows stay correct in world
         // space and only miss changes made since. A cascade is redrawn at once when the camera or the sun has moved noticeably.
-        static LLCachedControl<U32> far_interval_setting(gSavedSettings, "FSShadowFarCascadeInterval", 2);
+        static LLCachedControl<U32> far_interval_setting(gSavedSettings, "FSShadowFarCascadeInterval", 1);
         struct CascadeSnapshot { LLVector3 pos, at, light; U32 frame = 0; S32 detail = -1; bool valid = false; };
         static CascadeSnapshot rendered[4];
         const U32 far_interval = llclamp((U32) far_interval_setting, 1u, 4u);
@@ -12207,8 +12214,8 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
 
             std::vector<LLVector3> fp;
 
-            if (!gPipeline.getVisiblePointCloud(shadow_cam, min, max, fp, lightDir)
-                || j > RenderShadowSplits)
+            if (j > RenderShadowSplits
+                || !gPipeline.getVisiblePointCloud(shadow_cam, min, max, fp, lightDir))
             {
                 //no possible shadow receivers
                 if (!gPipeline.hasRenderDebugMask(LLPipeline::RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
@@ -12525,6 +12532,17 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
             {
                 mShadowCamera[j+4] = shadow_cam;
             }
+        }
+
+        if (!gCubeSnapshot && ++sShadowPhaseFrames == 300)
+        {
+            for (S32 c = 0; c < 4; ++c)
+            {
+                LL_INFOS("FrameSpike") << "renderShadow avg ms c" << c << " over 300 frames: cull=" << sShadowPhaseMs[c][0] / 300 << " stateSort=" << sShadowPhaseMs[c][1] / 300
+                    << " simple=" << sShadowPhaseMs[c][2] / 300 << " geom=" << sShadowPhaseMs[c][3] / 300 << " alpha=" << sShadowPhaseMs[c][4] / 300 << LL_ENDL;
+                for (F64& v : sShadowPhaseMs[c]) { v = 0; }
+            }
+            sShadowPhaseFrames = 0;
         }
     }
 

@@ -40,6 +40,8 @@
 #include "llmemory.h"
 #include "llapp.h"
 #include "llrenderbackend.h"
+#include <algorithm>
+#include <functional>
 #include <glm/gtc/type_ptr.hpp>
 
 //Next Highest Power Of Two
@@ -476,6 +478,34 @@ void LLVertexBuffer::flushBuffers()
     }
 
     sMappedBuffers.resize(0);
+    sStatFlushMs += timer.getElapsedTimeF64() * 1000.0;
+}
+
+//static
+void LLVertexBuffer::flushBuffers(const std::vector<LLVertexBuffer*>& buffers)
+{
+    if (buffers.empty() || sMappedBuffers.empty()) return;
+
+    std::vector<LLVertexBuffer*> wanted(buffers);
+    std::sort(wanted.begin(), wanted.end(), std::less<LLVertexBuffer*>());
+    wanted.erase(std::unique(wanted.begin(), wanted.end()), wanted.end());
+
+    LLTimer timer;
+    size_t kept = 0;
+    for (size_t i = 0; i < sMappedBuffers.size(); ++i)
+    {
+        LLVertexBuffer* buffer = sMappedBuffers[i];
+        if (std::binary_search(wanted.begin(), wanted.end(), buffer, std::less<LLVertexBuffer*>()))
+        {
+            buffer->_unmapBuffer();
+            buffer->mMapped = false;
+        }
+        else
+        {
+            sMappedBuffers[kept++] = buffer;
+        }
+    }
+    sMappedBuffers.resize(kept);
     sStatFlushMs += timer.getElapsedTimeF64() * 1000.0;
 }
 

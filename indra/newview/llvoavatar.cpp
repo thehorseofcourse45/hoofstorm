@@ -1041,7 +1041,7 @@ void LLVOAvatar::markDead()
         LLVector3 to_avatar = getPositionAgent() - camera.getOrigin();
         const F32 dist = to_avatar.normVec();
         const F32 angle = dist > 0.f ? acosf(llclamp(to_avatar * camera.getAtAxis(), -1.f, 1.f)) * RAD_TO_DEG : 0.f;
-        LL_INFOS("AvatarKill") << "markDead " << mID << (isControlAvatar() ? " animesh" : "") << " loaded=" << mFullyLoaded
+        LL_DEBUGS("AvatarKill") << "markDead " << mID << (isControlAvatar() ? " animesh" : "") << " loaded=" << mFullyLoaded
             << " dist=" << dist << " angle=" << angle << " region=" << (getRegion() ? getRegion()->getName() : "none")
             << " own region=" << (getRegion() == gAgent.getRegion()) << " lifetime=" << mDebugExistenceTimer.getElapsedTimeF32()
             << LL_ENDL;
