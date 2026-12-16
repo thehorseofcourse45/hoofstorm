@@ -656,6 +656,13 @@ void LLRenderPass::pushUntexturedBatch(LLDrawInfo& params)
 
     applyModelMatrix(params);
 
+    if (LLPipeline::sShadowRender && LLPipeline::sShadowCascade > 0 && params.mShadowLodVB && params.mShadowLodCount > 0 && params.mShadowLodVerts > 0)
+    {
+        params.mShadowLodVB->setBuffer();
+        params.mShadowLodVB->drawRange(LLRender::TRIANGLES, 0, params.mShadowLodVerts - 1, params.mShadowLodCount, 0);
+        return;
+    }
+
     params.mVertexBuffer->setBuffer();
     params.mVertexBuffer->drawRange(LLRender::TRIANGLES, params.mStart, params.mEnd, params.mCount, params.mOffset);
 }
@@ -864,6 +871,13 @@ void LLRenderPass::pushGLTFBatch(LLDrawInfo& params)
 
     applyModelMatrix(params);
 
+    if (LLPipeline::sShadowRender && LLPipeline::sShadowCascade > 0 && params.mShadowLodVB && params.mShadowLodCount > 0 && params.mShadowLodVerts > 0)
+    {
+        params.mShadowLodVB->setBuffer();
+        params.mShadowLodVB->drawRange(LLRender::TRIANGLES, 0, params.mShadowLodVerts - 1, params.mShadowLodCount, 0);
+        return;
+    }
+
     params.mVertexBuffer->setBuffer();
     params.mVertexBuffer->drawRange(LLRender::TRIANGLES, params.mStart, params.mEnd, params.mCount, params.mOffset);
 
@@ -878,6 +892,13 @@ void LLRenderPass::pushUntexturedGLTFBatch(LLDrawInfo& params)
     LLGLDisable cull_face(mat->mDoubleSided ? GL_CULL_FACE : 0);
 
     applyModelMatrix(params);
+
+    if (LLPipeline::sShadowRender && LLPipeline::sShadowCascade > 0 && params.mShadowLodVB && params.mShadowLodCount > 0 && params.mShadowLodVerts > 0)
+    {
+        params.mShadowLodVB->setBuffer();
+        params.mShadowLodVB->drawRange(LLRender::TRIANGLES, 0, params.mShadowLodVerts - 1, params.mShadowLodCount, 0);
+        return;
+    }
 
     params.mVertexBuffer->setBuffer();
     params.mVertexBuffer->drawRange(LLRender::TRIANGLES, params.mStart, params.mEnd, params.mCount, params.mOffset);
