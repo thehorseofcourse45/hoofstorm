@@ -135,6 +135,9 @@ public:
     // flush any pending mapped buffers
     static void flushBuffers();
 
+    // flush only the given mapped buffers; other mapped buffers stay pending
+    static void flushBuffers(const std::vector<LLVertexBuffer*>& buffers);
+
     //WARNING -- when updating these enums you MUST
     // 1 - update LLVertexBuffer::sTypeSize
     // 2 - update LLVertexBuffer::vb_type_name

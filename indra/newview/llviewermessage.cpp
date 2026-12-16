@@ -4731,7 +4731,7 @@ void process_kill_object(LLMessageSystem *mesgsys, void **user_data)
         LLViewerObject *objectp = gObjectList.findObject(id);
         if (objectp && objectp->isAvatar())
         {
-            LL_INFOS("AvatarKill") << "server KillObject for avatar " << id << LL_ENDL;
+            LL_DEBUGS("AvatarKill") << "server KillObject for avatar " << id << LL_ENDL;
         }
         if (objectp)
         {
