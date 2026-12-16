@@ -296,6 +296,8 @@ set(viewer_SOURCE_FILES
     lldndbutton.cpp
     lldrawable.cpp
     lldrawpool.cpp
+    llshadowriglod.cpp
+    llshadowriglod.h
     lldrawpoolalpha.cpp
     lldrawpoolavatar.cpp
     lldrawpoolbump.cpp

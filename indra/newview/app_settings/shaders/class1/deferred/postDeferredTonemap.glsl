@@ -68,6 +68,13 @@ void main()
     diff.rgb = legacyGamma(diff.rgb);
 #endif
 
+    // Triangular-PDF Interleaved Gradient Noise dither to suppress 8-bit sky/fog banding
+    {
+        float n1 = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        float n2 = fract(52.9829189 * fract(dot(gl_FragCoord.xy + vec2(17.0, 31.0), vec2(0.06711056, 0.00583715))));
+        diff.rgb += (n1 + n2 - 1.0) / 255.0;
+    }
+
 #endif
 
     diff.rgb = clamp(diff.rgb, vec3(0.0), vec3(1.0)); // We should always be 0-1 past this point
