@@ -5976,12 +5976,22 @@ bool LLVOAvatar::updateCharacter(LLAgent &agent)
     static LLCachedControl<F32> farther_distance(gSavedSettings, "FSFarAvatarAnimDistance", 25.f);
     static LLCachedControl<F32> far_pixel_area(gSavedSettings, "FSDistantAvatarAnimPixelArea", 0.f);
     bool far_skip = false;
-    if (far_period > 1 && !isSelf() && !mIsDummy && mDrawable.notNull()
-        && (mDrawable->mDistanceWRTCamera > far_skip_distance || (far_pixel_area > 0.f && mPixelArea < far_pixel_area)))
+    if ((far_period > 1 || farther_period > 1) && !isSelf() && !mIsDummy && mDrawable.notNull())
     {
         const F32 dist = mDrawable->mDistanceWRTCamera;
-        const U32 period = (farther_period > far_period && dist > farther_distance) ? (U32) farther_period : (U32) far_period;
-        far_skip = ((LLDrawable::getCurrentFrame() + mID.mData[0]) % period) != 0;
+        U32 period = 1;
+        if (farther_period > 1 && dist > farther_distance)
+        {
+            period = (U32)farther_period;
+        }
+        else if (far_period > 1 && (dist > far_skip_distance || (far_pixel_area > 0.f && mPixelArea < far_pixel_area)))
+        {
+            period = (U32)far_period;
+        }
+        if (period > 1)
+        {
+            far_skip = ((LLDrawable::getCurrentFrame() + mID.mData[0]) % period) != 0;
+        }
     }
 
     // The root position runs every frame, even when the animation update is skipped: skipping it left distant avatars

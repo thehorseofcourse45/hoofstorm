@@ -59,6 +59,38 @@ in vec2 vary_fragcoord;
 uniform mat4 inv_proj;
 uniform vec2 screen_res;
 
+uniform mat4 shadow_matrix[6];
+uniform vec4 shadow_clip;
+uniform float shadow_trans_active;
+uniform sampler2D bumpMap;
+uniform sampler2D bumpMap2;
+uniform sampler2D occlusionMap;
+uniform sampler2D metallicRoughnessMap;
+
+vec3 sampleDirectionalShadowTint(vec3 pos)
+{
+    if (shadow_trans_active < 0.5 || pos.z <= -shadow_clip.y)
+    {
+        return vec3(1.0);
+    }
+
+    int c = (pos.z > -shadow_clip.x) ? 0 : 1;
+    vec4 lpos = shadow_matrix[c] * vec4(pos, 1.0);
+    vec3 stc = lpos.xyz / lpos.w;
+    if (any(lessThan(stc.xy, vec2(0.0))) || any(greaterThan(stc.xy, vec2(1.0))) || stc.z > 1.0)
+    {
+        return vec3(1.0);
+    }
+
+    float caster_d = (c == 0) ? texture(bumpMap2, stc.xy).r : texture(metallicRoughnessMap, stc.xy).r;
+    if (caster_d >= 0.9999 || stc.z <= caster_d + 0.0005)
+    {
+        return vec3(1.0);
+    }
+
+    return (c == 0) ? texture(bumpMap, stc.xy).rgb : texture(occlusionMap, stc.xy).rgb;
+}
+
 vec4 getNorm(vec2 pos_screen);
 vec4 getPositionWithDepth(vec2 pos_screen, float depth);
 
@@ -160,6 +192,9 @@ void main()
         sunlit *= 1.35;
 
     vec3 sunlit_linear = sunlit;
+#if defined(HAS_SUN_SHADOW)
+    sunlit_linear *= sampleDirectionalShadowTint(pos.xyz);
+#endif
     vec3 amblit_linear = amblit;
 
     vec3  radiance  = vec3(0);

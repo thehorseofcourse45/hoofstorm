@@ -25,6 +25,7 @@
  */
 
 #include "llviewerprecompiledheaders.h"
+#include "llshadowriglod.h"
 #include "llrenderbackend.h"
 #include "llfsr.h"
 #include "llfsr2.h"
@@ -771,6 +772,7 @@ LLPipeline::~LLPipeline()
 void LLPipeline::cleanup()
 {
     assertInitialized();
+    LLShadowRigLod::instance().stop();
 
     mGroupQ1.clear() ;
 
@@ -1688,10 +1690,31 @@ bool LLPipeline::allocateScreenBufferInternal(U32 resX, U32 resY)
     // </FS:Beq>
     { //only need mRT->deferredLight for shadows OR ssao OR dof OR fxaa
         if (!mRT->deferredLight.allocate(resX, resY, screenFormat)) return false;
+
+        if (ssao)
+        {
+            const U32 half_x = llmax(resX / 2, 1u);
+            const U32 half_y = llmax(resY / 2, 1u);
+            mAOHalfTarget.allocate(half_x, half_y, GL_RGBA16F);
+            mAOHistory[0].allocate(half_x, half_y, GL_RGBA16F);
+            mAOHistory[1].allocate(half_x, half_y, GL_RGBA16F);
+            mAOHistoryValid = false;
+        }
+        else
+        {
+            mAOHalfTarget.release();
+            mAOHistory[0].release();
+            mAOHistory[1].release();
+            mAOHistoryValid = false;
+        }
     }
     else
     {
         mRT->deferredLight.release();
+        mAOHalfTarget.release();
+        mAOHistory[0].release();
+        mAOHistory[1].release();
+        mAOHistoryValid = false;
     }
 
     allocateShadowBuffer(resX, resY);
@@ -1883,12 +1906,22 @@ bool LLPipeline::allocateShadowBuffer(U32 resX, U32 resY)
                 return false;
             }
         }
+        const U32 trans_w = llmax(sun_shadow_map_width / 2, 1u);
+        const U32 trans_h = llmax(sun_shadow_map_height / 2, 1u);
+        for (U32 i = 0; i < 2; i++)
+        {
+            mShadowTrans[i].allocate(trans_w, trans_h, GL_RGBA8, true);
+        }
     }
     else
     {
         for (U32 i = 0; i < 4; i++)
         {
             releaseSunShadowTarget(i);
+        }
+        for (U32 i = 0; i < 2; i++)
+        {
+            mShadowTrans[i].release();
         }
     }
 
@@ -2146,6 +2179,12 @@ void LLPipeline::releaseGLBuffers()
     mSceneMap.release();
 
     mWaterExclusionMask.release();
+    mShadowTrans[0].release();
+    mShadowTrans[1].release();
+    mAOHalfTarget.release();
+    mAOHistory[0].release();
+    mAOHistory[1].release();
+    mAOHistoryValid = false;
 
     mPostPingMap.release();
     mPostPongMap.release();
@@ -4648,7 +4687,14 @@ void LLPipeline::postSort(LLCamera &camera)
 
     // build render map
     static LLCachedControl<F32> shadow_min_size_setting(gSavedSettings, "FSShadowCasterMinSize", 2.0f);
+    static LLCachedControl<F32> probe_min_size_setting(gSavedSettings, "FSProbeCasterMinSize", 0.015f);
     const F32 shadow_min_size = shadow_min_size_setting;
+    const F32 probe_min_size = probe_min_size_setting;
+    LLVector4a probe_cam_pos;
+    if (gCubeSnapshot)
+    {
+        probe_cam_pos.load3(camera.getOrigin().mV);
+    }
     static U64 shadow_groups_skipped_total = 0, shadow_groups_seen_frames = 0;
     U32 shadow_groups_skipped = 0;
     {
@@ -4670,12 +4716,34 @@ void LLPipeline::postSort(LLCamera &camera)
         }
 
         // Far sun shadow cascades skip groups whose whole content is small: their shadow covers a few texels. The cutoff grows
-        // with the cascade (cascade 1: min, 2: 2x min, 3: 3x min). Avatar groups are never skipped.
-        if (sShadowRender && sShadowCascade > 0 && !group->mAvatarp && shadow_min_size > 0.f
-            && group->mObjectBoxSize < shadow_min_size * (F32) sShadowCascade)
+        // with the cascade (cascade 1: min, 2: 2x min, 3: 3x min). Impostor avatars and tiny avatar parts are also skipped in far cascades.
+        if (sShadowRender && sShadowCascade > 0)
         {
-            ++shadow_groups_skipped;
-            continue;
+            if (group->mAvatarp)
+            {
+                const F32 av_scale = (sShadowCascade >= 2) ? 0.5f : 0.25f;
+                if (group->mAvatarp->isImpostor()
+                    || (shadow_min_size > 0.f && group->mObjectBoxSize < (shadow_min_size * av_scale) * (F32) sShadowCascade))
+                {
+                    ++shadow_groups_skipped;
+                    continue;
+                }
+            }
+            else if (shadow_min_size > 0.f && group->mObjectBoxSize < shadow_min_size * (F32) sShadowCascade)
+            {
+                ++shadow_groups_skipped;
+                continue;
+            }
+        }
+        else if (gCubeSnapshot && !sShadowRender && !group->mAvatarp && probe_min_size > 0.f)
+        {
+            LLVector4a delta;
+            delta.setSub(group->getBounds()[0], probe_cam_pos);
+            const F32 dist_sq = delta.dot3(delta).getF32();
+            if (dist_sq > 1.0f && (group->mObjectBoxSize * group->mObjectBoxSize) < (probe_min_size * probe_min_size) * dist_sq)
+            {
+                continue;
+            }
         }
 
         if (group->hasState(LLSpatialGroup::NEW_DRAWINFO) && group->hasState(LLSpatialGroup::GEOM_DIRTY) && !gCubeSnapshot)
@@ -10447,6 +10515,81 @@ void LLPipeline::renderDeferredLighting()
         tc_moon = mat * tc_moon;
         mTransformedMoonDir.set(tc_moon);
 
+        static LLCachedControl<bool> half_res_gtao(gSavedSettings, "FSHalfResGTAO", true);
+        bool ao_half_ready = false;
+        if (half_res_gtao && RenderDeferredSSAO && !gCubeSnapshot && mAOHalfTarget.isComplete() && mAOHistory[0].isComplete() && mAOHistory[1].isComplete()
+            && gDeferredGTAOProgram.isComplete() && gDeferredGTAOTemporalProgram.isComplete())
+        {
+            LL_PROFILE_GPU_ZONE("half-res gtao");
+            const F32 full_w = (F32)deferred_light_target->getWidth();
+            const F32 full_h = (F32)deferred_light_target->getHeight();
+            const F32 half_w = (F32)mAOHalfTarget.getWidth();
+            const F32 half_h = (F32)mAOHalfTarget.getHeight();
+
+            // Pass 1: half-res checkerboard GTAO
+            mAOHalfTarget.bindTarget();
+            bindDeferredShader(gDeferredGTAOProgram, deferred_light_target);
+            gDeferredGTAOProgram.uniform2f(LLShaderMgr::DEFERRED_SCREEN_RES, full_w, full_h);
+            {
+                LLGLDisable   blend(GL_BLEND);
+                LLGLDepthTest depth(GL_TRUE, GL_FALSE, GL_ALWAYS);
+                mScreenTriangleVB->setBuffer();
+                mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+            }
+            unbindDeferredShader(gDeferredGTAOProgram);
+            mAOHalfTarget.flush();
+
+            // Pass 2: half-res temporal accumulation
+            const U32 cur_idx = mAOHistoryIndex;
+            const U32 prev_idx = 1u - cur_idx;
+            mAOHistory[cur_idx].bindTarget();
+            gDeferredGTAOTemporalProgram.bind();
+
+            S32 cur_ch = gDeferredGTAOTemporalProgram.enableTexture(LLShaderMgr::DIFFUSE_MAP, LLTexUnit::TT_TEXTURE);
+            if (cur_ch > -1)
+            {
+                mAOHalfTarget.bindTexture(0, cur_ch, LLTexUnit::TFO_POINT);
+                gGL.getTexUnit(cur_ch)->setTextureAddressMode(LLTexUnit::TAM_CLAMP);
+            }
+            S32 prev_ch = gDeferredGTAOTemporalProgram.enableTexture(LLShaderMgr::BUMP_MAP, LLTexUnit::TT_TEXTURE);
+            if (prev_ch > -1)
+            {
+                mAOHistory[prev_idx].bindTexture(0, prev_ch, LLTexUnit::TFO_BILINEAR);
+                gGL.getTexUnit(prev_ch)->setTextureAddressMode(LLTexUnit::TAM_CLAMP);
+            }
+
+            const glm::mat4 cur_view = get_current_modelview();
+            const glm::mat4 cur_proj = get_current_projection();
+            const glm::mat4 inv_proj = glm::inverse(cur_proj);
+            const glm::mat4 prev_vp = mAOPrevVP * glm::inverse(cur_view);
+
+            gDeferredGTAOTemporalProgram.uniformMatrix4fv(LLStaticHashedString("inv_proj"), 1, GL_FALSE, glm::value_ptr(inv_proj));
+            gDeferredGTAOTemporalProgram.uniformMatrix4fv(LLStaticHashedString("prev_vp"), 1, GL_FALSE, glm::value_ptr(prev_vp));
+            gDeferredGTAOTemporalProgram.uniform2f(LLStaticHashedString("ao_half_res"), half_w, half_h);
+            gDeferredGTAOTemporalProgram.uniform1f(LLStaticHashedString("ao_history_valid"), mAOHistoryValid ? 1.0f : 0.0f);
+
+            {
+                LLGLDisable   blend(GL_BLEND);
+                LLGLDepthTest depth(GL_TRUE, GL_FALSE, GL_ALWAYS);
+                mScreenTriangleVB->setBuffer();
+                mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+            }
+
+            gDeferredGTAOTemporalProgram.disableTexture(LLShaderMgr::DIFFUSE_MAP);
+            gDeferredGTAOTemporalProgram.disableTexture(LLShaderMgr::BUMP_MAP);
+            gDeferredGTAOTemporalProgram.unbind();
+            mAOHistory[cur_idx].flush();
+
+            mAOPrevVP = cur_proj * cur_view;
+            mAOHistoryValid = true;
+            mAOHistoryIndex = prev_idx;
+            ao_half_ready = true;
+        }
+        else if (!gCubeSnapshot)
+        {
+            mAOHistoryValid = false;
+        }
+
         if ((RenderDeferredSSAO && !gCubeSnapshot) || RenderShadowDetail > 0)
         {
             LL_PROFILE_GPU_ZONE("sun program");
@@ -10456,6 +10599,27 @@ void LLPipeline::renderDeferredLighting()
 
                 LLGLSLShader& sun_shader = gCubeSnapshot ? gDeferredSunProbeProgram : gDeferredSunProgram;
                 bindDeferredShader(sun_shader, deferred_light_target);
+                if (!gCubeSnapshot && RenderDeferredSSAO)
+                {
+                    if (ao_half_ready)
+                    {
+                        const U32 ready_idx = 1u - mAOHistoryIndex;
+                        S32 ao_ch = sun_shader.enableTexture(LLShaderMgr::BUMP_MAP, LLTexUnit::TT_TEXTURE);
+                        if (ao_ch > -1)
+                        {
+                            mAOHistory[ready_idx].bindTexture(0, ao_ch, LLTexUnit::TFO_POINT);
+                            gGL.getTexUnit(ao_ch)->setTextureAddressMode(LLTexUnit::TAM_CLAMP);
+                        }
+                        sun_shader.uniform2f(LLStaticHashedString("ao_half_res"),
+                                             (F32)mAOHistory[ready_idx].getWidth(),
+                                             (F32)mAOHistory[ready_idx].getHeight());
+                        sun_shader.uniform1f(LLStaticHashedString("ao_upsample_active"), 1.0f);
+                    }
+                    else
+                    {
+                        sun_shader.uniform1f(LLStaticHashedString("ao_upsample_active"), 0.0f);
+                    }
+                }
                 mScreenTriangleVB->setBuffer();
                 getFramebufferBackend().setClearColor(1, 1, 1, 1);
                 deferred_light_target->clear(GL_COLOR_BUFFER_BIT);
@@ -10471,6 +10635,10 @@ void LLPipeline::renderDeferredLighting()
                     mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
                 }
 
+                if (!gCubeSnapshot && ao_half_ready)
+                {
+                    sun_shader.disableTexture(LLShaderMgr::BUMP_MAP);
+                }
                 unbindDeferredShader(sun_shader);
             }
             deferred_light_target->flush();
@@ -10559,6 +10727,42 @@ void LLPipeline::renderDeferredLighting()
             soften_shader.uniform1f(ssao_scale_str, ssao_scale);
             soften_shader.uniform1f(ssao_max_str, ssao_max);
 
+            static LLCachedControl<bool> trans_shadows_setting(gSavedSettings, "FSTranslucentShadows", true);
+            const bool trans_on = trans_shadows_setting && !gCubeSnapshot && RenderShadowDetail > 0
+                && mShadowTrans[0].isComplete() && mShadowTrans[1].isComplete();
+            if (trans_on)
+            {
+                S32 c0 = soften_shader.enableTexture(LLShaderMgr::BUMP_MAP, LLTexUnit::TT_TEXTURE);
+                if (c0 > -1)
+                {
+                    mShadowTrans[0].bindTexture(0, c0, LLTexUnit::TFO_BILINEAR);
+                    gGL.getTexUnit(c0)->setTextureAddressMode(LLTexUnit::TAM_CLAMP);
+                }
+                S32 d0 = soften_shader.enableTexture(LLShaderMgr::BUMP_MAP2, LLTexUnit::TT_TEXTURE);
+                if (d0 > -1)
+                {
+                    gGL.getTexUnit(d0)->bind(&mShadowTrans[0], true);
+                    gGL.getTexUnit(d0)->setTextureAddressMode(LLTexUnit::TAM_CLAMP);
+                }
+                S32 c1 = soften_shader.enableTexture(LLShaderMgr::OCCLUSION_MAP, LLTexUnit::TT_TEXTURE);
+                if (c1 > -1)
+                {
+                    mShadowTrans[1].bindTexture(0, c1, LLTexUnit::TFO_BILINEAR);
+                    gGL.getTexUnit(c1)->setTextureAddressMode(LLTexUnit::TAM_CLAMP);
+                }
+                S32 d1 = soften_shader.enableTexture(LLShaderMgr::METALLIC_ROUGHNESS_MAP, LLTexUnit::TT_TEXTURE);
+                if (d1 > -1)
+                {
+                    gGL.getTexUnit(d1)->bind(&mShadowTrans[1], true);
+                    gGL.getTexUnit(d1)->setTextureAddressMode(LLTexUnit::TAM_CLAMP);
+                }
+                soften_shader.uniform1f(LLStaticHashedString("shadow_trans_active"), 1.0f);
+            }
+            else
+            {
+                soften_shader.uniform1f(LLStaticHashedString("shadow_trans_active"), 0.0f);
+            }
+
             LLEnvironment &environment = LLEnvironment::instance();
 
             soften_shader.uniform1i(LLShaderMgr::SUN_UP_FACTOR, environment.getIsSunUp() ? 1 : 0);
@@ -10575,6 +10779,13 @@ void LLPipeline::renderDeferredLighting()
                 mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
             }
 
+            if (trans_on)
+            {
+                soften_shader.disableTexture(LLShaderMgr::BUMP_MAP);
+                soften_shader.disableTexture(LLShaderMgr::BUMP_MAP2);
+                soften_shader.disableTexture(LLShaderMgr::OCCLUSION_MAP);
+                soften_shader.disableTexture(LLShaderMgr::METALLIC_ROUGHNESS_MAP);
+            }
             unbindDeferredShader(gDeferredSoftenProgram);
         }
 
@@ -11561,6 +11772,7 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
                 renderMaskedObjects(LLRenderPass::PASS_ALPHA_MASK, true, true, rigged);
             }
 
+            if (sShadowCascade < 2 || RenderShadowDetail > 2)
             {
                 LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("shadow alpha blend");
                 LL_PROFILE_GPU_ZONE("shadow alpha blend");
@@ -11874,6 +12086,7 @@ public:
 
 void LLPipeline::generateSunShadow(LLCamera& camera)
 {
+    LLShadowRigLod::instance().pump();
     // Rebuild dirty priority groups once per frame before the sun cascades, so the shadow passes see fresh geometry.
     static U64 sPriorityRebuildFrame = ~0ULL;
     const U64 rebuild_frame = LLFrameTimer::getFrameCount();
@@ -12142,7 +12355,12 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
 
         for (S32 j = 0; j < (gCubeSnapshot ? 2 : 4); j++)
         {
-            if (!gCubeSnapshot && !hasRenderDebugMask(RENDER_DEBUG_SHADOW_FRUSTA))
+            if (gCubeSnapshot)
+            {
+                // Cube-map probe renders overwrite mRT->shadow[0..1]; invalidate main-camera cache for those cascades.
+                rendered[j].valid = false;
+            }
+            else if (!hasRenderDebugMask(RENDER_DEBUG_SHADOW_FRUSTA))
             {
                 CascadeSnapshot& last = rendered[j];
                 const bool its_turn = j == 0 || far_interval <= 1 || frame_now % far_interval == (U32) (j - 1) % far_interval;
@@ -12151,6 +12369,12 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
                     && lightDir * last.light > 0.99999f;
                 if (!its_turn && unchanged)
                 {
+                    // Re-project the cached world-space shadow frustum into the current frame's camera view space.
+                    const glm::mat4 trans(0.5f, 0.0f, 0.0f, 0.0f,
+                                          0.0f, 0.5f, 0.0f, 0.0f,
+                                          0.0f, 0.0f, 0.5f, 0.0f,
+                                          0.5f, 0.5f, 0.5f, 1.0f);
+                    mSunShadowMatrix[j] = trans * mShadowProjection[j] * mShadowModelview[j] * inv_view;
                     ++stat_skipped;
                     continue;
                 }
@@ -12217,6 +12441,7 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
             if (j > RenderShadowSplits
                 || !gPipeline.getVisiblePointCloud(shadow_cam, min, max, fp, lightDir))
             {
+                rendered[j].valid = false;
                 //no possible shadow receivers
                 if (!gPipeline.hasRenderDebugMask(LLPipeline::RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
                 {
@@ -12231,6 +12456,18 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
                     mRT->shadow[j].clear();
                 }
                 mRT->shadow[j].flush();
+
+                if (!gCubeSnapshot && j < 2 && mShadowTrans[j].isComplete())
+                {
+                    getFramebufferBackend().setClearColor(1, 1, 1, 1);
+                    mShadowTrans[j].bindTarget();
+                    {
+                        LLGLDepthTest depth(GL_TRUE);
+                        mShadowTrans[j].clear();
+                    }
+                    mShadowTrans[j].flush();
+                    getFramebufferBackend().setClearColor(0, 0, 0, 0);
+                }
 
                 mShadowError.mV[j] = 0.f;
                 mShadowFOV.mV[j] = 0.f;
@@ -12524,6 +12761,78 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
                 sShadowCascade = j;
                 renderShadow(view[j], proj[j], shadow_cam, result[j], true);
                 sShadowCascade = -1;
+
+                static LLCachedControl<bool> trans_shadows_setting(gSavedSettings, "FSTranslucentShadows", true);
+                if (trans_shadows_setting && !gCubeSnapshot && j < 2 && RenderShadowDetail > 0 && mShadowTrans[j].isComplete()
+                    && gDeferredShadowTransProgram.isComplete() && gDeferredSkinnedShadowTransProgram.isComplete())
+                {
+                    LLCullResult* saved_cull = sCull;
+                    sCull = &result[j];
+                    set_current_modelview(view[j]);
+                    set_current_projection(proj[j]);
+
+                    getFramebufferBackend().setClearColor(1, 1, 1, 1);
+                    mShadowTrans[j].bindTarget();
+                    mShadowTrans[j].getViewport(gGLViewport);
+                    {
+                        LLGLDepthTest depth(GL_TRUE);
+                        mShadowTrans[j].clear();
+                    }
+                    getFramebufferBackend().setClearColor(0, 0, 0, 0);
+
+                    auto draw_trans_pass = [&](F32 color_pass)
+                    {
+                        auto* begin = gPipeline.beginRenderMap(LLRenderPass::PASS_ALPHA);
+                        auto* end = gPipeline.endRenderMap(LLRenderPass::PASS_ALPHA);
+                        for (int r = 0; r < 2; ++r)
+                        {
+                            const bool rigged = (r == 1);
+                            const LLVOAvatar* lastAvatar = nullptr;
+                            U64 lastMeshId = 0;
+                            bool skipLastSkin = false;
+                            gDeferredShadowTransProgram.bind(rigged);
+                            LLGLSLShader::sCurBoundShaderPtr->uniform1f(LLStaticHashedString("trans_color_pass"), color_pass);
+                            for (LLCullResult::drawinfo_iterator it = begin; it != end; )
+                            {
+                                LLDrawInfo* pparams = *it;
+                                LLCullResult::increment_iterator(it, end);
+                                if (!pparams || rigged != (pparams->mAvatar != nullptr))
+                                {
+                                    continue;
+                                }
+                                if (rigged)
+                                {
+                                    if (mSimplePool->uploadMatrixPalette(pparams->mAvatar, pparams->mSkinInfo, lastAvatar, lastMeshId, skipLastSkin))
+                                    {
+                                        mSimplePool->pushBatch(*pparams, true, true);
+                                    }
+                                }
+                                else
+                                {
+                                    mSimplePool->pushBatch(*pparams, true, true);
+                                }
+                            }
+                        }
+                    };
+
+                    {
+                        LLGLDisable blend(GL_BLEND);
+                        LLGLDepthTest depth(GL_TRUE, GL_TRUE, GL_LEQUAL);
+                        gGL.setColorMask(false, false);
+                        draw_trans_pass(0.0f);
+                    }
+                    {
+                        LLGLEnable blend(GL_BLEND);
+                        gGL.blendFunc(LLRender::BF_DEST_COLOR, LLRender::BF_ZERO);
+                        LLGLDepthTest depth(GL_TRUE, GL_FALSE, GL_ALWAYS);
+                        gGL.setColorMask(true, true);
+                        draw_trans_pass(1.0f);
+                        gGL.blendFunc(LLRender::BF_SOURCE_ALPHA, LLRender::BF_ONE_MINUS_SOURCE_ALPHA);
+                    }
+                    gGL.setColorMask(true, true);
+                    mShadowTrans[j].flush();
+                    sCull = saved_cull;
+                }
             }
 
             mRT->shadow[j].flush();

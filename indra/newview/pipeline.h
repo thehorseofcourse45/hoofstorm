@@ -754,6 +754,12 @@ public:
 
     LLRenderTarget          mPbrBrdfLut;
     LLRenderTarget          mWaterExclusionMask;
+    LLRenderTarget          mShadowTrans[2];
+    LLRenderTarget          mAOHalfTarget;
+    LLRenderTarget          mAOHistory[2];
+    U32                     mAOHistoryIndex = 0;
+    bool                    mAOHistoryValid = false;
+    glm::mat4               mAOPrevVP = glm::mat4(1.0f);
 
     // copy of the color/depth buffer just before gamma correction
     // for use by SSR

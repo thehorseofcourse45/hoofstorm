@@ -306,6 +306,23 @@ void main()
     float env = env_intensity * spec.a;
     float glossiness = specular_color.a;
     vec3 norm = getNormal(glossiness);
+    // Screen-space geometric specular AA (Tokuyoshi-Kaplanyan 2019) for legacy Blinn-Phong glossiness
+    if (glossiness > 0.0)
+    {
+        vec3 dndx = dFdx(norm);
+        vec3 dndy = dFdy(norm);
+        float dn2 = dot(dndx, dndx) + dot(dndy, dndy);
+        float add = min(max(0.5 * dn2, 0.0), 0.18);
+        if (add > 0.0)
+        {
+            float n = glossiness * glossiness * 368.0;
+            float a2 = min(2.0 / (n + 2.0) + add, 1.0);
+            float nw = max(2.0 / a2 - 2.0, 0.0);
+            float g = sqrt(nw / 368.0);
+            float lo = max(glossiness * 0.15, min(glossiness, 1.0 / 255.0));
+            glossiness = min(max(g, lo), glossiness);
+        }
+    }
 
     float emissive = getEmissive(diffcol);
 

@@ -1123,7 +1123,7 @@ void LLReflectionMapManager::updateUniforms()
     for (int i = 0; i < 256; ++i)
     {
         mProbeData.refBucket[i][0] = mReflectionProbeCount;
-        mProbeData.refBucket[i][1] = mReflectionProbeCount;
+        mProbeData.refBucket[i][1] = 1;
         mProbeData.refBucket[i][2] = mReflectionProbeCount;
         mProbeData.refBucket[i][3] = mReflectionProbeCount;
         minDepth[i] = FLT_MAX;
@@ -1177,6 +1177,7 @@ void LLReflectionMapManager::updateUniforms()
                     minDepth[i] = refmap->mMinDepth;
                     mProbeData.refBucket[i][0] = refmap->mProbeIndex;
                 }
+                mProbeData.refBucket[i][1] = llmax(mProbeData.refBucket[i][1], refmap->mProbeIndex + 1);
             }
         }
 

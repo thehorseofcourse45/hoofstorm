@@ -52,6 +52,7 @@
 #include "lldrawable.h"
 #include "lldrawpoolavatar.h"
 #include "lldrawpoolbump.h"
+#include "llshadowriglod.h"
 #include "llface.h"
 #include "llspatialpartition.h"
 #include "llhudmanager.h"
@@ -5838,6 +5839,20 @@ void LLVolumeGeometryManager::registerFace(LLSpatialGroup* group, LLFace* facep,
         draw_info->mShaderMask = shader_mask;
         draw_info->mAvatar = facep->mAvatar;
         draw_info->mSkinInfo = facep->mSkinInfo;
+        if (draw_info->mSkinInfo && count >= 3000)
+        {
+            const S32 te_idx = facep->getTEOffset();
+            LLVolume* vol = facep->getViewerObject() ? facep->getViewerObject()->getVolume() : nullptr;
+            if (vol && te_idx >= 0 && te_idx < vol->getNumVolumeFaces())
+            {
+                LLShadowRigLod::instance().getOrRequest(
+                    vol->getVolumeFace(te_idx),
+                    draw_info->getSkinHash(),
+                    draw_info->mShadowLodVB,
+                    draw_info->mShadowLodCount,
+                    draw_info->mShadowLodVerts);
+            }
+        }
 
         if (gltf_mat)
         {
