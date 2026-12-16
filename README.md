@@ -8,26 +8,26 @@ This is an unofficial personal fork. It is not supported by the Firestorm projec
 
 - **Render backend layer.** Calls that used to go straight to OpenGL now go through backend interfaces in `indra/llrender/`: render state, shaders, textures, vertex buffers and framebuffers. Each has a GL implementation and a Vulkan implementation.
 - **Native Vulkan renderer** in `indra/llrender/vulkan/`. It is the default when the viewer is built with it. Set `FS_RENDER_BACKEND=opengl` to use OpenGL instead. If Vulkan window init fails, or no Vulkan driver is installed (`vulkan-1.dll` is delay-loaded), the viewer falls back to OpenGL. If a Vulkan session aborts, a failure marker is written and the next start falls back to OpenGL unless `FS_RENDER_BACKEND=vulkan` is set to retry.
-- **Threaded renderer.** Vulkan backend calls run on a render thread, on by default (`FS_VK_RENDER_THREAD=0` runs them on the viewer thread). See `doc/vulkan/render-thread-design.md`.
-- **FSR 1.0 upscaling.** Preferences > Graphics > Upscaling renders the 3D view at a lower scale (presets or a custom slider), upscales it with AMD FidelityFX Super Resolution 1.0 and sharpens it. The FSR state shows next to the FPS in the status bar tooltip. Optional dynamic scaling holds a target frame rate. Snapshots render at full size.
-- **FSR 2/3.1 temporal upscaler** (Vulkan only). Preferences > Graphics > Upscaling > "Temporal upscaler (FSR 2/3)" renders the scene at a lower resolution and upscales with FSR 2, keeping sharpness across frames using camera and avatar motion vectors. It falls back to FSR 1.0, then bilinear, if a shader or the upscaler itself fails.
-- **VRAM budget.** `VK_EXT_memory_budget` raises the texture discard bias when video memory runs low, and a texture that cannot be allocated falls back instead of crashing.
-- **Performance work on the Vulkan path:**
-  - batched texture uploads and a fast 8-bit upload path
-  - async pipeline compilation (`FS_VK_ASYNC_PIPELINES=0` turns it off)
-  - pooled vertex and index buffers
-  - cached texture views and samplers, and persistent per-program uniform sets
-  - push descriptors (`FS_VK_PUSH_DESCRIPTORS=0` turns them off) and narrow barriers (`FS_VK_NARROW_BARRIERS=0` turns them off)
-  - redundant state, pipeline and buffer binds skipped per command buffer
-  - small vertex buffers carved from shared slabs, and a fast exit
-  - two frames in flight (`FS_VK_FRAMES_IN_FLIGHT=1` turns it off; 2 is available but not yet the default)
-- **Distant avatar animation throttle.** Settings `FSDistantAvatarAnimPeriod` (default 3, 1 = off) and `FSDistantAvatarAnimDistance` (default 32).
-- **Render target feedback tolerance.** A draw that samples a target it is writing uses a fallback texture instead of aborting. `FS_VK_STRICT_FEEDBACK=1` restores the abort.
+- **Threaded renderer & two frames in flight.** Vulkan backend calls run on a render thread (`FS_VK_RENDER_THREAD=0` disables) with 2 frames in flight by default (`FS_VK_FRAMES_IN_FLIGHT=1` overrides). See `doc/vulkan/render-thread-design.md`.
+- **FSR 1.0 & FSR 2/3.1 upscaling.** Preferences > Graphics > Upscaling supports FidelityFX Super Resolution 1.0 and Vulkan FSR 2/3.1 temporal upscaling (with camera and avatar motion vectors), falling back cleanly to FSR 1.0 or bilinear if unavailable.
+- **Shadow & lighting upgrades:**
+  - **Sun & spot shadows:** Analytic receiver-plane depth bias (`shadowRPDB`), hardware `textureGather` 4×4 Gaussian PCF, and Interleaved Gradient Noise (`shadowIGN`) in `shadowUtil.glsl`.
+  - **Half-res checkerboard GTAO + temporal accumulation:** Distance-invariant horizon-based GTAO with 8-frame temporal reprojection and depth-aware bilateral upsample (`FSHalfResGTAO`, default on).
+  - **Translucent colored shadows:** Half-resolution stained-glass/alpha transmittance layer for sun cascades 0 and 1 (`FSTranslucentShadows`, default on).
+  - **Specular anti-aliasing & post dithering:** Screen-space geometric normal-variance specular AA on PBR and legacy materials, plus triangular-PDF IGN dithering on final sRGB output.
+- **Crowd & high-settings performance:**
+  - **Background rigged shadow-caster LOD:** `LLShadowRigLod` uses `meshoptimizer` on a worker thread to decimate rigged shadow meshes for far cascades without extra skinning.
+  - **Shadow & probe culling:** `FSShadowCasterMinSize`, `FSShadowFarCascadeInterval`, impostor/far-cascade alpha-blend shadow skipping, `FSProbeCasterMinSize` for reflection probe captures, and Z-bucket end-index culling in `reflectionProbeF.glsl`.
+  - **Alpha-blend overdraw optimization:** Fast 1-tap directional shadow lookup and early-outs for zero-intensity lights and near-invisible alpha fragments.
+  - **Distant avatar throttling:** Parallel avatar motion (`FSParallelAvatarMotion`) and tiered animation throttling (`FSDistantAvatarAnimPeriod`, `FSFarAvatarAnimPeriod`).
+  - **Vulkan memory & pipeline optimizations:** Batched texture uploads, 8-bit fast upload path, async pipeline compilation (`FS_VK_ASYNC_PIPELINES`), pooled vertex/index buffers with non-fatal OOM survival, per-program sampler/view caching, push descriptors, narrow barriers, and `VK_EXT_memory_budget` VRAM management.
+- **Hoofstorm login splash & auto-updater.** Local login splash (`skins/default/html/common/hoofstorm/`) with grid status and GitHub Releases auto-updater (`fsgithubupdater.cpp`, setting `FSHoofstormAutoUpdate`).
+- **Render target feedback tolerance.** Draws that sample an active attachment fall back safely instead of aborting (`FS_VK_STRICT_FEEDBACK=1` restores strict aborts).
 - **Test suites** under `indra/llrender/vulkan/tests/` and a standalone skeleton in `indra/vulkan_skeleton/`.
 
 ## Status
 
-Work in progress. Vulkan runs in-world, but **performance parity with the OpenGL viewer is unfinished and has not been measured like-for-like** (same machine, same region, same settings, viewer focused). The most recent known issues are CPU spikes from avatars the server sends and then kills far from the camera, and an out-of-memory crash when the process runs close to its WDDM budget. Visual parity and coverage across GPUs are not fully verified, and several features (native fullscreen switching, mid-session fallback to OpenGL, GPU autotuning) are not implemented.
+Active development. Vulkan runs in-world with FSR 2/3.1, GTAO, colored translucent shadows, and crowd/shadow optimizations; cross-GPU coverage and some edge features (native fullscreen switching, mid-session OpenGL fallback) remain work in progress.
 
 Windows and Visual Studio 2022 only.
 

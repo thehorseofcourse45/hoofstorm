@@ -161,6 +161,8 @@ LLGLSLShader            gDeferredSpotLightProgram;
 LLGLSLShader            gDeferredMultiSpotLightProgram;
 LLGLSLShader            gDeferredSunProgram;
 LLGLSLShader            gDeferredSunProbeProgram;
+LLGLSLShader            gDeferredGTAOProgram;
+LLGLSLShader            gDeferredGTAOTemporalProgram;
 LLGLSLShader            gHazeProgram;
 LLGLSLShader            gHazeWaterProgram;
 LLGLSLShader            gDeferredBlurLightProgram;
@@ -170,6 +172,8 @@ LLGLSLShader            gDeferredSkinnedShadowProgram;
 LLGLSLShader            gDeferredShadowCubeProgram;
 LLGLSLShader            gDeferredShadowAlphaMaskProgram;
 LLGLSLShader            gDeferredSkinnedShadowAlphaMaskProgram;
+LLGLSLShader            gDeferredShadowTransProgram;
+LLGLSLShader            gDeferredSkinnedShadowTransProgram;
 LLGLSLShader            gDeferredShadowGLTFAlphaMaskProgram;
 LLGLSLShader            gDeferredSkinnedShadowGLTFAlphaMaskProgram;
 LLGLSLShader            gDeferredShadowGLTFAlphaBlendProgram;
@@ -433,6 +437,8 @@ void LLViewerShaderMgr::finalizeShaderList()
     mShaderList.push_back(&gUnderWaterProgram);
     mShaderList.push_back(&gDeferredSunProgram);
     mShaderList.push_back(&gDeferredSunProbeProgram);
+    mShaderList.push_back(&gDeferredGTAOProgram);
+    mShaderList.push_back(&gDeferredGTAOTemporalProgram);
     mShaderList.push_back(&gHazeProgram);
     mShaderList.push_back(&gHazeWaterProgram);
     mShaderList.push_back(&gDeferredSoftenProgram);
@@ -1141,6 +1147,8 @@ bool LLViewerShaderMgr::loadShadersDeferred()
         gDeferredSpotLightProgram.unload();
         gDeferredMultiSpotLightProgram.unload();
         gDeferredSunProgram.unload();
+        gDeferredGTAOProgram.unload();
+        gDeferredGTAOTemporalProgram.unload();
         gDeferredBlurLightProgram.unload();
         gDeferredSoftenProgram.unload();
         gDeferredShadowProgram.unload();
@@ -1148,6 +1156,8 @@ bool LLViewerShaderMgr::loadShadersDeferred()
         gDeferredShadowCubeProgram.unload();
         gDeferredShadowAlphaMaskProgram.unload();
         gDeferredSkinnedShadowAlphaMaskProgram.unload();
+        gDeferredShadowTransProgram.unload();
+        gDeferredSkinnedShadowTransProgram.unload();
         gDeferredShadowGLTFAlphaMaskProgram.unload();
         gDeferredSkinnedShadowGLTFAlphaMaskProgram.unload();
         gDeferredShadowFullbrightAlphaMaskProgram.unload();
@@ -1792,6 +1802,39 @@ bool LLViewerShaderMgr::loadShadersDeferred()
         llassert(success);
     }
 
+    if (success && mShaderLevel[SHADER_DEFERRED] >= 2)
+    {
+        gDeferredGTAOProgram.mName = "Deferred GTAO Shader";
+        gDeferredGTAOProgram.mFeatures.isDeferred = true;
+        gDeferredGTAOProgram.mFeatures.hasAmbientOcclusion = true;
+
+        gDeferredGTAOProgram.mShaderFiles.clear();
+        gDeferredGTAOProgram.mShaderFiles.push_back(make_pair("deferred/sunLightV.glsl", GL_VERTEX_SHADER));
+        gDeferredGTAOProgram.mShaderFiles.push_back(make_pair("deferred/gtaoF.glsl", GL_FRAGMENT_SHADER));
+        gDeferredGTAOProgram.mShaderLevel = mShaderLevel[SHADER_DEFERRED];
+
+        add_common_permutations(&gDeferredGTAOProgram);
+
+        success = gDeferredGTAOProgram.createShader();
+        llassert(success);
+    }
+
+    if (success && mShaderLevel[SHADER_DEFERRED] >= 2)
+    {
+        gDeferredGTAOTemporalProgram.mName = "Deferred GTAO Temporal Shader";
+        gDeferredGTAOTemporalProgram.mFeatures.isDeferred = true;
+
+        gDeferredGTAOTemporalProgram.mShaderFiles.clear();
+        gDeferredGTAOTemporalProgram.mShaderFiles.push_back(make_pair("deferred/sunLightV.glsl", GL_VERTEX_SHADER));
+        gDeferredGTAOTemporalProgram.mShaderFiles.push_back(make_pair("deferred/gtaoTemporalF.glsl", GL_FRAGMENT_SHADER));
+        gDeferredGTAOTemporalProgram.mShaderLevel = mShaderLevel[SHADER_DEFERRED];
+
+        add_common_permutations(&gDeferredGTAOTemporalProgram);
+
+        success = gDeferredGTAOTemporalProgram.createShader();
+        llassert(success);
+    }
+
     if (success)
     {
         gDeferredBlurLightProgram.mName = "Deferred Blur Light Shader";
@@ -2319,6 +2362,20 @@ bool LLViewerShaderMgr::loadShadersDeferred()
         gDeferredShadowAlphaMaskProgram.mShaderLevel = mShaderLevel[SHADER_DEFERRED];
         success = make_rigged_variant(gDeferredShadowAlphaMaskProgram, gDeferredSkinnedShadowAlphaMaskProgram);
         success = success && gDeferredShadowAlphaMaskProgram.createShader();
+        llassert(success);
+    }
+
+    if (success)
+    {
+        gDeferredShadowTransProgram.mName = "Deferred Shadow Translucent Shader";
+        gDeferredShadowTransProgram.mFeatures.mIndexedTextureChannels = LLGLSLShader::sIndexedTextureChannels;
+
+        gDeferredShadowTransProgram.mShaderFiles.clear();
+        gDeferredShadowTransProgram.mShaderFiles.push_back(make_pair("deferred/shadowAlphaMaskV.glsl", GL_VERTEX_SHADER));
+        gDeferredShadowTransProgram.mShaderFiles.push_back(make_pair("deferred/shadowTransF.glsl", GL_FRAGMENT_SHADER));
+        gDeferredShadowTransProgram.mShaderLevel = mShaderLevel[SHADER_DEFERRED];
+        success = make_rigged_variant(gDeferredShadowTransProgram, gDeferredSkinnedShadowTransProgram);
+        success = success && gDeferredShadowTransProgram.createShader();
         llassert(success);
     }
 

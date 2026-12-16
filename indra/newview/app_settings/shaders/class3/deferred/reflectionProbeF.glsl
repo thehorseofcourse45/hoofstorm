@@ -151,10 +151,11 @@ void preProbeSample(vec3 pos)
 {
 #if REFMAP_LEVEL > 0
 
-    int start = getStartIndex(pos);
+    int idx = clamp(int(floor(-pos.z)), 0, 255);
+    int start = clamp(refBucket[idx].x, 1, refmapCount + 1);
+    int end = clamp(refBucket[idx].y, start, refmapCount);
 
-    // TODO: make some sort of structure that reduces the number of distance checks
-    for (int i = start; i < refmapCount; ++i)
+    for (int i = start; i < end; ++i)
     {
         // found an influencing probe
         if (shouldSampleProbe(i, pos))

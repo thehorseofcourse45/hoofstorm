@@ -103,6 +103,9 @@ public:
     U64 getSkinHash();
 
     LLPointer<LLVertexBuffer> mVertexBuffer;
+    LLPointer<LLVertexBuffer> mShadowLodVB;
+    U32 mShadowLodCount = 0;
+    U32 mShadowLodVerts = 0;
     U16 mStart = 0;
     U16 mEnd = 0;
     U32 mCount = 0;
