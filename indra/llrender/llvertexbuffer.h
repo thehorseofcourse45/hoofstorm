@@ -29,6 +29,7 @@
 
 #include "llgl.h"
 #include "llvertexbuffertypes.h"
+#include "llvertexbufferbackend.h"
 #include "v2math.h"
 #include "v3math.h"
 #include "v4math.h"
@@ -296,6 +297,11 @@ public:
     #endif
 
     void clone(LLVertexBuffer& target) const;
+
+    bool preSkinTo(LLVertexBuffer& dst, const F32* paletteMat3x4, U32 jointCount) const;
+    void setBufferWithIndices(const LLVertexBuffer& indexSrc);
+    void drawRangeWithIndices(const LLVertexBuffer& indexSrc, U32 mode, U32 start, U32 end, U32 count, U32 indices_offset) const;
+    void drawMultiIndexed(U32 mode, const LLVertexBufferBackend::DrawRangeCmd* cmds, U32 cmdCount) const;
 
 protected:
     BufferHandle mBuffer;       // GPU vertex buffer

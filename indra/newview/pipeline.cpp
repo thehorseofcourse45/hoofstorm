@@ -10484,6 +10484,13 @@ void LLPipeline::renderDeferredLighting()
     LLRenderTarget *screen_target         = &mRT->screen;
     LLRenderTarget* deferred_light_target = &mRT->deferredLight;
 
+    if (!gCubeSnapshot && isVulkanRenderBackendActive() && mRT->deferredScreen.getDepth() != 0)
+    {
+        dispatchRenderBackendDepthReduce(mRT->deferredScreen.getDepth(),
+                                         mRT->deferredScreen.getWidth(),
+                                         mRT->deferredScreen.getHeight());
+    }
+
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("deferred");
         // FSR 2: sun/SSAO, shadow blur, soften (SSR, atmospherics) and local lights read the unjittered projection
@@ -11875,7 +11882,9 @@ bool LLPipeline::getVisiblePointCloud(LLCamera& camera, LLVector3& min, LLVector
         LLPlane(max, LLVector3(0,0,1))};
 
     //potential points
-    std::vector<LLVector3> pp;
+    static std::vector<LLVector3> pp;
+    pp.clear();
+    pp.reserve(64);
 
     //add corners of AABB
     pp.push_back(LLVector3(min.mV[0], min.mV[1], min.mV[2]));

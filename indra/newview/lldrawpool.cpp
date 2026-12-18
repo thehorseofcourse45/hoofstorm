@@ -48,6 +48,8 @@
 #include "pipeline.h"
 #include "llspatialpartition.h"
 #include "llviewercamera.h"
+
+extern U32 gFrameCount;
 #include "lldrawpoolwlsky.h"
 #include "llglslshader.h"
 #include "llglcommonfunc.h"
@@ -458,16 +460,60 @@ void LLRenderPass::pushUntexturedBatches(U32 type)
     LL_PROFILE_ZONE_SCOPED_CATEGORY_DRAWPOOL;
     auto* begin = gPipeline.beginRenderMap(type);
     auto* end = gPipeline.endRenderMap(type);
+
+    static thread_local std::vector<LLVertexBufferBackend::DrawRangeCmd> sMultiCmds;
+    sMultiCmds.clear();
+    LLDrawInfo* batchFirst = nullptr;
+
+    auto flushBatch = [&]() {
+        if (!batchFirst) return;
+        if (sMultiCmds.size() == 1)
+        {
+            pushUntexturedBatch(*batchFirst);
+        }
+        else if (!sMultiCmds.empty())
+        {
+            applyModelMatrix(*batchFirst);
+            batchFirst->mVertexBuffer->setBuffer();
+            batchFirst->mVertexBuffer->drawMultiIndexed(LLRender::TRIANGLES, sMultiCmds.data(), (U32)sMultiCmds.size());
+        }
+        sMultiCmds.clear();
+        batchFirst = nullptr;
+    };
+
     for (LLCullResult::drawinfo_iterator i = begin; i != end; )
     {
         LLDrawInfo* pparams = *i;
         LLCullResult::increment_iterator(i, end);
 
-        if (pparams)
+        if (!pparams || !pparams->mCount)
         {
+            continue;
+        }
+
+        const bool useShadowLod = LLPipeline::sShadowRender && LLPipeline::sShadowCascade > 0 &&
+                                  pparams->mShadowLodVB && pparams->mShadowLodCount > 0 && pparams->mShadowLodVerts > 0;
+        if (useShadowLod || !pparams->mVertexBuffer)
+        {
+            flushBatch();
             pushUntexturedBatch(*pparams);
+            continue;
+        }
+
+        if (batchFirst &&
+            batchFirst->mVertexBuffer == pparams->mVertexBuffer &&
+            batchFirst->mModelMatrix == pparams->mModelMatrix)
+        {
+            sMultiCmds.push_back({pparams->mCount, pparams->mOffset, 0});
+        }
+        else
+        {
+            flushBatch();
+            batchFirst = pparams;
+            sMultiCmds.push_back({pparams->mCount, pparams->mOffset, 0});
         }
     }
+    flushBatch();
 }
 
 void LLRenderPass::pushRiggedBatches(U32 type, bool texture, bool batch_textures)
@@ -504,6 +550,11 @@ void LLRenderPass::pushUntexturedRiggedBatches(U32 type)
     const LLVOAvatar* lastAvatar = nullptr;
     U64 lastMeshId = 0;
     bool skipLastSkin = false;
+    static LLCachedControl<bool> fs_vulkan_preskin(gSavedSettings, "FSVulkanPreSkin", true);
+    const bool allow_preskin = fs_vulkan_preskin && LLPipeline::sShadowRender &&
+                               (LLGLSLShader::sCurBoundShaderPtr == &gDeferredShadowProgram);
+    bool cur_shader_rigged = true;
+
     auto* begin = gPipeline.beginRenderMap(type);
     auto* end = gPipeline.endRenderMap(type);
     for (LLCullResult::drawinfo_iterator i = begin; i != end; )
@@ -511,10 +562,75 @@ void LLRenderPass::pushUntexturedRiggedBatches(U32 type)
         LLDrawInfo* pparams = *i;
         LLCullResult::increment_iterator(i, end);
 
-        if (pparams && uploadMatrixPalette(pparams->mAvatar, pparams->mSkinInfo, lastAvatar, lastMeshId, skipLastSkin))
+        if (!pparams)
+        {
+            continue;
+        }
+
+        if (allow_preskin && pparams->mCount > 0 && pparams->mAvatar && pparams->mSkinInfo && pparams->mVertexBuffer &&
+            pparams->mVertexBuffer->hasDataType(LLVertexBuffer::TYPE_WEIGHT4) &&
+            pparams->mVertexBuffer->hasDataType(LLVertexBuffer::TYPE_NORMAL))
+        {
+            const U32 nverts = pparams->mVertexBuffer->getNumVerts();
+            if (nverts > 0 && pparams->mPreSkinnedFrame != gFrameCount)
+            {
+                if (!pparams->mPreSkinnedShadowVB || pparams->mPreSkinnedShadowVB->getNumVerts() != nverts)
+                {
+                    pparams->mPreSkinnedShadowVB = new LLVertexBuffer(LLVertexBuffer::MAP_VERTEX | LLVertexBuffer::MAP_NORMAL);
+                    if (!pparams->mPreSkinnedShadowVB->allocateBuffer(nverts, 0))
+                    {
+                        pparams->mPreSkinnedShadowVB = nullptr;
+                    }
+                }
+                if (pparams->mPreSkinnedShadowVB)
+                {
+                    const LLVOAvatar::MatrixPaletteCache& mpc = pparams->mAvatar->updateSkinInfoMatrixPalette(pparams->mSkinInfo);
+                    if (!mpc.mMatrixPalette.empty() &&
+                        pparams->mVertexBuffer->preSkinTo(*pparams->mPreSkinnedShadowVB,
+                                                          (const F32*)&mpc.mGLMp[0],
+                                                          (U32)mpc.mMatrixPalette.size()))
+                    {
+                        pparams->mPreSkinnedFrame = gFrameCount;
+                    }
+                }
+            }
+
+            if (pparams->mPreSkinnedShadowVB && pparams->mPreSkinnedFrame == gFrameCount)
+            {
+                if (cur_shader_rigged)
+                {
+                    gDeferredShadowProgram.bind(false);
+                    cur_shader_rigged = false;
+                }
+                applyModelMatrix(*pparams);
+                pparams->mPreSkinnedShadowVB->setBufferWithIndices(*pparams->mVertexBuffer);
+                pparams->mPreSkinnedShadowVB->drawRangeWithIndices(*pparams->mVertexBuffer,
+                                                                   LLRender::TRIANGLES,
+                                                                   pparams->mStart,
+                                                                   pparams->mEnd,
+                                                                   pparams->mCount,
+                                                                   pparams->mOffset);
+                continue;
+            }
+        }
+
+        if (!cur_shader_rigged)
+        {
+            gDeferredShadowProgram.bind(true);
+            cur_shader_rigged = true;
+            lastAvatar = nullptr;
+            lastMeshId = 0;
+        }
+
+        if (uploadMatrixPalette(pparams->mAvatar, pparams->mSkinInfo, lastAvatar, lastMeshId, skipLastSkin))
         {
             pushUntexturedBatch(*pparams);
         }
+    }
+
+    if (!cur_shader_rigged)
+    {
+        gDeferredShadowProgram.bind(true);
     }
 }
 

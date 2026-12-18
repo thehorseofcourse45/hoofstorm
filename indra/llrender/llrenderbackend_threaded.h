@@ -642,6 +642,13 @@ public:
             if (!s->frameFailed) r->drawIndexed(mode, start, end, count, type, indexByteOffset);
         });
     }
+    void drawMultiIndexed(U32 mode, IndexType type, const DrawRangeCmd* cmds, U32 cmdCount) override
+    {
+        if (!cmds || !cmdCount) return;
+        T.postData(cmds, size_t(cmdCount) * sizeof(DrawRangeCmd), [r = R, s = S, mode, type, cmdCount](const void* p) {
+            if (!s->frameFailed) r->drawMultiIndexed(mode, type, static_cast<const DrawRangeCmd*>(p), cmdCount);
+        });
+    }
     void drawArrays(U32 mode, U32 first, U32 count) override
     {
         T.post([r = R, s = S, mode, first, count] {

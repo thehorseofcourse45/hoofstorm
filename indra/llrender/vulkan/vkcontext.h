@@ -208,6 +208,7 @@ struct VkContext
     // FidelityFX upscaler compute needs: storage-image writes without a format whenever supported; its FP16 shader variants only
     // with fp16Math (shaderFloat16, shaderInt16 and the 16-bit buffer access features all enabled).
     bool fp16Math = false;
+    bool multiDrawIndirect = false;
 
     // GL clip depth is -1..1, Vulkan's is 0..1. With VK_EXT_depth_clip_control the pipeline can ask for GL's range.
     bool depthClipControl = false;
@@ -249,6 +250,12 @@ struct VkContext
         bool viewportSet = false;
         VkViewport viewport{};
         VkRect2D scissor{};
+        bool dynStateSet = false;
+        VkCullModeFlags cullMode = VK_CULL_MODE_NONE;
+        VkFrontFace frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+        VkBool32 depthTestEnable = VK_FALSE;
+        VkBool32 depthWriteEnable = VK_FALSE;
+        VkCompareOp depthCompareOp = VK_COMPARE_OP_LESS;
         VkBuffer vertexBuffer[16]{};
         VkDeviceSize vertexOffset[16]{};
         VkBuffer indexBuffer = VK_NULL_HANDLE;
