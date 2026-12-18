@@ -76,6 +76,20 @@ public:
     virtual void setEnabledAttributes(U32 mask) = 0;
     // 'mode' is an LLRender::eGeomModes value. 'indexByteOffset' is the offset into the index buffer.
     virtual void drawIndexed(U32 mode, U32 start, U32 end, U32 count, IndexType type, U32 indexByteOffset) = 0;
+    struct DrawRangeCmd
+    {
+        U32 count;
+        U32 firstIndex;
+        S32 vertexOffset;
+    };
+    virtual void drawMultiIndexed(U32 mode, IndexType type, const DrawRangeCmd* cmds, U32 cmdCount)
+    {
+        const U32 indexSize = (type == IndexType::U32) ? 4u : 2u;
+        for (U32 i = 0; i < cmdCount; ++i)
+        {
+            drawIndexed(mode, 0, 0, cmds[i].count, type, cmds[i].firstIndex * indexSize);
+        }
+    }
     virtual void drawArrays(U32 mode, U32 first, U32 count) = 0;
 
     // Create the per-context vertex input state the API needs before anything can be drawn (a dummy vertex

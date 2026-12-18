@@ -106,6 +106,8 @@ public:
     LLPointer<LLVertexBuffer> mShadowLodVB;
     U32 mShadowLodCount = 0;
     U32 mShadowLodVerts = 0;
+    LLPointer<LLVertexBuffer> mPreSkinnedShadowVB;
+    U32 mPreSkinnedFrame = 0;
     U16 mStart = 0;
     U16 mEnd = 0;
     U32 mCount = 0;

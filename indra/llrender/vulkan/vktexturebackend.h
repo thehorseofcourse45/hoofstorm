@@ -55,6 +55,7 @@ public:
         bool storage = false;                               // created with VK_IMAGE_USAGE_STORAGE_BIT
     };
     bool imageInfo(U32 name, ImageInfo& out) const;
+    bool descriptorForTexture(U32 name, VkCommandBuffer cmd, VkDescriptorImageInfo& out);
     // Such a pass left the whole image in `layout`; later transitions start from there.
     void setTrackedLayout(U32 name, VkImageLayout layout);
     // Opt-in, per texture, before its storage is defined: one mip level, plus VK_IMAGE_USAGE_STORAGE_BIT when the device supports

@@ -1,4 +1,8 @@
 #include "vktexturebackend.h"
+
+#if defined(_M_X64) || defined(__x86_64__)
+#include <tmmintrin.h>
+#endif
 #include "glconsts.h"
 #include "vkframebufferbackend.h"
 
@@ -822,6 +826,40 @@ const void* VulkanTextureBackend::convertForUpload(const Tex& t, U32 format, U32
     if (type == glc::UNSIGNED_BYTE && !mSwapBytes && (t.info.kind == Kind::RGBA8 || t.info.kind == Kind::RG8 || t.info.kind == Kind::R8))
     {
         const int outComps = t.info.kind == Kind::RGBA8 ? 4 : t.info.kind == Kind::RG8 ? 2 : 1;
+        if (comps == 3 && outComps == 4)
+        {
+#if defined(_M_X64) || defined(__x86_64__)
+            const __m128i shuf = bgr
+                ? _mm_setr_epi8(2, 1, 0, -1, 5, 4, 3, -1, 8, 7, 6, -1, 11, 10, 9, -1)
+                : _mm_setr_epi8(0, 1, 2, -1, 3, 4, 5, -1, 6, 7, 8, -1, 9, 10, 11, -1);
+            const __m128i alphaMask = _mm_set1_epi32((int)0xFF000000u);
+#endif
+            for (uint32_t l = 0; l < count; ++l)
+            {
+                for (uint32_t y = 0; y < h; ++y)
+                {
+                    const uint8_t* p = base + l * srcLayerBytes + y * srcRowBytes;
+                    uint8_t* d = out.data() + ((size_t) l * h + y) * w * 4;
+                    uint32_t x = 0;
+#if defined(_M_X64) || defined(__x86_64__)
+                    for (; x + 6 <= w; x += 4, p += 12, d += 16)
+                    {
+                        __m128i v = _mm_loadu_si128((const __m128i*)p);
+                        v = _mm_or_si128(_mm_shuffle_epi8(v, shuf), alphaMask);
+                        _mm_storeu_si128((__m128i*)d, v);
+                    }
+#endif
+                    for (; x < w; ++x, p += 3, d += 4)
+                    {
+                        d[0] = bgr ? p[2] : p[0];
+                        d[1] = p[1];
+                        d[2] = bgr ? p[0] : p[2];
+                        d[3] = 255;
+                    }
+                }
+            }
+            return out.data();
+        }
         for (uint32_t l = 0; l < count; ++l)
         {
             for (uint32_t y = 0; y < h; ++y)
@@ -1659,6 +1697,22 @@ bool VulkanTextureBackend::imageInfo(U32 name, ImageInfo& out) const
     const Tex& t = it->second;
     out = {t.image, t.info.format, t.width, t.height, t.levels, t.layers, t.layout, t.storage};
     return true;
+}
+
+bool VulkanTextureBackend::descriptorForTexture(U32 name, VkCommandBuffer cmd, VkDescriptorImageInfo& out)
+{
+    auto it = mTextures.find(name);
+    if (it == mTextures.end() || !it->second.image) return false;
+    Tex& t = it->second;
+    if (mCtx && mCtx->framebuffers && !mCtx->framebuffers->prepareSample(name))
+    {
+        return false;
+    }
+    transition(t, cmd, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    if (t.cView == VK_NULL_HANDLE) t.cView = viewOf(t);
+    if (t.cSampler == VK_NULL_HANDLE) t.cSampler = samplerOf(t, 0.0f);
+    out = {t.cSampler, t.cView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    return out.imageView != VK_NULL_HANDLE && out.sampler != VK_NULL_HANDLE;
 }
 
 void VulkanTextureBackend::setTrackedLayout(U32 name, VkImageLayout layout)

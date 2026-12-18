@@ -94,6 +94,33 @@ void setRenderBackendStorageTexture(unsigned texture);
 // the jittered main-scene passes only (LLPipeline::beginFsr2SceneTextures / endFsr2Frame). No effect with OpenGL.
 void setRenderBackendTextureLodBias(float bias);
 
+// Dispatch GPU compute min/max depth reduction on `depthTexName` into a 1-frame-lagged host-readable buffer.
+bool dispatchRenderBackendDepthReduce(unsigned depthTexName, unsigned width, unsigned height);
+bool getRenderBackendDepthBounds(float& outMinZ, float& outMaxZ);
+
+// Dispatch GPU compute pre-skinning from `srcBufferId` into `dstBufferId`.
+bool dispatchRenderBackendPreSkin(unsigned long long srcBufferId,
+                                  unsigned long long dstBufferId,
+                                  unsigned vertCount,
+                                  unsigned posVec4Offset,
+                                  unsigned normVec4Offset,
+                                  unsigned w4Vec4Offset,
+                                  unsigned outPosVec4Offset,
+                                  unsigned outNormVec4Offset,
+                                  const float* paletteMat3x4,
+                                  unsigned jointCount);
+
+struct RenderBackendGpuParticle
+{
+    float pos[4];
+    float vel[4];
+    float accel[4];
+    float color[4];
+};
+bool dispatchRenderBackendParticleSim(const RenderBackendGpuParticle* particles,
+                                      unsigned count,
+                                      float dt);
+
 bool renderQuerySupported(std::uint32_t target);
 void generateRenderQueries(int count, std::uint32_t* ids);
 void deleteRenderQueries(int count, const std::uint32_t* ids);

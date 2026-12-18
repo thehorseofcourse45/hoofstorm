@@ -336,6 +336,8 @@ bool VkContext::init(HINSTANCE hinst, HWND hwnd, bool wantValidation, bool wantD
     enable2.features.shaderStorageImageWriteWithoutFormat = supported2.features.shaderStorageImageWriteWithoutFormat;    // FidelityFX output image
     enable2.features.shaderStorageImageReadWithoutFormat = supported2.features.shaderStorageImageReadWithoutFormat;
     enable2.features.shaderInt16 = supported2.features.shaderInt16;
+    enable2.features.multiDrawIndirect = supported2.features.multiDrawIndirect;
+    multiDrawIndirect = supported2.features.multiDrawIndirect != VK_FALSE;
     samplerAnisotropy = supported2.features.samplerAnisotropy != VK_FALSE;
     {
         VkPhysicalDeviceProperties dp;
@@ -438,10 +440,15 @@ bool VkContext::init(HINSTANCE hinst, HWND hwnd, bool wantValidation, bool wantD
         dpi.pPoolSizes = staticSizes;
         VK_CHECK(vkCreateDescriptorPool(device, &dpi, nullptr, &staticPool));
 
-        VkDescriptorPoolSize frameSizes[] = {{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 262144}, {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 262144}};
+        VkDescriptorPoolSize frameSizes[] = {
+            {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 262144},
+            {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 262144},
+            {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 65536},
+            {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 16384}
+        };
         dpi.flags = 0;
         dpi.maxSets = 65536;
-        dpi.poolSizeCount = 2;
+        dpi.poolSizeCount = 4;
         dpi.pPoolSizes = frameSizes;
         for (size_t i = 0; i < slotCount; ++i) VK_CHECK(vkCreateDescriptorPool(device, &dpi, nullptr, &slots[i].samplerPool));
     }
@@ -761,7 +768,7 @@ void VkContext::endFrame(bool readBack)
     VK_CHECK(vkEndCommandBuffer(slot().cmd));
 
     recording = false;
-    VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+    VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
     VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
     si.waitSemaphoreCount = acquireConsumed ? 0 : 1;
     si.pWaitSemaphores = &slot().imageAvailable;

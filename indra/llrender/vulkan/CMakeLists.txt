@@ -1,7 +1,7 @@
 # Shared Vulkan runtime, compiler and shader backend for viewer and GPU tests.
 find_package(Vulkan REQUIRED)
 add_library(llvulkan STATIC
-    vkpipelinecache.cpp vkcontext.cpp vkbackends.cpp vkprogram.cpp vktexturebackend.cpp vkframebufferbackend.cpp vkquerybackend.cpp
+    vkpipelinecache.cpp vkcontext.cpp vkbackends.cpp vkprogram.cpp vkcompute.cpp vkpreskin.cpp vkparticlesim.cpp vkdepthreduce.cpp vkcull.cpp vktexturebackend.cpp vkframebufferbackend.cpp vkquerybackend.cpp
     translator/llshadertranslator.cpp translator/llshadercompiler.cpp vkshaderbackend.cpp)
 target_compile_features(llvulkan PUBLIC cxx_std_17)
 target_include_directories(llvulkan PUBLIC
@@ -77,6 +77,10 @@ target_link_libraries(llvulkan_rgb10_test PRIVATE llvulkan)
 add_executable(llvulkan_buffer_pool_test EXCLUDE_FROM_ALL tests/buffer_pool_test.cpp)
 target_include_directories(llvulkan_buffer_pool_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/../../llcommon")
 target_link_libraries(llvulkan_buffer_pool_test PRIVATE llvulkan)
+
+add_executable(llvulkan_compute_test EXCLUDE_FROM_ALL tests/compute_test.cpp)
+target_include_directories(llvulkan_compute_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/../../llcommon")
+target_link_libraries(llvulkan_compute_test PRIVATE llvulkan)
 
 add_executable(llvulkan_upload_ring_test EXCLUDE_FROM_ALL tests/upload_ring_test.cpp)
 target_include_directories(llvulkan_upload_ring_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/../../llcommon")
