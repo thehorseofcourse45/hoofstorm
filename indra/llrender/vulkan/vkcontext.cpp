@@ -1131,27 +1131,15 @@ void VkContext::stopReaper()
 
 void VkContext::collectSlot(size_t index)
 {
-    auto& q = slots[index].release;
-    if (q.empty()) return;
-    // Drain at most 16 deferred releases per frame in beginFrame to avoid 1-3 ms spikes;
-    // collectReleasedResources() drains all remaining entries on shutdown/wait.
-    const size_t n = std::min<size_t>(q.size(), 16);
-    std::vector<std::function<void()>> batch;
-    batch.reserve(n);
-    for (size_t i = 0; i < n; ++i) batch.push_back(std::move(q[i]));
-    q.erase(q.begin(), q.begin() + n);
-    for (auto& release : batch) release();
+    auto ready = std::move(slots[index].release);
+    slots[index].release.clear();
+    for (auto& release : ready) release();
 }
 
 void VkContext::collectReleasedResources()
 {
     collectFencedBatches(true);
-    for (size_t i = 0; i < slotCount; ++i)
-    {
-        auto ready = std::move(slots[i].release);
-        slots[i].release.clear();
-        for (auto& release : ready) release();
-    }
+    for (size_t i = 0; i < slotCount; ++i) collectSlot(i);
 }
 
 void VkContext::shutdown()
