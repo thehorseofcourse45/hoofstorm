@@ -860,9 +860,15 @@ VulkanVertexBufferBackend::Buf& VulkanVertexBufferBackend::resolve(BufferHandle 
         }
     }
     cache->usedFrame = mCtx->frameCounter;
-    // Only buffers left alone for about two seconds: earlier, periodic buffers were dropped again by the next upload.
-    if (cache->buffer && !cache->deviceCopy.buffer && cache->size && cache->demotions < 2 &&
-        cache->uploadFrame + (120ull << cache->demotions) < mCtx->frameCounter && mDeviceBytes + cache->size <= kDeviceCap)
+    // Size-based VRAM promotion policy:
+    // - Small buffers (< 32 KiB): promote once after 240 untouched frames (never re-promote after demotion).
+    // - Large buffers (>= 32 KiB): promote after 120 untouched frames, or after a long 1800-frame cooldown if demoted once.
+    const bool largeBuf = cache->size >= 32768u;
+    const bool eligible = largeBuf
+        ? ((cache->demotions == 0 && cache->uploadFrame + 120ull < mCtx->frameCounter) ||
+           (cache->demotions == 1 && cache->uploadFrame + 1800ull < mCtx->frameCounter))
+        : (cache->demotions == 0 && cache->uploadFrame + 240ull < mCtx->frameCounter);
+    if (cache->buffer && !cache->deviceCopy.buffer && cache->size && eligible && mDeviceBytes + cache->size <= kDeviceCap)
     {
         if (mPromotionFrame != mCtx->frameCounter) { mPromotionFrame = mCtx->frameCounter; mPromotionsThisFrame = 0; }
         if (mPromotionsThisFrame < kPromotionsPerFrame) { ++mPromotionsThisFrame; promote(*cache); }

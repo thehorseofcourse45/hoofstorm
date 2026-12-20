@@ -90,6 +90,12 @@ public:
             drawIndexed(mode, 0, 0, cmds[i].count, type, cmds[i].firstIndex * indexSize);
         }
     }
+    virtual void setBuffersAndDrawIndexed(BufferHandle vb, BufferHandle ib, U32 attribMask, const U32* offsets,
+                                          U32 mode, U32 start, U32 end, U32 count, IndexType type, U32 indexByteOffset)
+    {
+        setBuffers(vb, ib, attribMask, offsets);
+        drawIndexed(mode, start, end, count, type, indexByteOffset);
+    }
     virtual void drawArrays(U32 mode, U32 first, U32 count) = 0;
 
     // Create the per-context vertex input state the API needs before anything can be drawn (a dummy vertex

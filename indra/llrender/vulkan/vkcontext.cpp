@@ -353,6 +353,19 @@ bool VkContext::init(HINSTANCE hinst, HWND hwnd, bool wantValidation, bool wantD
     hostQueryReset = supported12.hostQueryReset != VK_FALSE;
     enable12.hostQueryReset = supported12.hostQueryReset;
     enable12.shaderFloat16 = supported12.shaderFloat16;
+    descriptorIndexing = supported12.descriptorIndexing &&
+                         supported12.descriptorBindingSampledImageUpdateAfterBind &&
+                         supported12.descriptorBindingPartiallyBound &&
+                         supported12.runtimeDescriptorArray &&
+                         supported12.shaderSampledImageArrayNonUniformIndexing;
+    if (descriptorIndexing)
+    {
+        enable12.descriptorIndexing = VK_TRUE;
+        enable12.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
+        enable12.descriptorBindingPartiallyBound = VK_TRUE;
+        enable12.runtimeDescriptorArray = VK_TRUE;
+        enable12.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
+    }
     VkPhysicalDeviceVulkan11Features enable11{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES};
     enable11.storageBuffer16BitAccess = supported11.storageBuffer16BitAccess;
     enable11.uniformAndStorageBuffer16BitAccess = supported11.uniformAndStorageBuffer16BitAccess;
@@ -451,8 +464,61 @@ bool VkContext::init(HINSTANCE hinst, HWND hwnd, bool wantValidation, bool wantD
         dpi.poolSizeCount = 4;
         dpi.pPoolSizes = frameSizes;
         for (size_t i = 0; i < slotCount; ++i) VK_CHECK(vkCreateDescriptorPool(device, &dpi, nullptr, &slots[i].samplerPool));
+
+        if (descriptorIndexing)
+        {
+            VkDescriptorBindingFlags bindingFlags = VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT |
+                                                    VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT;
+            VkDescriptorSetLayoutBindingFlagsCreateInfo bfci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO};
+            bfci.bindingCount = 1;
+            bfci.pBindingFlags = &bindingFlags;
+
+            VkDescriptorSetLayoutBinding lb{};
+            lb.binding = 0;
+            lb.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            lb.descriptorCount = kMaxBindlessTextures;
+            lb.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_COMPUTE_BIT;
+
+            VkDescriptorSetLayoutCreateInfo lci{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+            lci.pNext = &bfci;
+            lci.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
+            lci.bindingCount = 1;
+            lci.pBindings = &lb;
+            VK_CHECK(vkCreateDescriptorSetLayout(device, &lci, nullptr, &bindlessSetLayout));
+
+            VkDescriptorPoolSize bs{VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, kMaxBindlessTextures};
+            VkDescriptorPoolCreateInfo bpi{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+            bpi.flags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;
+            bpi.maxSets = 1;
+            bpi.poolSizeCount = 1;
+            bpi.pPoolSizes = &bs;
+            VK_CHECK(vkCreateDescriptorPool(device, &bpi, nullptr, &bindlessPool));
+
+            VkDescriptorSetAllocateInfo ai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+            ai.descriptorPool = bindlessPool;
+            ai.descriptorSetCount = 1;
+            ai.pSetLayouts = &bindlessSetLayout;
+            VK_CHECK(vkAllocateDescriptorSets(device, &ai, &bindlessSet));
+        }
     }
     return true;
+}
+
+void VkContext::updateBindlessTexture(uint32_t slotIndex, VkImageView view, VkSampler sampler)
+{
+    if (!descriptorIndexing || bindlessSet == VK_NULL_HANDLE || slotIndex >= kMaxBindlessTextures || !view || !sampler)
+    {
+        return;
+    }
+    VkDescriptorImageInfo img{sampler, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+    VkWriteDescriptorSet w{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
+    w.dstSet = bindlessSet;
+    w.dstBinding = 0;
+    w.dstArrayElement = slotIndex;
+    w.descriptorCount = 1;
+    w.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    w.pImageInfo = &img;
+    vkUpdateDescriptorSets(device, 1, &w, 0, nullptr);
 }
 
 bool VkContext::createWindowResources()
@@ -1065,15 +1131,27 @@ void VkContext::stopReaper()
 
 void VkContext::collectSlot(size_t index)
 {
-    auto ready = std::move(slots[index].release);
-    slots[index].release.clear();
-    for (auto& release : ready) release();
+    auto& q = slots[index].release;
+    if (q.empty()) return;
+    // Drain at most 16 deferred releases per frame in beginFrame to avoid 1-3 ms spikes;
+    // collectReleasedResources() drains all remaining entries on shutdown/wait.
+    const size_t n = std::min<size_t>(q.size(), 16);
+    std::vector<std::function<void()>> batch;
+    batch.reserve(n);
+    for (size_t i = 0; i < n; ++i) batch.push_back(std::move(q[i]));
+    q.erase(q.begin(), q.begin() + n);
+    for (auto& release : batch) release();
 }
 
 void VkContext::collectReleasedResources()
 {
     collectFencedBatches(true);
-    for (size_t i = 0; i < slotCount; ++i) collectSlot(i);
+    for (size_t i = 0; i < slotCount; ++i)
+    {
+        auto ready = std::move(slots[i].release);
+        slots[i].release.clear();
+        for (auto& release : ready) release();
+    }
 }
 
 void VkContext::shutdown()
@@ -1092,6 +1170,11 @@ void VkContext::shutdown()
         }
         freeChunks.clear();
         for (size_t i = 0; i < slotCount; ++i) vkDestroyDescriptorPool(device, slots[i].samplerPool, nullptr);
+        if (bindlessPool) vkDestroyDescriptorPool(device, bindlessPool, nullptr);
+        if (bindlessSetLayout) vkDestroyDescriptorSetLayout(device, bindlessSetLayout, nullptr);
+        bindlessPool = VK_NULL_HANDLE;
+        bindlessSetLayout = VK_NULL_HANDLE;
+        bindlessSet = VK_NULL_HANDLE;
         vkDestroyDescriptorPool(device, staticPool, nullptr);
         if (ringMapped) vkUnmapMemory(device, ringMemory);
         vkDestroyBuffer(device, ringBuffer, nullptr);
