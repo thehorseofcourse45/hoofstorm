@@ -12749,6 +12749,16 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
                             0.0f, 0.0f, 0.5f, 0.0f,
                             0.5f, 0.5f, 0.5f, 1.0f);
 
+            static LLCachedControl<bool> shadow_throttle(gSavedSettings, "FSShadowThrottle", true);
+            static bool sCascadeValid[4] = { false, false, false, false };
+            const bool skip_cascade = shadow_throttle && !gCubeSnapshot && j >= 2 && sCascadeValid[j] && (((gFrameCount + j) & 1) != 0);
+            if (skip_cascade)
+            {
+                mSunShadowMatrix[j] = trans * mShadowProjection[j] * mShadowModelview[j] * inv_view;
+                continue;
+            }
+            sCascadeValid[j] = true;
+
             set_current_modelview(view[j]);
             set_current_projection(proj[j]);
 
@@ -12973,6 +12983,17 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
                             0.0f, 0.5f, 0.0f, 0.0f,
                             0.0f, 0.0f, 0.5f, 0.0f,
                             0.5f, 0.5f, 0.5f, 1.0f);
+
+            static LLCachedControl<bool> spot_shadow_throttle(gSavedSettings, "FSShadowThrottle", true);
+            static LLDrawable* sLastSpotDrawable[2] = { nullptr, nullptr };
+            const bool skip_spot = spot_shadow_throttle && !gCubeSnapshot &&
+                                   sLastSpotDrawable[i] == drawable && (((gFrameCount + i) & 1) != 0);
+            if (skip_spot)
+            {
+                mSunShadowMatrix[i + 4] = trans * mShadowProjection[i + 4] * mShadowModelview[i + 4] * inv_view;
+                continue;
+            }
+            sLastSpotDrawable[i] = drawable;
 
             set_current_modelview(view[i + 4]);
             set_current_projection(proj[i + 4]);

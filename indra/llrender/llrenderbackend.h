@@ -121,6 +121,18 @@ bool dispatchRenderBackendParticleSim(const RenderBackendGpuParticle* particles,
                                       unsigned count,
                                       float dt);
 
+struct RenderBackendCullItem
+{
+    float centerRadius[4];
+    unsigned indexCount;
+    unsigned instanceCount;
+    unsigned firstIndex;
+    int vertexOffset;
+};
+bool dispatchRenderBackendCull(const RenderBackendCullItem* items,
+                               unsigned count,
+                               const float planes6x4[24]);
+
 bool renderQuerySupported(std::uint32_t target);
 void generateRenderQueries(int count, std::uint32_t* ids);
 void deleteRenderQueries(int count, const std::uint32_t* ids);

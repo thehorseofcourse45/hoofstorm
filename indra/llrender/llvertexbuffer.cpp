@@ -1289,6 +1289,26 @@ void LLVertexBuffer::drawMultiIndexed(U32 mode, const LLVertexBufferBackend::Dra
     sBackend->drawMultiIndexed(mode, mIndexType, cmds, cmdCount);
 }
 
+void LLVertexBuffer::setBufferAndDrawRange(U32 mode, U32 start, U32 end, U32 count, U32 indices_offset)
+{
+    STOP_GLERROR;
+    if (mMapped)
+    {
+        LL_WARNS_ONCE() << "Missing call to unmapBuffer or flushBuffers" << LL_ENDL;
+        _unmapBuffer();
+    }
+    llassert(mMappedVertexRegions.empty());
+    llassert(mMappedIndexRegions.empty());
+    llassert(LLGLSLShader::sCurBoundShaderPtr);
+    llassert(validateRange(start, end, count, indices_offset));
+    U32 data_mask = LLGLSLShader::sCurBoundShaderPtr->mAttributeMask;
+    llassert_msg((data_mask & mTypeMask) == data_mask,
+        "Attribute mask mismatch! mTypeMask should be a superset of data_mask.");
+    gGL.syncMatrices();
+    sBackend->setBuffersAndDrawIndexed(mBuffer, mIndices, data_mask, mOffsets,
+                                       mode, start, end, count, mIndexType, indices_offset * mIndicesStride);
+}
+
 
 
 

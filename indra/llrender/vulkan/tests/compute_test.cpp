@@ -269,6 +269,7 @@ void main()
         vkDeviceWaitIdle(ctx.device);
 
         check(ctx.validationErrors == 0 && ctx.validationWarnings == 0, "zero validation errors and warnings");
+        check(!ctx.descriptorIndexing || ctx.bindlessSet != VK_NULL_HANDLE, "bindless descriptor indexing set initialized when supported");
         }
         ctx.shutdown();
         printf("ALL %u CHECKS PASSED\n", checks);

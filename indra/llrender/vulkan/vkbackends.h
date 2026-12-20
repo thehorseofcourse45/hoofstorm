@@ -167,12 +167,12 @@ private:
     BufferStorage createDeviceStorage(BufferKind kind, U32 size);
     void recycleDeviceStorage(BufferKind kind, const BufferStorage& storage);
     U64 mDeviceBytes = 0, mDevicePooledBytes = 0;
-    static constexpr U64 kDeviceCap = 2048ull << 20;     // ponytail: fixed VRAM budget for vertex data, size it from the heap if it binds
+    static constexpr U64 kDeviceCap = 3072ull << 20;     // static VRAM budget for vertex/index copies
     static constexpr U64 kDevicePoolCap = 128u << 20;
     U64 mLastDevicePoolTrim = 0;
     std::multimap<std::pair<BufferKind, VkDeviceSize>, BufferStorage> mDeviceStoragePool;
-    // Each promotion is suballocated from StorageSlabs or pooled; keep a per-frame cap so a burst of promotions does not bloat batchCommands.
-    static constexpr U32 kPromotionsPerFrame = 16;
+    // Cap per-frame promotions so a burst of newly static buffers does not spike batchCommands.
+    static constexpr U32 kPromotionsPerFrame = 8;
     U64 mPromotionFrame = 0;
     U32 mPromotionsThisFrame = 0;
     BufferStorage createStorage(BufferKind kind, U32 size);
@@ -224,7 +224,7 @@ private:
     U64 mNextId = 1;
     U64 mBytes = 0;
     U64 mRetiredBytes = 0, mPooledBytes = 0;
-    static constexpr U64 kPoolCap = 256u << 20, kRetiredCap = 128u << 20;   // completed spare storage / in-flight renamed versions
+    static constexpr U64 kPoolCap = 256u << 20, kRetiredCap = 256u << 20;   // completed spare storage / in-flight renamed versions
     static constexpr U64 kPoolIdleFrames = 900;
     U64 mLastPoolTrim = 0;
     std::multimap<std::pair<BufferKind, VkDeviceSize>, BufferStorage> mStoragePool;

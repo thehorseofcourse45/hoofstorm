@@ -209,6 +209,12 @@ struct VkContext
     // with fp16Math (shaderFloat16, shaderInt16 and the 16-bit buffer access features all enabled).
     bool fp16Math = false;
     bool multiDrawIndirect = false;
+    bool descriptorIndexing = false;
+    static constexpr uint32_t kMaxBindlessTextures = 4096;
+    VkDescriptorPool bindlessPool = VK_NULL_HANDLE;
+    VkDescriptorSetLayout bindlessSetLayout = VK_NULL_HANDLE;
+    VkDescriptorSet bindlessSet = VK_NULL_HANDLE;
+    void updateBindlessTexture(uint32_t slotIndex, VkImageView view, VkSampler sampler);
 
     // GL clip depth is -1..1, Vulkan's is 0..1. With VK_EXT_depth_clip_control the pipeline can ask for GL's range.
     bool depthClipControl = false;

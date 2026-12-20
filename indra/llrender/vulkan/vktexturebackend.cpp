@@ -1618,8 +1618,25 @@ void VulkanTextureBackend::unitDescriptor(uint32_t unit, int kind, const std::st
     if (mCtx->recording && ok && !mCtx->framebuffers->prepareSample(mUnitTex[unit]))
     {
         sampleOk = false;
-        if (!mCtx->feedbackSubstitutions++)
+        const uint64_t n = mCtx->feedbackSubstitutions++;
+        if (n == 0)
+        {
             fprintf(stderr, "WARNING: a draw samples its own render target; using a fallback texture (counted in VulkanPacing)\n");
+        }
+        static uint64_t sLoggedPairs[8]{};
+        static uint32_t sLoggedCount = 0;
+        if (sLoggedCount < 8)
+        {
+            const uint64_t pairKey = (uint64_t(mCtx->framebuffers->getBound()) << 32) | uint64_t(mUnitTex[unit]);
+            bool seen = false;
+            for (uint32_t k = 0; k < sLoggedCount; ++k) if (sLoggedPairs[k] == pairKey) { seen = true; break; }
+            if (!seen)
+            {
+                sLoggedPairs[sLoggedCount++] = pairKey;
+                fprintf(stderr, "WARNING: feedback substitution pair #%u: fb=%u tex=%u unit=%d\n",
+                        sLoggedCount, mCtx->framebuffers->getBound(), mUnitTex[unit], unit);
+            }
+        }
     }
     if (!sampleOk || !t->image)
     {

@@ -302,6 +302,7 @@ public:
     void setBufferWithIndices(const LLVertexBuffer& indexSrc);
     void drawRangeWithIndices(const LLVertexBuffer& indexSrc, U32 mode, U32 start, U32 end, U32 count, U32 indices_offset) const;
     void drawMultiIndexed(U32 mode, const LLVertexBufferBackend::DrawRangeCmd* cmds, U32 cmdCount) const;
+    void setBufferAndDrawRange(U32 mode, U32 start, U32 end, U32 count, U32 indices_offset);
 
 protected:
     BufferHandle mBuffer;       // GPU vertex buffer
