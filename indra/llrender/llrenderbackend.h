@@ -140,6 +140,8 @@ void beginRenderQuery(std::uint32_t target, std::uint32_t id);
 void endRenderQuery(std::uint32_t target);
 void getRenderQuery64(std::uint32_t id, std::uint32_t parameter, unsigned long long* value);
 void getRenderQuery32(std::uint32_t id, std::uint32_t parameter, std::uint32_t* value);
+// Reads the result if it is ready, in one lookup. Returns false, without waiting, if it is not.
+bool tryGetRenderQuery32(std::uint32_t id, std::uint32_t* value);
 
 class LLRenderStateBackend;
 class LLShaderBackend;

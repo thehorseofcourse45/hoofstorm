@@ -253,6 +253,13 @@ private:
 
     VkContext* mCtx;
     std::unordered_map<U32, Tex> mTextures;       // node based: references stay valid across inserts
+    std::vector<Tex*> mByName;                    // mTextures entries by generated name; null: ask mTextures (deleted, or a made-up name)
+    Tex* findTexture(U32 name)
+    {
+        if (name < mByName.size() && mByName[name]) return mByName[name];
+        auto it = mTextures.find(name);
+        return it == mTextures.end() ? nullptr : &it->second;
+    }
     U32 mNext = 1;
     std::array<U32, kUnits> mUnitTex{};
     std::array<Tex*, kUnits> mUnitPtr{};          // mTextures entry for mUnitTex, null if none; cleared when the texture is deleted

@@ -1108,7 +1108,13 @@ bool VulkanVertexBufferBackend::recordCommon(U32 mode, bool indexed, bool vertex
 
     ++mCtx->statDraws;
     if (mCtx->queries) mCtx->queries->passDraw(mCtx->programHandle);
-    ++mCtx->statPassDraws[{mCtx->framebuffers->getBound(), renderExtent.width, renderExtent.height, mCtx->framebuffers->colorCount()}].first;
+    const std::array<uint32_t, 4> passKey{mCtx->framebuffers->getBound(), renderExtent.width, renderExtent.height, mCtx->framebuffers->colorCount()};
+    if (!mCtx->statPassEntry || mCtx->statPassKey != passKey)
+    {
+        mCtx->statPassKey = passKey;
+        mCtx->statPassEntry = &mCtx->statPassDraws[passKey];
+    }
+    ++mCtx->statPassEntry->first;
     if (!vertexInput) { ++drawCalls; return true; }
     VkBuffer vb = resolve(mCurVB, mCurVBp).drawBuffer();
     if (!vb) { ++mCtx->pipelineDrawsSkipped; return false; }   // allocation failed (see failedStorage)

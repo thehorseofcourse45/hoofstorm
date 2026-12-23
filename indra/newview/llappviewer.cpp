@@ -7622,7 +7622,7 @@ void LLAppViewer::pingMainloopTimeout(std::string_view state)
         mMainloopTimeout->ping(state);
     }
 
-    // Slow frame log: time between consecutive pings, per phase, for main-loop frames over 20 ms. "Main:End" closes a frame.
+    // Slow frame log: time between consecutive pings, per phase, for main-loop frames over 100 ms. "Main:End" closes a frame.
     if (!on_main_thread())
     {
         return;
@@ -7638,7 +7638,7 @@ void LLAppViewer::pingMainloopTimeout(std::string_view state)
         {
             total_ms += phase.second;
         }
-        if (total_ms > 20.0 && LLStartUp::getStartupState() == STATE_STARTED)
+        if (total_ms > 100.0 && LLStartUp::getStartupState() == STATE_STARTED)
         {
             std::ostringstream out;
             out << "frame ms=" << total_ms << ";";

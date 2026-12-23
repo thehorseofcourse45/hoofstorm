@@ -830,6 +830,8 @@ void LLMotionController::updateMotions(bool force_update)
     // Always update mPrevTimerElapsed
     F32 cur_time = mHasSampledTimer ? mSampledTimer : mTimer.getElapsedTimeF32();
     mHasSampledTimer = false;
+    const bool loading_updated = mLoadingMotionsUpdated;
+    mLoadingMotionsUpdated = false;
     F32 delta_time = cur_time - mPrevTimerElapsed;
     mPrevTimerElapsed = cur_time;
     mLastTime = mAnimTime;
@@ -860,7 +862,10 @@ void LLMotionController::updateMotions(bool force_update)
                     mLastInterp = interp;
                 }
 
-                updateLoadingMotions();
+                if (!loading_updated)
+                {
+                    updateLoadingMotions();
+                }
 
                 return;
             }
@@ -879,7 +884,10 @@ void LLMotionController::updateMotions(bool force_update)
         }
     }
 
-    updateLoadingMotions();
+    if (!loading_updated)
+    {
+        updateLoadingMotions();
+    }
 
     resetJointSignatures();
 
