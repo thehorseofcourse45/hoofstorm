@@ -55,6 +55,7 @@ public:
         bool storage = false;                               // created with VK_IMAGE_USAGE_STORAGE_BIT
     };
     bool imageInfo(U32 name, ImageInfo& out) const;
+    bool descriptorForTexture(U32 name, VkCommandBuffer cmd, VkDescriptorImageInfo& out);
     // Such a pass left the whole image in `layout`; later transitions start from there.
     void setTrackedLayout(U32 name, VkImageLayout layout);
     // Opt-in, per texture, before its storage is defined: one mip level, plus VK_IMAGE_USAGE_STORAGE_BIT when the device supports
@@ -252,6 +253,13 @@ private:
 
     VkContext* mCtx;
     std::unordered_map<U32, Tex> mTextures;       // node based: references stay valid across inserts
+    std::vector<Tex*> mByName;                    // mTextures entries by generated name; null: ask mTextures (deleted, or a made-up name)
+    Tex* findTexture(U32 name)
+    {
+        if (name < mByName.size() && mByName[name]) return mByName[name];
+        auto it = mTextures.find(name);
+        return it == mTextures.end() ? nullptr : &it->second;
+    }
     U32 mNext = 1;
     std::array<U32, kUnits> mUnitTex{};
     std::array<Tex*, kUnits> mUnitPtr{};          // mTextures entry for mUnitTex, null if none; cleared when the texture is deleted

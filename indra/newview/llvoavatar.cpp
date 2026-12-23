@@ -6020,17 +6020,20 @@ bool LLVOAvatar::updateCharacter(LLAgent &agent)
         // its last update, so a skipped frame costs pose smoothness, not animation speed.
         static LLCachedControl<F32> far_distance(gSavedSettings, "FSDistantAvatarAnimDistance", 10.f);
         mFarAnimSkipped = far_skip;
+        static U32 sLoading = 0;    // updates with a motion still loading (these ran on the main thread before 2026-12-22)
         if (!far_skip)
         {
             // Other residents' avatars update their motion and skeleton on worker threads after the idle loop. Not for: yourself
-            // (turn-around and animation triggers rely on running in order), previews, motions still loading (asset fetch) and
-            // paused controllers. Animesh qualify: matchVolumeTransform() runs in the serial part (updateCharacter, updateXform).
+            // (turn-around and animation triggers rely on running in order), previews and paused controllers. Motions still
+            // loading are handled here, before the worker runs. Animesh qualify although they set mIsDummy: matchVolumeTransform() runs in
+            // the serial part (updateCharacter, updateXform).
             static LLCachedControl<bool> parallel_motion(gSavedSettings, "FSParallelAvatarMotion", true);
-            if (parallel_motion && !isSelf() && !mIsDummy && mSpecialRenderMode != 1
-                && !mMotionController.hasLoadingMotions() && !mMotionController.isPaused())
+            if (parallel_motion && !isSelf() && (!mIsDummy || isControlAvatar()) && mSpecialRenderMode != 1
+                && !mMotionController.isPaused())
             {
                 mMotionDeferred = true;
-                mMotionController.sampleTimer();
+                if (mMotionController.hasLoadingMotions()) ++sLoading;
+                mMotionController.prepareDeferredUpdate();
                 sDeferredMotion.emplace_back(this);
             }
             else
@@ -6050,8 +6053,8 @@ bool LLVOAvatar::updateCharacter(LLAgent &agent)
             {
                 LL_INFOS("AvatarThrottle") << "last 300 frames: other-avatar updates ran=" << sRan << " skipped=" << sSkipped
                     << " (beyond " << far_distance << "m: " << sFar << ", within: " << sNear << "), period=" << far_period << " pixel area <1k/<4k/<15k/<60k/more: "
-                    << sArea[0] << "/" << sArea[1] << "/" << sArea[2] << "/" << sArea[3] << "/" << sArea[4] << " control avatars: " << sControl << LL_ENDL;
-                sRan = sSkipped = sFar = sNear = sControl = 0; std::fill(std::begin(sArea), std::end(sArea), 0u); sLogFrame = LLDrawable::getCurrentFrame();
+                    << sArea[0] << "/" << sArea[1] << "/" << sArea[2] << "/" << sArea[3] << "/" << sArea[4] << " control avatars: " << sControl << " with loading motions: " << sLoading << LL_ENDL;
+                sRan = sSkipped = sFar = sNear = sControl = sLoading = 0; std::fill(std::begin(sArea), std::end(sArea), 0u); sLogFrame = LLDrawable::getCurrentFrame();
             }
         }
     }

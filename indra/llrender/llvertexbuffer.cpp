@@ -1238,6 +1238,77 @@ void LLVertexBuffer::setIndexData(const U32* data, U32 offset, U32 count)
     flush_vbo(BufferKind::Index, offset * sizeof(U32), (offset + count) * sizeof(U32) - 1, (U8*)data, mMappedIndexData);
 }
 
+bool LLVertexBuffer::preSkinTo(LLVertexBuffer& dst, const F32* paletteMat3x4, U32 jointCount) const
+{
+    if (!hasDataType(TYPE_VERTEX) || !hasDataType(TYPE_NORMAL) || !hasDataType(TYPE_WEIGHT4) ||
+        !dst.hasDataType(TYPE_VERTEX) || !dst.hasDataType(TYPE_NORMAL) ||
+        mNumVerts == 0 || dst.mNumVerts != mNumVerts || !paletteMat3x4 || jointCount == 0)
+    {
+        return false;
+    }
+    if (mMapped || dst.mMapped || !mBuffer || !dst.mBuffer)
+    {
+        return false;
+    }
+    return dispatchRenderBackendPreSkin(mBuffer.id,
+                                        dst.mBuffer.id,
+                                        mNumVerts,
+                                        mOffsets[TYPE_VERTEX] >> 4,
+                                        mOffsets[TYPE_NORMAL] >> 4,
+                                        mOffsets[TYPE_WEIGHT4] >> 4,
+                                        dst.mOffsets[TYPE_VERTEX] >> 4,
+                                        dst.mOffsets[TYPE_NORMAL] >> 4,
+                                        paletteMat3x4,
+                                        jointCount);
+}
+
+void LLVertexBuffer::setBufferWithIndices(const LLVertexBuffer& indexSrc)
+{
+    STOP_GLERROR;
+    llassert(!mMapped);
+    llassert(LLGLSLShader::sCurBoundShaderPtr);
+    U32 data_mask = LLGLSLShader::sCurBoundShaderPtr->mAttributeMask;
+    llassert_msg((data_mask & mTypeMask) == data_mask,
+        "Attribute mask mismatch! mTypeMask should be a superset of data_mask.");
+    sBackend->setBuffers(mBuffer, indexSrc.mIndices, data_mask, mOffsets);
+}
+
+void LLVertexBuffer::drawRangeWithIndices(const LLVertexBuffer& indexSrc, U32 mode, U32 start, U32 end, U32 count, U32 indices_offset) const
+{
+    llassert(indexSrc.validateRange(start, end, count, indices_offset));
+    gGL.syncMatrices();
+    sBackend->drawIndexed(mode, start, end, count, indexSrc.mIndexType, indices_offset * indexSrc.mIndicesStride);
+}
+
+void LLVertexBuffer::drawMultiIndexed(U32 mode, const LLVertexBufferBackend::DrawRangeCmd* cmds, U32 cmdCount) const
+{
+    if (!cmds || cmdCount == 0) return;
+    llassert(sBackend->isBound(BufferKind::Vertex, mBuffer));
+    llassert(sBackend->isBound(BufferKind::Index, mIndices));
+    gGL.syncMatrices();
+    sBackend->drawMultiIndexed(mode, mIndexType, cmds, cmdCount);
+}
+
+void LLVertexBuffer::setBufferAndDrawRange(U32 mode, U32 start, U32 end, U32 count, U32 indices_offset)
+{
+    STOP_GLERROR;
+    if (mMapped)
+    {
+        LL_WARNS_ONCE() << "Missing call to unmapBuffer or flushBuffers" << LL_ENDL;
+        _unmapBuffer();
+    }
+    llassert(mMappedVertexRegions.empty());
+    llassert(mMappedIndexRegions.empty());
+    llassert(LLGLSLShader::sCurBoundShaderPtr);
+    llassert(validateRange(start, end, count, indices_offset));
+    U32 data_mask = LLGLSLShader::sCurBoundShaderPtr->mAttributeMask;
+    llassert_msg((data_mask & mTypeMask) == data_mask,
+        "Attribute mask mismatch! mTypeMask should be a superset of data_mask.");
+    gGL.syncMatrices();
+    sBackend->setBuffersAndDrawIndexed(mBuffer, mIndices, data_mask, mOffsets,
+                                       mode, start, end, count, mIndexType, indices_offset * mIndicesStride);
+}
+
 
 
 

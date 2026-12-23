@@ -1179,6 +1179,18 @@ public:
             return;
         }
 
+        // A group's extents enclose its whole subtree, so one already inside the result cannot change it. Only once this
+        // partition has found something: mEmpty is the return value.
+        if (!mEmpty)
+        {
+            const LLVector4a* exts = group->getExtents();
+            if (exts[0].greaterEqual(mMin).areAllSet(LLVector4Logical::MASK_XYZ) &&
+                exts[1].lessEqual(mMax).areAllSet(LLVector4Logical::MASK_XYZ))
+            {
+                return;
+            }
+        }
+
         if ((mRes && group->hasState(LLSpatialGroup::SKIP_FRUSTUM_CHECK)) ||
             mRes == 2)
         {   //don't need to do frustum check

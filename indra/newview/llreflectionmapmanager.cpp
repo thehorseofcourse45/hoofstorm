@@ -337,7 +337,11 @@ void LLReflectionMapManager::update()
     if (mUpdatingProbe != nullptr)
     {
         did_update = true;
-        doProbeUpdate();
+        // A refresh renders one face every second frame, on the frames that skip shadow cascades 1 and 3 (display() increments gFrameCount after this). A probe with no image yet runs at full rate.
+        if (!mUpdatingProbe->mComplete || (gFrameCount & 1) != 0)
+        {
+            doProbeUpdate();
+        }
     }
 
     // update distance to camera for all probes

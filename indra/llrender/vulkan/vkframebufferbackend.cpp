@@ -137,8 +137,8 @@ void VulkanFramebufferBackend::ensureDrawCache(Framebuffer& f)
 bool VulkanFramebufferBackend::hasStorage(const Attachment& a) const
 {
     if (!a.texture) return true;
-    auto it = mCtx->textures->mTextures.find(a.texture);
-    return it != mCtx->textures->mTextures.end() && it->second.image;
+    const auto* t = mCtx->textures->findTexture(a.texture);
+    return t && t->image;
 }
 bool VulkanFramebufferBackend::drawable()
 {
@@ -150,9 +150,9 @@ bool VulkanFramebufferBackend::drawable()
 VulkanFramebufferBackend::Image VulkanFramebufferBackend::imageOf(const Attachment& a)
 {
     if (!a.texture) return {};
-    auto it = mCtx->textures->mTextures.find(a.texture);
-    if (it == mCtx->textures->mTextures.end() || !it->second.image) fail("attachment texture has no storage");
-    auto& t = it->second;
+    auto* tex = mCtx->textures->findTexture(a.texture);
+    if (!tex || !tex->image) fail("attachment texture has no storage");
+    auto& t = *tex;
     if ((U32) a.level >= t.levels || !t.attachmentCapable) fail("texture level or format is not renderable");
     if (!t.asTarget)
     {
@@ -440,6 +440,7 @@ bool VulkanFramebufferBackend::prepareSample(U32 texture)
         for (size_t u = 0; u < VulkanTextureBackend::kUnits; ++u)
             if (mCtx->textures->mUnitTex[u] == texture && mCtx->textures->mUnitPtr[u]) { tp = mCtx->textures->mUnitPtr[u]; break; }
     }
+    if (!tp) tp = mCtx->textures->findTexture(texture);
     auto& t = tp ? *tp : mCtx->textures->mTextures.at(texture);
     if (mDraw)
     {
@@ -681,7 +682,10 @@ bool VulkanFramebufferBackend::dispatchFsr2(const RenderBackendFsr2Params& p)
     VkMemoryBarrier after{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
     after.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
     after.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &after, 0, nullptr, 0, nullptr);
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                         VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                         0, 1, &after, 0, nullptr, 0, nullptr);
     if (!ok) return fsr2Fail("the SDK refused the dispatch");
     mFsr2SwapchainGeneration = mCtx->swapchainGeneration;
     mFsr2ResetKept = false;

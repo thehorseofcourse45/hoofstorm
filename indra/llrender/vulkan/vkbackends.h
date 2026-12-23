@@ -4,6 +4,7 @@
 #pragma once
 
 #include "vkcontext.h"
+#include "vkcompute.h"
 #include "llrenderstatebackend.h"
 #include "llvertexbufferbackend.h"
 
@@ -17,6 +18,7 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 // Everything the viewer has told the state backend so far. GL values in, Vulkan state out.
 struct RecordedState
@@ -97,9 +99,20 @@ public:
     void setEnabledAttributes(U32 mask) override { (void) mask; /* no per-array enable state in Vulkan */ }
     void initContextState() override { /* no dummy VAO needed */ }
     void drawIndexed(U32 mode, U32 start, U32 end, U32 count, IndexType type, U32 indexByteOffset) override;
+    void drawMultiIndexed(U32 mode, IndexType type, const DrawRangeCmd* cmds, U32 cmdCount) override;
     void drawArrays(U32 mode, U32 first, U32 count) override;
     void drawArraysNoInput(U32 mode, U32 first, U32 count) override;
     void setLabel(BufferHandle handle, const char* label) override { (void) handle; (void) label; }
+
+    bool bufferOf(BufferHandle handle, VkBuffer& outBuf, VkDeviceSize& outBytes) const
+    {
+        if (handle.id >= mById.size()) return false;
+        const Buf* b = mById[handle.id];
+        if (!b) return false;
+        outBuf = b->drawBuffer();
+        outBytes = b->size;
+        return outBuf != VK_NULL_HANDLE && outBytes > 0;
+    }
 
     uint32_t pipelinesCreated() const { return (uint32_t) mPipelines.size(); }
     uint32_t drawCalls = 0;
@@ -154,12 +167,12 @@ private:
     BufferStorage createDeviceStorage(BufferKind kind, U32 size);
     void recycleDeviceStorage(BufferKind kind, const BufferStorage& storage);
     U64 mDeviceBytes = 0, mDevicePooledBytes = 0;
-    static constexpr U64 kDeviceCap = 2048ull << 20;     // ponytail: fixed VRAM budget for vertex data, size it from the heap if it binds
+    static constexpr U64 kDeviceCap = 3072ull << 20;     // static VRAM budget for vertex/index copies
     static constexpr U64 kDevicePoolCap = 128u << 20;
     U64 mLastDevicePoolTrim = 0;
     std::multimap<std::pair<BufferKind, VkDeviceSize>, BufferStorage> mDeviceStoragePool;
-    // Each promotion is suballocated from StorageSlabs or pooled; keep a per-frame cap so a burst of promotions does not bloat batchCommands.
-    static constexpr U32 kPromotionsPerFrame = 16;
+    // Cap per-frame promotions so a burst of newly static buffers does not spike batchCommands.
+    static constexpr U32 kPromotionsPerFrame = 8;
     U64 mPromotionFrame = 0;
     U32 mPromotionsThisFrame = 0;
     BufferStorage createStorage(BufferKind kind, U32 size);
@@ -167,6 +180,31 @@ private:
     static void destroyStorage(VkDevice device, StorageSlabs& slabs, const BufferStorage& storage);
     void recycleStorage(BufferKind kind, const BufferStorage& storage);
 
+    struct PipelineKey
+    {
+        U32 attribMask;
+        U8 topology;
+        U8 polygonMode;
+        U8 blendEnable;
+        U8 factors[4];
+        U8 colorMask;
+        U8 vertexInput;
+        U8 depthClamp;
+        U32 program;
+        VkFormat colors[4], depth;
+        U32 colorCount;
+        bool operator==(const PipelineKey& o) const { return memcmp(this, &o, sizeof(*this)) == 0; }
+    };
+    struct PipelineKeyHash
+    {
+        size_t operator()(const PipelineKey& k) const noexcept
+        {
+            const uint8_t* p = reinterpret_cast<const uint8_t*>(&k);
+            uint64_t h = 14695981039346656037ull;
+            for (size_t i = 0; i < sizeof(PipelineKey); ++i) { h ^= p[i]; h *= 1099511628211ull; }
+            return (size_t)h;
+        }
+    };
     struct PipelineJob;
     VkPipeline getPipeline(U32 mode, bool vertexInput);    // null: the pipeline is still compiling on a worker, skip the draw
     bool recordCommon(U32 mode, bool indexed, bool vertexInput = true);
@@ -186,7 +224,7 @@ private:
     U64 mNextId = 1;
     U64 mBytes = 0;
     U64 mRetiredBytes = 0, mPooledBytes = 0;
-    static constexpr U64 kPoolCap = 256u << 20, kRetiredCap = 128u << 20;   // completed spare storage / in-flight renamed versions
+    static constexpr U64 kPoolCap = 256u << 20, kRetiredCap = 256u << 20;   // completed spare storage / in-flight renamed versions
     static constexpr U64 kPoolIdleFrames = 900;
     U64 mLastPoolTrim = 0;
     std::multimap<std::pair<BufferKind, VkDeviceSize>, BufferStorage> mStoragePool;
@@ -201,12 +239,16 @@ private:
     U32 mAttribMask = 0;
     U32 mOffsets[14] = {};
 
-    std::unordered_map<std::string, VkPipeline> mPipelines;
-    std::string mLastKey, mScratchKey;       // consecutive draws mostly repeat one pipeline: skip the map lookup
+    std::unordered_map<PipelineKey, VkPipeline, PipelineKeyHash> mPipelines;
+    PipelineKey mLastKey{};       // consecutive draws mostly repeat one pipeline: skip the map lookup
+    bool mHasLastKey = false;
     VkPipeline mLastPipeline = VK_NULL_HANDLE;
 
     // Pipelines compile on worker threads when VkContext::asyncPipelines is set. mPipelines and mPending belong to the render thread.
-    std::set<std::string> mPending;
+    std::unordered_set<PipelineKey, PipelineKeyHash> mPending;
+    VkStorageBuffer mIndirectBuf[VkContext::kMaxFramesInFlight];
+    VkDeviceSize mIndirectOffset[VkContext::kMaxFramesInFlight]{};
+    uint64_t mIndirectFrame[VkContext::kMaxFramesInFlight]{};
     std::mutex mJobMutex;
     std::condition_variable mJobWake, mJobIdle;
     std::deque<PipelineJob*> mJobQueue;
