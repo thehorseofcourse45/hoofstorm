@@ -35,6 +35,7 @@
 #include "lltrace.h"
 
 // project includes
+#include "fsobjectlists.h"
 #include "llviewerobject.h"
 #include "lleventcoro.h"
 #include "llcoros.h"
@@ -158,26 +159,13 @@ public:
     S32 findReferences(LLDrawable *drawablep) const; // Find references to drawable in all objects, and return value.
     std::vector<LLUUID> findMeshObjectsBySculptID(LLUUID target_sculpt_id);
 
-    S32 getOrphanParentCount() const { return (S32) mOrphanParents.size(); }
-    S32 getOrphanCount() const { return mNumOrphans; }
+    S32 getOrphanParentCount() const { return mOrphans.parentCount(); }
+    S32 getOrphanCount() const { return mOrphans.count(); }
     S32 getAvatarCount() const { return mNumAvatars; }
     void orphanize(LLViewerObject *childp, U32 parent_id, U32 ip, U32 port);
     void findOrphans(LLViewerObject* objectp, U32 ip, U32 port);
 
 public:
-    // Class for keeping track of orphaned objects
-    class OrphanInfo
-    {
-    public:
-        OrphanInfo();
-        OrphanInfo(const U64 parent_info, const LLUUID child_info);
-        bool operator==(const OrphanInfo &rhs) const;
-        bool operator!=(const OrphanInfo &rhs) const;
-        U64 mParentInfo;
-        LLUUID mChildInfo;
-    };
-
-
     U32 mCurBin; // Current bin we're working on...
 
     // Statistics data (see also LLViewerStats)
@@ -205,9 +193,7 @@ public:
     S32 mNumDeadObjectUpdates;
     S32 mNumDeadObjects;
 protected:
-    std::vector<U64>    mOrphanParents; // LocalID/ip,port of orphaned objects
-    std::vector<OrphanInfo> mOrphanChildren;    // UUID's of orphaned objects
-    S32 mNumOrphans;
+    FSOrphanMap<LLUUID> mOrphans; // UUIDs of orphaned objects by getIndex() of their parent
     S32 mNumAvatars;
 
     typedef std::vector<LLPointer<LLViewerObject> > vobj_list_t;
@@ -318,16 +304,12 @@ inline LLViewerObject *LLViewerObjectList::getObject(const S32 index)
 
 inline void LLViewerObjectList::addToMap(LLViewerObject *objectp)
 {
-    mMapObjects.push_back(objectp);
+    fsMapListAdd(mMapObjects, objectp);
 }
 
 inline void LLViewerObjectList::removeFromMap(LLViewerObject *objectp)
 {
-    std::vector<LLPointer<LLViewerObject> >::iterator iter = std::find(mMapObjects.begin(), mMapObjects.end(), objectp);
-    if (iter != mMapObjects.end())
-    {
-        mMapObjects.erase(iter);
-    }
+    fsMapListRemove(mMapObjects, objectp);
 }
 
 
