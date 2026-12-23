@@ -163,6 +163,8 @@ LLGLSLShader            gDeferredSunProgram;
 LLGLSLShader            gDeferredSunProbeProgram;
 LLGLSLShader            gDeferredGTAOProgram;
 LLGLSLShader            gDeferredGTAOTemporalProgram;
+LLGLSLShader            gSunRaysProgram;
+LLGLSLShader            gSunRaysCombineProgram;
 LLGLSLShader            gHazeProgram;
 LLGLSLShader            gHazeWaterProgram;
 LLGLSLShader            gDeferredBlurLightProgram;
@@ -439,6 +441,7 @@ void LLViewerShaderMgr::finalizeShaderList()
     mShaderList.push_back(&gDeferredSunProbeProgram);
     mShaderList.push_back(&gDeferredGTAOProgram);
     mShaderList.push_back(&gDeferredGTAOTemporalProgram);
+    mShaderList.push_back(&gSunRaysProgram);
     mShaderList.push_back(&gHazeProgram);
     mShaderList.push_back(&gHazeWaterProgram);
     mShaderList.push_back(&gDeferredSoftenProgram);
@@ -1149,6 +1152,8 @@ bool LLViewerShaderMgr::loadShadersDeferred()
         gDeferredSunProgram.unload();
         gDeferredGTAOProgram.unload();
         gDeferredGTAOTemporalProgram.unload();
+        gSunRaysProgram.unload();
+        gSunRaysCombineProgram.unload();
         gDeferredBlurLightProgram.unload();
         gDeferredSoftenProgram.unload();
         gDeferredShadowProgram.unload();
@@ -2233,6 +2238,37 @@ bool LLViewerShaderMgr::loadShadersDeferred()
 
         success = gDeferredSoftenProgram.createShader();
         llassert(success);
+    }
+
+    if (success)
+    {
+        // Sun rays walk the sun shadow maps. A failure only switches the effect off.
+        gSunRaysProgram.unload();
+        gSunRaysCombineProgram.unload();
+        if (use_sun_shadow)
+        {
+            gSunRaysProgram.mName = "Sun Rays Shader";
+            gSunRaysProgram.mFeatures.isDeferred = true;
+            gSunRaysProgram.mFeatures.hasShadows = true;
+            gSunRaysProgram.mShaderFiles.clear();
+            gSunRaysProgram.mShaderFiles.push_back(make_pair("deferred/postDeferredNoTCV.glsl", GL_VERTEX_SHADER));
+            gSunRaysProgram.mShaderFiles.push_back(make_pair("deferred/sunRaysF.glsl", GL_FRAGMENT_SHADER));
+            gSunRaysProgram.mShaderLevel = mShaderLevel[SHADER_DEFERRED];
+
+            gSunRaysCombineProgram.mName = "Sun Rays Combine Shader";
+            gSunRaysCombineProgram.mFeatures.isDeferred = true;
+            gSunRaysCombineProgram.mShaderFiles.clear();
+            gSunRaysCombineProgram.mShaderFiles.push_back(make_pair("deferred/postDeferredNoTCV.glsl", GL_VERTEX_SHADER));
+            gSunRaysCombineProgram.mShaderFiles.push_back(make_pair("deferred/sunRaysCombineF.glsl", GL_FRAGMENT_SHADER));
+            gSunRaysCombineProgram.mShaderLevel = mShaderLevel[SHADER_DEFERRED];
+
+            if (!gSunRaysProgram.createShader() || !gSunRaysCombineProgram.createShader())
+            {
+                LL_WARNS() << "Failed to create the sun rays shaders, disabling the effect" << LL_ENDL;
+                gSunRaysProgram.unload();
+                gSunRaysCombineProgram.unload();
+            }
+        }
     }
 
     if (success)

@@ -37,6 +37,7 @@ uniform float blur_constant;
 uniform float tan_pixel_angle;
 uniform float magnification;
 uniform float max_cof;
+uniform float dof_foreground;   // 0: things in front of the focus stay sharp
 
 uniform mat4 inv_proj;
 uniform vec2 screen_res;
@@ -71,7 +72,7 @@ void main()
     vec4 diff = texture(diffuseRect, vary_fragcoord.xy);
 
     float sc = calc_cof(depth);
-    sc = min(sc, max_cof);
+    sc = min(sc, max_cof * dof_foreground);
     sc = max(sc, -max_cof);
 
     frag_color.rgb = diff.rgb;
