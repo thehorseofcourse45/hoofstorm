@@ -1,5 +1,13 @@
 # Vulkan project notes
 
+## Current status: upstream merge (Firestorm 7.4.1, 148 commits), 2026-12-23
+
+- `upstream-sync-4` is `master` plus `upstream/master` at `f4c00b0afc`. It is also merged into `slipstream-aurora-graphics-perf`. One conflict, `VIEWER_VERSION_FS.txt`: Hoofstorm's version kept.
+- No `autobuild.xml` or renderer changes came in. Upstream added animation playback control to `LLMotionController::updateMotions`, which also runs on the avatar worker threads; by reading, it only touches that controller's own state.
+- Built from the FPS branch as `Hoofstorm.merge741.exe` (`BUILD_EXIT=0`, 0 errors). All Vulkan suites pass, activation 48 checks with the render thread on and off, except `llvulkan_frame_pacing_test`, which failed before the merge too. `upstream-sync-4` was not built by itself.
+- `app_settings`, `skins` and `fonts` were copied into `Release` by hand after the build.
+- Next: the user runs `Hoofstorm.merge741.exe` in-world. Then the release, on approval.
+
 ## Current status: plan for 15 FPS more, 2026-12-22
 
 - **Summary, 2026-12-23:** about +15 to +16 FPS over `pre-lto` (+9.0 from the code in rounds 1-3, +6.8 from `RenderShadowSplits` 1), measured as two separate pairs, not as one. Round 4 gave no measurable gain. Code, settings default and docs are committed together; notes below that say "uncommitted" were written before that. Open: the crash on exit (below) and `llvulkan_frame_pacing_test`.
