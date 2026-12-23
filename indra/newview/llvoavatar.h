@@ -475,6 +475,8 @@ private:
     LLColor4        mMutedAVColor;
     LLFrameTimer    mFullyLoadedTimer;
     LLFrameTimer    mRuthTimer;
+    mutable bool    mShapeIsDefault{true};  // visualParamWeightsAreDefault() as of the last check
+    mutable F64     mNextShapeCheck{0.0};   // frame time of the next check
 
     // variables to hold "slowness" status
     bool            mTooSlow{false};
