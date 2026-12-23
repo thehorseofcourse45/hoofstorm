@@ -589,8 +589,8 @@ public:
     }
     void free(BufferKind kind, U32 size, BufferHandle handle, U8* data) override
     {
-        if (mBoundVB == handle) mBoundVB = {};
-        if (mBoundIB == handle) mBoundIB = {};
+        if (mBoundVB == handle) { mBoundVB = {}; mLastSetValid = false; }
+        if (mBoundIB == handle) { mBoundIB = {}; mLastSetValid = false; }
         T.post([r = R, s = S, kind, size, handle, data] {
             r->free(kind, size, handle, data);
             s->vramBytes.store(r->getVramBytesUsed());
@@ -607,6 +607,7 @@ public:
         BufferHandle& cur = (kind == BufferKind::Vertex ? mBoundVB : mBoundIB);
         if (cur == handle) return;
         cur = handle;
+        mLastSetValid = false;     // bind() does not change the buffers draws use, so the next setBuffers() must be posted
         T.post([r = R, kind, handle] { r->bind(kind, handle); });
     }
     bool isBound(BufferKind kind, BufferHandle handle) const override { return (kind == BufferKind::Vertex ? mBoundVB : mBoundIB) == handle; }
@@ -615,12 +616,14 @@ public:
         if (!mBoundVB.id && !mBoundIB.id) return;
         mBoundVB = {};
         mBoundIB = {};
+        mLastSetValid = false;
         T.post([r = R] { r->unbind(); });
     }
     void invalidateBufferBinding() override
     {
         if (!mBoundVB.id) return;
         mBoundVB = {};
+        mLastSetValid = false;
         T.post([r = R] { r->invalidateBufferBinding(); });
     }
     void upload(BufferKind kind, BufferHandle handle, U32 start, U32 end, const void* data) override
@@ -629,10 +632,39 @@ public:
     }
     void setBuffers(BufferHandle vb, BufferHandle ib, U32 attribMask, const U32* offsets) override
     {
+        if (mLastSetValid && mBoundVB == vb && mBoundIB == ib && mLastAttribMask == attribMask &&
+            memcmp(mLastOffsets, offsets, kOffsets * sizeof(U32)) == 0)
+        {
+            return;
+        }
         mBoundVB = vb;
         mBoundIB = ib;
+        mLastAttribMask = attribMask;
+        memcpy(mLastOffsets, offsets, kOffsets * sizeof(U32));
+        mLastSetValid = true;
         T.postData(offsets, kOffsets * sizeof(U32), [r = R, vb, ib, attribMask](const void* p) {
             r->setBuffers(vb, ib, attribMask, static_cast<const U32*>(p));
+        });
+    }
+    void setBuffersAndDrawIndexed(BufferHandle vb, BufferHandle ib, U32 attribMask, const U32* offsets,
+                                  U32 mode, U32 start, U32 end, U32 count, IndexType type, U32 indexByteOffset) override
+    {
+        if (mLastSetValid && mBoundVB == vb && mBoundIB == ib && mLastAttribMask == attribMask &&
+            memcmp(mLastOffsets, offsets, kOffsets * sizeof(U32)) == 0)
+        {
+            T.post([r = R, s = S, mode, start, end, count, type, indexByteOffset] {
+                if (!s->frameFailed) r->drawIndexed(mode, start, end, count, type, indexByteOffset);
+            });
+            return;
+        }
+        mBoundVB = vb;
+        mBoundIB = ib;
+        mLastAttribMask = attribMask;
+        memcpy(mLastOffsets, offsets, kOffsets * sizeof(U32));
+        mLastSetValid = true;
+        T.postData(offsets, kOffsets * sizeof(U32), [r = R, s = S, vb, ib, attribMask, mode, start, end, count, type, indexByteOffset](const void* p) {
+            r->setBuffers(vb, ib, attribMask, static_cast<const U32*>(p));     // also in a failed frame: later identical calls are skipped
+            if (!s->frameFailed) r->drawIndexed(mode, start, end, count, type, indexByteOffset);
         });
     }
     void setEnabledAttributes(U32 mask) override { (void) mask; }
@@ -640,6 +672,13 @@ public:
     {
         T.post([r = R, s = S, mode, start, end, count, type, indexByteOffset] {
             if (!s->frameFailed) r->drawIndexed(mode, start, end, count, type, indexByteOffset);
+        });
+    }
+    void drawMultiIndexed(U32 mode, IndexType type, const DrawRangeCmd* cmds, U32 cmdCount) override
+    {
+        if (!cmds || !cmdCount) return;
+        T.postData(cmds, size_t(cmdCount) * sizeof(DrawRangeCmd), [r = R, s = S, mode, type, cmdCount](const void* p) {
+            if (!s->frameFailed) r->drawMultiIndexed(mode, type, static_cast<const DrawRangeCmd*>(p), cmdCount);
         });
     }
     void drawArrays(U32 mode, U32 first, U32 count) override
@@ -664,6 +703,9 @@ private:
     Shared* S;
     U64 mNextId = 1;
     BufferHandle mBoundVB, mBoundIB;
+    bool mLastSetValid = false;
+    U32 mLastAttribMask = 0;
+    U32 mLastOffsets[kOffsets]{};
 };
 
 } // namespace rt

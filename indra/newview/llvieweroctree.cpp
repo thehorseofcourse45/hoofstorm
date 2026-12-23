@@ -1130,9 +1130,10 @@ void LLOcclusionCullingGroup::checkOcclusion()
         else
         {
             GLuint available;
+            GLuint query_result = 0;    // Will be # samples drawn, or a boolean depending on mHasOcclusionQuery2 (both are type GLuint)
             {
                 LL_PROFILE_ZONE_NAMED_CATEGORY_OCTREE("co - query available");
-                getRenderQuery32(mOcclusionQuery[LLViewerCamera::sCurCameraID], GL_QUERY_RESULT_AVAILABLE, &available);
+                available = tryGetRenderQuery32(mOcclusionQuery[LLViewerCamera::sCurCameraID], &query_result);
                 mOcclusionCheckCount[LLViewerCamera::sCurCameraID]++;
             }
 
@@ -1152,14 +1153,11 @@ void LLOcclusionCullingGroup::checkOcclusion()
             if (available || (!isVulkanRenderBackendActive() && mOcclusionCheckCount[LLViewerCamera::sCurCameraID] > occlusion_timeout))
             {
                 mOcclusionCheckCount[LLViewerCamera::sCurCameraID] = 0;
-                GLuint query_result;    // Will be # samples drawn, or a boolean depending on mHasOcclusionQuery2 (both are type GLuint)
+                if (!available)
                 {
                     LL_PROFILE_ZONE_NAMED_CATEGORY_OCTREE("co - query result");
-                    // Ping watchdog before a blocking GL_QUERY_RESULT GPU call (an available result does not block; this runs per query)
-                    if (!available)
-                    {
-                        LLAppViewer::instance()->pingMainloopTimeout("Display:CullQueryResult");
-                    }
+                    // Ping watchdog before a blocking GL_QUERY_RESULT GPU call
+                    LLAppViewer::instance()->pingMainloopTimeout("Display:CullQueryResult");
                     getRenderQuery32(mOcclusionQuery[LLViewerCamera::sCurCameraID], GL_QUERY_RESULT, &query_result);
                 }
 #if LL_TRACK_PENDING_OCCLUSION_QUERIES

@@ -51,12 +51,14 @@ int main(int argc,char** argv)
             queries.begin(ANY,ids[1]);shaders.uniform1f(program,z,0);vb.drawArrays(0,0,3);queries.end(ANY);
             const auto submits=ctx.blockingSubmissions;
             check(!queries.available(ids[0]) && !queries.available(ids[1]),"unsubmitted results are unavailable");
+            uint64_t ready=77;check(!queries.tryResult(ids[1],ready) && ready==77,"tryResult leaves the value alone until the result is ready");
             check(ctx.blockingSubmissions==submits,"availability polling never submits or waits");
             check(!ctx.stallCounts[size_t(VkContext::Stall::Query)],"availability polling adds no blocking query metrics");
             ctx.endFrame(false);
             check(queries.result(ids[0])==0,"occluded bounding geometry returns zero");
             check(ctx.stallCounts[size_t(VkContext::Stall::Query)]>0,"explicit query reads are attributed to blocking query metrics");
             check(queries.result(ids[1])==1,"visible bounding geometry returns true");
+            check(queries.tryResult(ids[1],ready) && ready==1,"tryResult returns a finished result");
             // Reusing a logical name cannot expose the previous generation's availability or result.
             ctx.beginFrame(clear);state.setDepthTest(false);
             check(ctx.slotCount>1 || ctx.lastGpuMs>0,"asynchronous whole-frame GPU timing"); // with several slots the result is one frame older

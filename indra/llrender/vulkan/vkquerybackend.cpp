@@ -262,6 +262,14 @@ bool VulkanQueryBackend::read(Query& query,bool wait)
     return true;
 }
 bool VulkanQueryBackend::available(uint32_t id) { std::lock_guard<std::recursive_mutex> lock(mLock); return read(object(id),false); }
+bool VulkanQueryBackend::tryResult(uint32_t id,uint64_t& value)
+{
+    std::lock_guard<std::recursive_mutex> lock(mLock);
+    auto& query=object(id);
+    if (!read(query,false)) return false;
+    value=query.value;
+    return true;
+}
 uint64_t VulkanQueryBackend::result(uint32_t id)
 {
     std::lock_guard<std::recursive_mutex> lock(mLock);

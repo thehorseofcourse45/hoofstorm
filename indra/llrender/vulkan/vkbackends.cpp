@@ -57,25 +57,6 @@ VkBlendFactor blend_factor(U32 f)
     return f < 10 ? table[f] : VK_BLEND_FACTOR_ZERO;
 }
 
-struct PipelineKey
-{
-    U32 attribMask;
-    U8 topology;
-    U8 cull;
-    U8 polygonMode;
-    U8 blendEnable;
-    U8 factors[4];
-    U8 colorMask;
-    U8 vertexInput;
-    U8 depthClamp;
-    U8 depthTest;
-    U8 depthWrite;
-    U8 depthFunc;
-    U32 program;
-    VkFormat colors[4], depth;
-    U32 colorCount;
-    bool offscreen;
-};
 } // namespace
 
 // ----------------------------------------------------------------------------------------------------------------
@@ -159,6 +140,10 @@ VulkanVertexBufferBackend::~VulkanVertexBufferBackend()
         vkDestroyPipeline(mCtx->device, p.second, nullptr);
     }
     if (mCtx->exiting) return;      // buffer memory goes with the process (see VkContext::exiting)
+    for (size_t i = 0; i < VkContext::kMaxFramesInFlight; ++i)
+    {
+        mIndirectBuf[i].destroy(*mCtx);
+    }
     for (const auto& entry : mStoragePool) destroyStorage(mCtx->device, *mSlabs, entry.second);
     for (const auto& entry : mDeviceStoragePool) destroyStorage(mCtx->device, *mDeviceSlabs, entry.second);
     for (auto& kv : mBuffers)
@@ -334,7 +319,7 @@ VulkanVertexBufferBackend::BufferStorage VulkanVertexBufferBackend::createStorag
 
     VkBufferCreateInfo bci{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
     bci.size = capacity;
-    bci.usage = (kind == BufferKind::Vertex ? VK_BUFFER_USAGE_VERTEX_BUFFER_BIT : VK_BUFFER_USAGE_INDEX_BUFFER_BIT) | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    bci.usage = (kind == BufferKind::Vertex ? (VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT) : VK_BUFFER_USAGE_INDEX_BUFFER_BIT) | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
     VK_CHECK(vkCreateBuffer(mCtx->device, &bci, nullptr, &b.buffer));
     ++mCtx->bufferAllocations;
     VkMemoryRequirements req;
@@ -561,7 +546,6 @@ void VulkanVertexBufferBackend::setBuffers(BufferHandle vb, BufferHandle ib, U32
 // Everything vkCreateGraphicsPipelines reads lives in the job, which is never moved: its create-info structures point into itself.
 struct VulkanVertexBufferBackend::PipelineJob
 {
-    std::string key;
     PipelineKey keyData{};
     std::shared_ptr<std::atomic<int>> refs;
     std::vector<VkVertexInputBindingDescription> bindings;
@@ -575,7 +559,15 @@ struct VulkanVertexBufferBackend::PipelineJob
     VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
     VkPipelineColorBlendAttachmentState blendAttachments[4]{};
     VkPipelineColorBlendStateCreateInfo cb{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
-    VkDynamicState dyn[2] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
+    VkDynamicState dyn[7] = {
+        VK_DYNAMIC_STATE_VIEWPORT,
+        VK_DYNAMIC_STATE_SCISSOR,
+        VK_DYNAMIC_STATE_CULL_MODE,
+        VK_DYNAMIC_STATE_FRONT_FACE,
+        VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
+        VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE,
+        VK_DYNAMIC_STATE_DEPTH_COMPARE_OP
+    };
     VkPipelineDynamicStateCreateInfo ds{VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO};
     VkPipelineDepthStencilStateCreateInfo dss{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
     VkPipelineRenderingCreateInfo ri{VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO};
@@ -607,8 +599,8 @@ void VulkanVertexBufferBackend::drainCompiledPipelines()
     }
     for (PipelineJob* job : done)
     {
-        mPipelines[job->key] = job->pipeline;
-        mPending.erase(job->key);
+        mPipelines[job->keyData] = job->pipeline;
+        mPending.erase(job->keyData);
         mCtx->pipelineCreationMs += job->ms_taken;
         ++mCtx->pipelinesCreated;
         if (job->cacheHit) ++mCtx->pipelineCacheHits;
@@ -673,44 +665,39 @@ VkPipeline VulkanVertexBufferBackend::getPipeline(U32 mode, bool vertexInput)
     key.attribMask = vertexInput ? mAttribMask : 0;
     key.vertexInput = vertexInput;
     key.topology = (U8) mode;
-    key.cull = st.cull ? (U8) st.cullFace : 0;
     key.polygonMode = (U8) (st.polygonMode & 0xFF);
     key.blendEnable = st.blend;
     memcpy(key.factors, st.blendFactors, 4);
     key.colorMask = (U8) ((st.colorMask[0] ? 1u : 0u) | (st.colorMask[1] ? 2u : 0u) |
                          (st.colorMask[2] ? 4u : 0u) | (st.colorMask[3] ? 8u : 0u));
     key.depthClamp = st.depthClamp && mCtx->depthClamp;
-    key.depthTest = st.depthTest;
-    key.depthWrite = st.depthWrite;
-    key.depthFunc = (U8) (st.depthFunc & 0xFF);
     key.program = mCtx->program ? mCtx->program->id : 0;
     auto formats = mCtx->framebuffers->colorFormats();
     memcpy(key.colors, formats.data(), sizeof(key.colors));
     key.depth = mCtx->framebuffers->depthFormat();
     key.colorCount = mCtx->framebuffers->colorCount();
-    key.offscreen = mCtx->framebuffers->getBound() != 0;
 
-    if (mLastPipeline && mLastKey.size() == sizeof(key) && memcmp(mLastKey.data(), &key, sizeof(key)) == 0)
+    if (mLastPipeline && mHasLastKey && mLastKey == key)
     {
         return mLastPipeline;
     }
-    mScratchKey.assign((const char*) &key, sizeof(key));
     drainCompiledPipelines();
     const bool async = mCtx->asyncPipelines && mCtx->syncPipelineScopes == 0;
-    auto it = mPipelines.find(mScratchKey);
-    if (it == mPipelines.end() && !async && mPending.count(mScratchKey))
+    auto it = mPipelines.find(key);
+    if (it == mPipelines.end() && !async && mPending.count(key))
     {
         waitForPipelineJobs();   // a synchronous caller needs the pipeline a worker is building
         drainCompiledPipelines();
-        it = mPipelines.find(mScratchKey);
+        it = mPipelines.find(key);
     }
     if (it != mPipelines.end())
     {
-        mLastKey.assign((const char*) &key, sizeof(key));
+        mLastKey = key;
+        mHasLastKey = true;
         mLastPipeline = it->second;
         return it->second;
     }
-    if (mPending.count(mScratchKey))
+    if (mPending.count(key))
     {
         return VK_NULL_HANDLE;
     }
@@ -723,7 +710,6 @@ VkPipeline VulkanVertexBufferBackend::getPipeline(U32 mode, bool vertexInput)
 
     PipelineJob* jobPtr = new PipelineJob;
     PipelineJob& j = *jobPtr;
-    j.key = mScratchKey;
     j.keyData = key;
     j.refs = mCtx->program->compileRefs;
     VkProgram& program = *mCtx->program;
@@ -785,8 +771,8 @@ VkPipeline VulkanVertexBufferBackend::getPipeline(U32 mode, bool vertexInput)
     }
 
     j.rs.polygonMode = st.polygonMode == GL_LINE ? VK_POLYGON_MODE_LINE : st.polygonMode == GL_POINT ? VK_POLYGON_MODE_POINT : VK_POLYGON_MODE_FILL;
-    j.rs.cullMode = !st.cull ? VK_CULL_MODE_NONE : st.cullFace == GL_FRONT ? VK_CULL_MODE_FRONT_BIT : VK_CULL_MODE_BACK_BIT;
-    j.rs.frontFace = key.offscreen ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE; // GL default; the negative-height viewport keeps GL winding
+    j.rs.cullMode = VK_CULL_MODE_NONE;
+    j.rs.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
     j.rs.lineWidth = 1.0f;
     j.rs.depthClampEnable = key.depthClamp;
 
@@ -806,15 +792,14 @@ VkPipeline VulkanVertexBufferBackend::getPipeline(U32 mode, bool vertexInput)
     j.cb.attachmentCount = key.colorCount;
     j.cb.pAttachments = j.blendAttachments;
 
-    // Viewport and scissor are dynamic: they change constantly (render targets, UI clipping) and are core dynamic state.
-    j.ds.dynamicStateCount = 2;
+    // Viewport, scissor, cull mode, front face, and depth test/write/compare are Vulkan 1.3 core dynamic state.
+    j.ds.dynamicStateCount = 7;
     j.ds.pDynamicStates = j.dyn;
 
-    // GL depth functions (GL_NEVER .. GL_ALWAYS = 0x200 .. 0x207) are in the same order as VkCompareOp. Stencil and polygon
-    // offset are still recorded but not applied.
-    j.dss.depthTestEnable = st.depthTest ? VK_TRUE : VK_FALSE;
-    j.dss.depthWriteEnable = st.depthTest && st.depthWrite ? VK_TRUE : VK_FALSE;
-    j.dss.depthCompareOp = (VkCompareOp) (st.depthFunc - GL_NEVER);
+    // GL depth functions (GL_NEVER .. GL_ALWAYS = 0x200 .. 0x207) are in the same order as VkCompareOp.
+    j.dss.depthTestEnable = VK_FALSE;
+    j.dss.depthWriteEnable = VK_FALSE;
+    j.dss.depthCompareOp = VK_COMPARE_OP_LESS;
 
     j.ri.colorAttachmentCount = key.colorCount;
     j.ri.pColorAttachmentFormats = j.keyData.colors;
@@ -840,7 +825,7 @@ VkPipeline VulkanVertexBufferBackend::getPipeline(U32 mode, bool vertexInput)
     {
         startPipelineWorkers();
         j.refs->fetch_add(1);
-        mPending.insert(j.key);
+        mPending.insert(j.keyData);
         {
             std::lock_guard<std::mutex> lock(mJobMutex);
             mJobQueue.push_back(jobPtr);
@@ -855,8 +840,9 @@ VkPipeline VulkanVertexBufferBackend::getPipeline(U32 mode, bool vertexInput)
     ++mCtx->pipelinesCreated;
     if (j.cacheHit) ++mCtx->pipelineCacheHits;
     const VkPipeline pipeline = j.pipeline;
-    mPipelines[j.key] = pipeline;
-    mLastKey.assign((const char*) &key, sizeof(key));
+    mPipelines[j.keyData] = pipeline;
+    mLastKey = key;
+    mHasLastKey = true;
     mLastPipeline = pipeline;
     delete jobPtr;
     return pipeline;
@@ -874,9 +860,15 @@ VulkanVertexBufferBackend::Buf& VulkanVertexBufferBackend::resolve(BufferHandle 
         }
     }
     cache->usedFrame = mCtx->frameCounter;
-    // Only buffers left alone for about two seconds: earlier, periodic buffers were dropped again by the next upload.
-    if (cache->buffer && !cache->deviceCopy.buffer && cache->size && cache->demotions < 2 &&
-        cache->uploadFrame + (120ull << cache->demotions) < mCtx->frameCounter && mDeviceBytes + cache->size <= kDeviceCap)
+    // Size-based VRAM promotion policy:
+    // - Small buffers (< 32 KiB): promote once after 240 untouched frames (never re-promote after demotion).
+    // - Large buffers (>= 32 KiB): promote after 120 untouched frames, or after a long 1800-frame cooldown if demoted once.
+    const bool largeBuf = cache->size >= 32768u;
+    const bool eligible = largeBuf
+        ? ((cache->demotions == 0 && cache->uploadFrame + 120ull < mCtx->frameCounter) ||
+           (cache->demotions == 1 && cache->uploadFrame + 1800ull < mCtx->frameCounter))
+        : (cache->demotions == 0 && cache->uploadFrame + 240ull < mCtx->frameCounter);
+    if (cache->buffer && !cache->deviceCopy.buffer && cache->size && eligible && mDeviceBytes + cache->size <= kDeviceCap)
     {
         if (mPromotionFrame != mCtx->frameCounter) { mPromotionFrame = mCtx->frameCounter; mPromotionsThisFrame = 0; }
         if (mPromotionsThisFrame < kPromotionsPerFrame) { ++mPromotionsThisFrame; promote(*cache); }
@@ -900,7 +892,7 @@ VulkanVertexBufferBackend::BufferStorage VulkanVertexBufferBackend::createDevice
     b.capacity = capacity;
     VkBufferCreateInfo bci{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
     bci.size = capacity;
-    bci.usage = (kind == BufferKind::Vertex ? VK_BUFFER_USAGE_VERTEX_BUFFER_BIT : VK_BUFFER_USAGE_INDEX_BUFFER_BIT) | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    bci.usage = (kind == BufferKind::Vertex ? (VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT) : VK_BUFFER_USAGE_INDEX_BUFFER_BIT) | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
     VK_CHECK(vkCreateBuffer(mCtx->device, &bci, nullptr, &b.buffer));
     VkMemoryRequirements req;
     vkGetBufferMemoryRequirements(mCtx->device, b.buffer, &req);
@@ -1082,9 +1074,47 @@ bool VulkanVertexBufferBackend::recordCommon(U32 mode, bool indexed, bool vertex
     }
     dc.viewportSet = true;
 
+    const VkCullModeFlags cullMode = !st.cull ? VK_CULL_MODE_NONE : st.cullFace == GL_FRONT ? VK_CULL_MODE_FRONT_BIT : VK_CULL_MODE_BACK_BIT;
+    const VkFrontFace frontFace = offscreen ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    const VkBool32 depthTestEnable = st.depthTest ? VK_TRUE : VK_FALSE;
+    const VkBool32 depthWriteEnable = (st.depthTest && st.depthWrite) ? VK_TRUE : VK_FALSE;
+    const VkCompareOp depthCompareOp = (VkCompareOp) (st.depthFunc - GL_NEVER);
+    if (!dc.dynStateSet || dc.cullMode != cullMode)
+    {
+        vkCmdSetCullMode(cmd, cullMode);
+        dc.cullMode = cullMode;
+    }
+    if (!dc.dynStateSet || dc.frontFace != frontFace)
+    {
+        vkCmdSetFrontFace(cmd, frontFace);
+        dc.frontFace = frontFace;
+    }
+    if (!dc.dynStateSet || dc.depthTestEnable != depthTestEnable)
+    {
+        vkCmdSetDepthTestEnable(cmd, depthTestEnable);
+        dc.depthTestEnable = depthTestEnable;
+    }
+    if (!dc.dynStateSet || dc.depthWriteEnable != depthWriteEnable)
+    {
+        vkCmdSetDepthWriteEnable(cmd, depthWriteEnable);
+        dc.depthWriteEnable = depthWriteEnable;
+    }
+    if (!dc.dynStateSet || dc.depthCompareOp != depthCompareOp)
+    {
+        vkCmdSetDepthCompareOp(cmd, depthCompareOp);
+        dc.depthCompareOp = depthCompareOp;
+    }
+    dc.dynStateSet = true;
+
     ++mCtx->statDraws;
     if (mCtx->queries) mCtx->queries->passDraw(mCtx->programHandle);
-    ++mCtx->statPassDraws[{mCtx->framebuffers->getBound(), renderExtent.width, renderExtent.height, mCtx->framebuffers->colorCount()}].first;
+    const std::array<uint32_t, 4> passKey{mCtx->framebuffers->getBound(), renderExtent.width, renderExtent.height, mCtx->framebuffers->colorCount()};
+    if (!mCtx->statPassEntry || mCtx->statPassKey != passKey)
+    {
+        mCtx->statPassKey = passKey;
+        mCtx->statPassEntry = &mCtx->statPassDraws[passKey];
+    }
+    ++mCtx->statPassEntry->first;
     if (!vertexInput) { ++drawCalls; return true; }
     VkBuffer vb = resolve(mCurVB, mCurVBp).drawBuffer();
     if (!vb) { ++mCtx->pipelineDrawsSkipped; return false; }   // allocation failed (see failedStorage)
@@ -1147,6 +1177,73 @@ void VulkanVertexBufferBackend::drawIndexed(U32 mode, U32 start, U32 end, U32 co
         memcpy(&first,ib.mapped+indexByteOffset,indexSize);
         memcpy(&last,ib.mapped+indexByteOffset+(count-1)*indexSize,indexSize);
         closeLoop(last,first);
+    }
+}
+
+void VulkanVertexBufferBackend::drawMultiIndexed(U32 mode, IndexType type, const DrawRangeCmd* cmds, U32 cmdCount)
+{
+    if (!cmds || cmdCount == 0) return;
+    if (mode == 6 || cmdCount == 1)
+    {
+        const U32 indexSize = type == IndexType::U32 ? 4 : 2;
+        for (U32 i = 0; i < cmdCount; ++i)
+        {
+            drawIndexed(mode, 0, 0, cmds[i].count, type, cmds[i].firstIndex * indexSize);
+        }
+        return;
+    }
+    if (!recordCommon(mode, true)) return;
+
+    Buf& ib = resolve(mCurIB, mCurIBp);
+    if (!ib.drawBuffer()) return;
+    const VkIndexType indexType = type == IndexType::U32 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16;
+    auto& dc = mCtx->drawCache;
+    VkCommandBuffer cmd = mCtx->slot().cmd;
+    if (dc.indexBuffer != ib.drawBuffer() || dc.indexType != indexType)
+    {
+        vkCmdBindIndexBuffer(cmd, ib.drawBuffer(), 0, indexType);
+        dc.indexBuffer = ib.drawBuffer();
+        dc.indexType = indexType;
+    }
+
+    const size_t slot = mCtx->currentSlot;
+    if (mIndirectFrame[slot] != mCtx->frameCounter)
+    {
+        mIndirectOffset[slot] = 0;
+        mIndirectFrame[slot] = mCtx->frameCounter;
+    }
+    constexpr VkDeviceSize kIndirectRingBytes = 256u * 1024u;
+    const VkDeviceSize bytes = VkDeviceSize(cmdCount) * sizeof(VkDrawIndexedIndirectCommand);
+    if (mCtx->multiDrawIndirect && bytes <= kIndirectRingBytes)
+    {
+        if (mIndirectBuf[slot].buffer == VK_NULL_HANDLE)
+        {
+            mIndirectBuf[slot] = VkStorageBuffer::create(
+                *mCtx, kIndirectRingBytes, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, true);
+        }
+        if (mIndirectBuf[slot].buffer != VK_NULL_HANDLE && mIndirectBuf[slot].mapped &&
+            mIndirectOffset[slot] + bytes <= mIndirectBuf[slot].size)
+        {
+            const VkDeviceSize offset = mIndirectOffset[slot];
+            auto* dst = reinterpret_cast<VkDrawIndexedIndirectCommand*>(
+                static_cast<uint8_t*>(mIndirectBuf[slot].mapped) + offset);
+            for (U32 i = 0; i < cmdCount; ++i)
+            {
+                dst[i].indexCount = cmds[i].count;
+                dst[i].instanceCount = 1;
+                dst[i].firstIndex = cmds[i].firstIndex;
+                dst[i].vertexOffset = cmds[i].vertexOffset;
+                dst[i].firstInstance = 0;
+            }
+            mIndirectOffset[slot] += bytes;
+            vkCmdDrawIndexedIndirect(cmd, mIndirectBuf[slot].buffer, offset, cmdCount, sizeof(VkDrawIndexedIndirectCommand));
+            return;
+        }
+    }
+
+    for (U32 i = 0; i < cmdCount; ++i)
+    {
+        vkCmdDrawIndexed(cmd, cmds[i].count, 1, cmds[i].firstIndex, cmds[i].vertexOffset, 0);
     }
 }
 

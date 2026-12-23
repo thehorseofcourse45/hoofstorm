@@ -39,6 +39,10 @@
 
 #ifdef LL_VULKAN_RUNTIME_AVAILABLE
 #include "vulkan/vkcontext.h"
+#include "vulkan/vkdepthreduce.h"
+#include "vulkan/vkpreskin.h"
+#include "vulkan/vkparticlesim.h"
+#include "vulkan/vkcull.h"
 #include "vulkan/vkbackends.h"
 #include "vulkan/vkshaderbackend.h"
 #include "vulkan/vktexturebackend.h"
@@ -175,6 +179,7 @@ struct NativeRenderer
                     << " colors=" << byDraws[i].second[3] << ": draws/frame=" << byDraws[i].first.first / 300.0
                     << " passes/frame=" << byDraws[i].first.second / 300.0 << LL_ENDL;
             context.statPassDraws.clear();
+            context.statPassEntry = nullptr;
         }
         if (context.queries && !context.queries->passTimes.empty())     // only with FS_VK_PASS_TIMING=1
         {
@@ -273,10 +278,38 @@ struct NativeRenderer
     std::unique_ptr<VulkanFramebufferBackend> framebuffers;
     std::unique_ptr<VulkanQueryBackend> queries;
     std::unique_ptr<VulkanVertexBufferBackend> vertices;
+    VkDepthReduce depthReduce;
+    VkStorageBuffer depthBoundsBuf[VkContext::kMaxFramesInFlight];
+    bool depthBoundsWritten[VkContext::kMaxFramesInFlight]{};
+    std::atomic<float> lastDepthMinZ{0.0f};
+    std::atomic<float> lastDepthMaxZ{1.0f};
+    std::atomic<bool> lastDepthValid{false};
+    VkPreSkin preSkin;
+    VkStorageBuffer preSkinPaletteBuf[VkContext::kMaxFramesInFlight];
+    uint64_t preSkinPaletteFrame[VkContext::kMaxFramesInFlight]{};
+    VkParticleSim particleSim;
+    VkStorageBuffer particleBuf[VkContext::kMaxFramesInFlight];
+    VkStorageBuffer particleIndirectBuf[VkContext::kMaxFramesInFlight];
+    VkCull gpuCull;
+    VkStorageBuffer cullItemBuf[VkContext::kMaxFramesInFlight];
+    VkStorageBuffer cullIndirectBuf[VkContext::kMaxFramesInFlight];
     ~NativeRenderer()
     {
         thread.reset();     // runs everything still queued, then joins
         if (context.device) vkDeviceWaitIdle(context.device);
+        for (size_t i = 0; i < VkContext::kMaxFramesInFlight; ++i)
+        {
+            depthBoundsBuf[i].destroy(context);
+            preSkinPaletteBuf[i].destroy(context);
+            particleBuf[i].destroy(context);
+            particleIndirectBuf[i].destroy(context);
+            cullItemBuf[i].destroy(context);
+            cullIndirectBuf[i].destroy(context);
+        }
+        depthReduce.shutdown(context);
+        preSkin.shutdown(context);
+        particleSim.shutdown(context);
+        gpuCull.shutdown(context);
         // A pending upload batch's release callbacks capture `this` of the backends reset below and run in context.shutdown():
         // earlier, discardBatch() finds nothing and those callbacks would recycle storage through freed pointers.
         context.discardBatch();
@@ -827,6 +860,27 @@ void getRenderQuery64(std::uint32_t id, std::uint32_t parameter, unsigned long l
 #endif
     glGetQueryObjectui64v(id,parameter,value);
 }
+bool tryGetRenderQuery32(std::uint32_t id, std::uint32_t* value)
+{
+#ifdef LL_VULKAN_RUNTIME_AVAILABLE
+    if (sNative)
+    {
+        if (sNative->thread)
+        {
+            std::lock_guard<std::mutex> lock(sNative->queryMutex);
+            if (sNative->queryBeginPending.count(id)) return false;     // the finished query it still holds is last frame's
+        }
+        std::uint64_t wide=0;
+        if (!sNative->queries->tryResult(id,wide)) return false;
+        *value=static_cast<std::uint32_t>(std::min<std::uint64_t>(wide,UINT32_MAX)); return true;
+    }
+#endif
+    GLuint available=0;
+    glGetQueryObjectuiv(id,GL_QUERY_RESULT_AVAILABLE,&available);
+    if (!available) return false;
+    glGetQueryObjectuiv(id,GL_QUERY_RESULT,value);
+    return true;
+}
 void getRenderQuery32(std::uint32_t id, std::uint32_t parameter, std::uint32_t* value)
 {
 #ifdef LL_VULKAN_RUNTIME_AVAILABLE
@@ -908,5 +962,239 @@ void setRenderBackendTextureLodBias(float bias)
     if (sNative) sNative->textures->setLodBias(bias);
 #else
     (void)bias;
+#endif
+}
+bool dispatchRenderBackendDepthReduce(unsigned depthTexName, unsigned width, unsigned height)
+{
+#ifdef LL_VULKAN_RUNTIME_AVAILABLE
+    if (!sNative || !depthTexName || !width || !height) return false;
+    auto run = [n = sNative, depthTexName, width, height]() {
+        if (!n->context.recording) return;
+        if (!n->depthReduce.isReady() && !n->depthReduce.init(n->context)) return;
+        const size_t slot = n->context.currentSlot;
+        if (n->depthBoundsBuf[slot].buffer == VK_NULL_HANDLE)
+        {
+            n->depthBoundsBuf[slot] = VkStorageBuffer::create(n->context, 8, 0, true);
+            if (n->depthBoundsBuf[slot].buffer == VK_NULL_HANDLE) return;
+        }
+        if (n->depthBoundsWritten[slot] && n->depthBoundsBuf[slot].mapped)
+        {
+            const uint32_t* bits = static_cast<const uint32_t*>(n->depthBoundsBuf[slot].mapped);
+            float mn = 0.0f, mx = 1.0f;
+            std::memcpy(&mn, &bits[0], sizeof(float));
+            std::memcpy(&mx, &bits[1], sizeof(float));
+            if (mn > 0.0f && mx >= mn && mx <= 1.0f)
+            {
+                n->lastDepthMinZ.store(mn, std::memory_order_relaxed);
+                n->lastDepthMaxZ.store(mx, std::memory_order_relaxed);
+                n->lastDepthValid.store(true, std::memory_order_relaxed);
+            }
+        }
+        VkDescriptorImageInfo img{};
+        if (n->textures->descriptorForTexture(depthTexName, n->context.slot().cmd, img))
+        {
+            n->depthReduce.dispatch(n->context.slot().cmd, img.imageView, img.sampler,
+                                    n->depthBoundsBuf[slot].buffer, 8, width, height);
+            vkcompute::barrierComputeToTransfer(n->context.slot().cmd);
+            n->depthBoundsWritten[slot] = true;
+        }
+    };
+    if (sNative->thread)
+    {
+        if (!sNative->frameActive) return false;
+        sNative->thread->post([run = std::move(run)]() { run(); });
+        return true;
+    }
+    run();
+    return true;
+#else
+    (void)depthTexName; (void)width; (void)height;
+    return false;
+#endif
+}
+bool getRenderBackendDepthBounds(float& outMinZ, float& outMaxZ)
+{
+#ifdef LL_VULKAN_RUNTIME_AVAILABLE
+    if (sNative && sNative->lastDepthValid.load(std::memory_order_relaxed))
+    {
+        outMinZ = sNative->lastDepthMinZ.load(std::memory_order_relaxed);
+        outMaxZ = sNative->lastDepthMaxZ.load(std::memory_order_relaxed);
+        return true;
+    }
+#endif
+    outMinZ = 0.0f;
+    outMaxZ = 1.0f;
+    return false;
+}
+bool dispatchRenderBackendPreSkin(unsigned long long srcBufferId,
+                                  unsigned long long dstBufferId,
+                                  unsigned vertCount,
+                                  unsigned posVec4Offset,
+                                  unsigned normVec4Offset,
+                                  unsigned w4Vec4Offset,
+                                  unsigned outPosVec4Offset,
+                                  unsigned outNormVec4Offset,
+                                  const float* paletteMat3x4,
+                                  unsigned jointCount)
+{
+#ifdef LL_VULKAN_RUNTIME_AVAILABLE
+    if (!sNative || !srcBufferId || !dstBufferId || !vertCount || !paletteMat3x4 || !jointCount)
+        return false;
+    const size_t paletteBytes = size_t(jointCount) * 12u * sizeof(float);
+    if (paletteBytes > 65536) return false;
+
+    auto run = [n = sNative, srcBufferId, dstBufferId, vertCount, posVec4Offset, normVec4Offset, w4Vec4Offset,
+                outPosVec4Offset, outNormVec4Offset, jointCount, paletteBytes](const void* paletteData) {
+        if (!n->context.recording) return;
+        if (n->framebuffers && n->framebuffers->isRendering()) n->framebuffers->endRendering();
+        if (!n->preSkin.isReady() && !n->preSkin.init(n->context)) return;
+
+        VkBuffer srcBuf = VK_NULL_HANDLE, dstBuf = VK_NULL_HANDLE;
+        VkDeviceSize srcBytes = 0, dstBytes = 0;
+        if (!n->vertices->bufferOf(BufferHandle{srcBufferId}, srcBuf, srcBytes) ||
+            !n->vertices->bufferOf(BufferHandle{dstBufferId}, dstBuf, dstBytes))
+            return;
+
+        const size_t slot = n->context.currentSlot;
+        constexpr VkDeviceSize kPaletteCapacity = 65536;
+        if (n->preSkinPaletteBuf[slot].buffer == VK_NULL_HANDLE)
+        {
+            n->preSkinPaletteBuf[slot] = VkStorageBuffer::create(n->context, kPaletteCapacity, 0, false);
+            if (n->preSkinPaletteBuf[slot].buffer == VK_NULL_HANDLE) return;
+        }
+
+        VkCommandBuffer cmd = n->context.slot().cmd;
+        if (n->preSkinPaletteFrame[slot] == n->context.frameCounter)
+        {
+            vkcompute::barrierComputeToTransfer(cmd);
+        }
+        n->preSkinPaletteFrame[slot] = n->context.frameCounter;
+
+        if (!n->preSkinPaletteBuf[slot].upload(n->context, cmd, paletteData, paletteBytes, 0))
+            return;
+        vkcompute::barrierTransferToCompute(cmd);
+
+        n->preSkin.dispatch(cmd,
+                            srcBuf, srcBytes,
+                            srcBuf, srcBytes,
+                            srcBuf, srcBytes,
+                            n->preSkinPaletteBuf[slot].buffer, paletteBytes,
+                            dstBuf, dstBytes,
+                            dstBuf, dstBytes,
+                            vertCount, jointCount,
+                            posVec4Offset, normVec4Offset, w4Vec4Offset,
+                            outPosVec4Offset, outNormVec4Offset);
+        vkcompute::barrierComputeToDraw(cmd);
+    };
+    if (sNative->thread)
+    {
+        if (!sNative->frameActive) return false;
+        sNative->thread->postData(paletteMat3x4, paletteBytes, run);
+        return true;
+    }
+    run(paletteMat3x4);
+    return true;
+#else
+    (void)srcBufferId; (void)dstBufferId; (void)vertCount; (void)posVec4Offset; (void)normVec4Offset;
+    (void)w4Vec4Offset; (void)outPosVec4Offset; (void)outNormVec4Offset; (void)paletteMat3x4; (void)jointCount;
+    return false;
+#endif
+}
+bool dispatchRenderBackendParticleSim(const RenderBackendGpuParticle* particles,
+                                      unsigned count,
+                                      float dt)
+{
+#ifdef LL_VULKAN_RUNTIME_AVAILABLE
+    if (!sNative || !particles || !count) return false;
+    const size_t bytes = size_t(count) * sizeof(VkGpuParticle);
+    auto run = [n = sNative, count, dt, bytes](const void* particleData) {
+        if (!n->context.recording) return;
+        if (n->framebuffers && n->framebuffers->isRendering()) n->framebuffers->endRendering();
+        if (!n->particleSim.isReady() && !n->particleSim.init(n->context)) return;
+
+        const size_t slot = n->context.currentSlot;
+        if (n->particleBuf[slot].buffer == VK_NULL_HANDLE || n->particleBuf[slot].size < bytes)
+        {
+            n->particleBuf[slot].destroy(n->context);
+            n->particleBuf[slot] = VkStorageBuffer::create(n->context, bytes, 0, true);
+            if (n->particleBuf[slot].buffer == VK_NULL_HANDLE) return;
+        }
+        if (n->particleIndirectBuf[slot].buffer == VK_NULL_HANDLE)
+        {
+            n->particleIndirectBuf[slot] = VkStorageBuffer::create(
+                n->context, sizeof(VkDrawIndexedIndirectCommand), VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, false);
+            if (n->particleIndirectBuf[slot].buffer == VK_NULL_HANDLE) return;
+        }
+        VkCommandBuffer cmd = n->context.slot().cmd;
+        if (!n->particleBuf[slot].upload(n->context, cmd, particleData, bytes, 0)) return;
+        vkcompute::barrierTransferToCompute(cmd);
+        n->particleSim.dispatch(cmd,
+                                n->particleBuf[slot].buffer, bytes,
+                                n->particleIndirectBuf[slot].buffer, sizeof(VkDrawIndexedIndirectCommand),
+                                count, dt);
+        vkcompute::barrierComputeToDraw(cmd);
+    };
+    if (sNative->thread)
+    {
+        if (!sNative->frameActive) return false;
+        sNative->thread->postData(particles, bytes, run);
+        return true;
+    }
+    run(particles);
+    return true;
+#else
+    (void)particles; (void)count; (void)dt;
+    return false;
+#endif
+}
+bool dispatchRenderBackendCull(const RenderBackendCullItem* items,
+                               unsigned count,
+                               const float planes6x4[24])
+{
+#ifdef LL_VULKAN_RUNTIME_AVAILABLE
+    if (!sNative || !items || !count || !planes6x4) return false;
+    std::array<float, 24> planesCopy{};
+    std::memcpy(planesCopy.data(), planes6x4, sizeof(planesCopy));
+    const size_t bytes = size_t(count) * sizeof(VkCullItem);
+    auto run = [n = sNative, count, bytes, planesCopy](const void* itemData) {
+        if (!n->context.recording) return;
+        if (n->framebuffers && n->framebuffers->isRendering()) n->framebuffers->endRendering();
+        if (!n->gpuCull.isReady() && !n->gpuCull.init(n->context)) return;
+
+        const size_t slot = n->context.currentSlot;
+        const VkDeviceSize indirectBytes = VkDeviceSize(count) * sizeof(VkDrawIndexedIndirectCommand);
+        if (n->cullItemBuf[slot].buffer == VK_NULL_HANDLE || n->cullItemBuf[slot].size < bytes)
+        {
+            n->cullItemBuf[slot].destroy(n->context);
+            n->cullItemBuf[slot] = VkStorageBuffer::create(n->context, bytes, 0, true);
+            if (n->cullItemBuf[slot].buffer == VK_NULL_HANDLE) return;
+        }
+        if (n->cullIndirectBuf[slot].buffer == VK_NULL_HANDLE || n->cullIndirectBuf[slot].size < indirectBytes)
+        {
+            n->cullIndirectBuf[slot].destroy(n->context);
+            n->cullIndirectBuf[slot] = VkStorageBuffer::create(
+                n->context, indirectBytes, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT, false);
+            if (n->cullIndirectBuf[slot].buffer == VK_NULL_HANDLE) return;
+        }
+        VkCommandBuffer cmd = n->context.slot().cmd;
+        if (!n->cullItemBuf[slot].upload(n->context, cmd, itemData, bytes, 0)) return;
+        vkcompute::barrierTransferToCompute(cmd);
+        n->gpuCull.dispatch(cmd,
+                            n->cullItemBuf[slot].buffer, bytes,
+                            n->cullIndirectBuf[slot].buffer, indirectBytes,
+                            count, planesCopy.data());
+        vkcompute::barrierComputeToDraw(cmd);
+    };
+    if (sNative->thread)
+    {
+        if (!sNative->frameActive) return false;
+        sNative->thread->postData(items, bytes, run);
+        return true;
+    }
+    run(items);
+    return true;
+#else
+    (void)items; (void)count; (void)planes6x4;
+    return false;
 #endif
 }

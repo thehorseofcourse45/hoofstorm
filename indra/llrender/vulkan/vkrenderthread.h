@@ -8,12 +8,15 @@
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <exception>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 #ifdef _WIN32
@@ -139,6 +142,7 @@ public:
     }
     Stats& stats() { return mStats; }
     // Records that ran over 4 ms, by thunk address. Worker thread only: read and clear it from a record.
+    // Off by default (two clock reads per record were about 2.6 ms per frame); FS_VK_SLOW_RECORDS=1 enables.
     struct SlowRecord { void (*run)(void*); double ms; };
     std::vector<SlowRecord>& slowRecords() { return mSlowRecords; }
     bool onWorker() const { return std::this_thread::get_id() == mWorker.get_id(); }
@@ -156,6 +160,46 @@ private:
     static constexpr size_t kBatchLimit = 128 << 10;
     static constexpr size_t kMaxPending = 64;
 
+    // Byte buffer that leaves new space uninitialised. std::vector::resize zero-filled every record before it was written.
+    class Batch
+    {
+    public:
+        Batch() = default;
+        Batch(Batch&& o) noexcept : mData(std::move(o.mData)), mSize(std::exchange(o.mSize, 0)), mCapacity(std::exchange(o.mCapacity, 0)) {}
+        Batch& operator=(Batch&& o) noexcept
+        {
+            mData = std::move(o.mData);
+            mSize = std::exchange(o.mSize, 0);
+            mCapacity = std::exchange(o.mCapacity, 0);
+            return *this;
+        }
+        uint8_t* data() { return mData.get(); }
+        size_t size() const { return mSize; }
+        bool empty() const { return mSize == 0; }
+        void clear() { mSize = 0; }
+        // Adds `bytes` at the end and returns where they start.
+        uint8_t* grow(size_t bytes)
+        {
+            const size_t need = mSize + bytes;
+            if (need > mCapacity)
+            {
+                size_t capacity = mCapacity ? mCapacity * 2 : kBatchLimit + 4096;
+                if (capacity < need) capacity = need;
+                std::unique_ptr<uint8_t[]> data(new uint8_t[capacity]);
+                if (mSize) memcpy(data.get(), mData.get(), mSize);
+                mData = std::move(data);
+                mCapacity = capacity;
+            }
+            uint8_t* at = mData.get() + mSize;
+            mSize = need;
+            return at;
+        }
+
+    private:
+        std::unique_ptr<uint8_t[]> mData;
+        size_t mSize = 0, mCapacity = 0;
+    };
+
     void* append(size_t fixed, size_t extra, Thunk run)
     {
         if (std::this_thread::get_id() != mOwner)
@@ -165,29 +209,35 @@ private:
         }
         if (mCur.size() >= kBatchLimit) flush();
         const size_t total = sizeof(Header) + align16(fixed) + align16(extra);
-        const size_t at = mCur.size();
-        if (mCur.capacity() == 0) mCur.reserve(kBatchLimit + 4096);
-        mCur.resize(at + total);
-        auto* h = reinterpret_cast<Header*>(mCur.data() + at);
+        uint8_t* at = mCur.grow(total);
+        auto* h = reinterpret_cast<Header*>(at);
         h->run = run;
         h->total = static_cast<uint32_t>(total);
         h->pad = 0;
         ++mStats.posts;
         mStats.bytes += total;
-        return mCur.data() + at + sizeof(Header);
+        return at + sizeof(Header);
     }
 
-    void execute(std::vector<uint8_t>& batch)
+    void execute(Batch& batch)
     {
         for (size_t offset = 0; offset < batch.size();)
         {
             auto* h = reinterpret_cast<Header*>(batch.data() + offset);
             try
             {
-                const auto start = std::chrono::steady_clock::now();
-                h->run(batch.data() + offset + sizeof(Header));
-                const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-                if (ms > 4.0 && mSlowRecords.size() < 64) mSlowRecords.push_back({h->run, ms});
+                void* record = batch.data() + offset + sizeof(Header);
+                if (mTimeRecords)
+                {
+                    const auto start = std::chrono::steady_clock::now();
+                    h->run(record);
+                    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+                    if (ms > 4.0 && mSlowRecords.size() < 64) mSlowRecords.push_back({h->run, ms});
+                }
+                else
+                {
+                    h->run(record);
+                }
             }
             catch (const std::exception& e)
             {
@@ -225,7 +275,7 @@ private:
                 if (mQuit) return;
                 continue;
             }
-            std::vector<uint8_t> batch = std::move(mPending.front());
+            Batch batch = std::move(mPending.front());
             mPending.pop_front();
             lock.unlock();
             execute(batch);
@@ -250,17 +300,18 @@ private:
     }
 
     const std::thread::id mOwner = std::this_thread::get_id();     // the only thread that may post
-    std::vector<uint8_t> mCur;                    // main thread only
+    Batch mCur;                                   // main thread only
     Stats mStats;                                 // written by the main thread
     std::mutex mMutex;
     std::condition_variable mCvWork, mCvDone;
-    std::deque<std::vector<uint8_t>> mPending;
-    std::vector<std::vector<uint8_t>> mFree;
+    std::deque<Batch> mPending;
+    std::vector<Batch> mFree;
     uint64_t mPosted = 0, mExecuted = 0;
     int mFramesQueued = 0;
     bool mQuit = false;
     std::exception_ptr mFailure;
     std::vector<SlowRecord> mSlowRecords;         // worker thread only
+    const bool mTimeRecords = std::getenv("FS_VK_SLOW_RECORDS") && *std::getenv("FS_VK_SLOW_RECORDS") != '0';
     std::thread mWorker;
 };
 

@@ -208,6 +208,13 @@ struct VkContext
     // FidelityFX upscaler compute needs: storage-image writes without a format whenever supported; its FP16 shader variants only
     // with fp16Math (shaderFloat16, shaderInt16 and the 16-bit buffer access features all enabled).
     bool fp16Math = false;
+    bool multiDrawIndirect = false;
+    bool descriptorIndexing = false;
+    static constexpr uint32_t kMaxBindlessTextures = 4096;
+    VkDescriptorPool bindlessPool = VK_NULL_HANDLE;
+    VkDescriptorSetLayout bindlessSetLayout = VK_NULL_HANDLE;
+    VkDescriptorSet bindlessSet = VK_NULL_HANDLE;
+    void updateBindlessTexture(uint32_t slotIndex, VkImageView view, VkSampler sampler);
 
     // GL clip depth is -1..1, Vulkan's is 0..1. With VK_EXT_depth_clip_control the pipeline can ask for GL's range.
     bool depthClipControl = false;
@@ -249,6 +256,12 @@ struct VkContext
         bool viewportSet = false;
         VkViewport viewport{};
         VkRect2D scissor{};
+        bool dynStateSet = false;
+        VkCullModeFlags cullMode = VK_CULL_MODE_NONE;
+        VkFrontFace frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+        VkBool32 depthTestEnable = VK_FALSE;
+        VkBool32 depthWriteEnable = VK_FALSE;
+        VkCompareOp depthCompareOp = VK_COMPARE_OP_LESS;
         VkBuffer vertexBuffer[16]{};
         VkDeviceSize vertexOffset[16]{};
         VkBuffer indexBuffer = VK_NULL_HANDLE;
@@ -270,6 +283,8 @@ struct VkContext
     uint64_t statDraws = 0, statBarriers = 0, statRenderPasses = 0, statSamplerSets = 0, statProgramBinds = 0;   // VulkanPacing counters
     // draws and render passes per target, keyed {framebuffer name, width, height, color attachments}; cleared every 300 frames
     std::map<std::array<uint32_t, 4>, std::pair<uint64_t, uint64_t>> statPassDraws;
+    std::array<uint32_t, 4> statPassKey{};               // the entry the last draw counted in; reset it when statPassDraws is cleared
+    std::pair<uint64_t, uint64_t>* statPassEntry = nullptr;
 
     // per frame
     uint32_t imageIndex = 0;
