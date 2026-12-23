@@ -92,6 +92,9 @@ COLORS = {
     'ObjectChatColor': 'B2E5B2',
     # light alert text: quiet, the alert itself says enough
     'AlertTextColor': TEXT,
+    # name tags: the first three switch on the plate design, see LLHUDNameTag::hasPlate()
+    'NameTagLine': PURPLE, 'NameTagTitle': PURPLE_OVER, 'NameTagQuiet': QUIET, 'NameTagBackground': WINDOW,
+    'NameTagFriend': 'BFEB7D',
     # script editor on a dark background
     'ScriptBackground': FIELD, 'ScriptText': TEXT, 'ScriptCursorColor': PURPLE_OVER,
     'ScriptEditorTextRColor': TEXT,
@@ -118,6 +121,7 @@ READABLE = [
     ('BadgeLabelColor', 'BadgeImageColor'), ('ScriptEditorTextRColor', 'ScriptEditorTextBgRColor'),
     ('NotecardTextColor', 'NotecardBackgroundColor'), ('ToolTipTextColor', 'DkGray2'),
     ('ChatMentionFont', 'ChatMentionHighlight'),
+    ('NameTagTitle', 'NameTagBackground'), ('NameTagQuiet', 'NameTagBackground'), ('NameTagFriend', 'NameTagBackground'),
 ] + [(n, 'ScriptBackground') for n in COLORS if n.startswith('SyntaxLsl') or n == 'ScriptText']
 
 
@@ -383,7 +387,10 @@ def write_images():
             count += 1
     # filled part of a slider, a new name used by xui/en/widgets/slider_bar.xml
     box((104, 6), (1, 1, 103, 5), Style(PURPLE), 0).save(os.path.join(TEX, 'widgets', 'Hoofstorm_SliderFill.png'))
-    print('%d images' % (count + 1))
+    # name tag: tinted by the viewer, top corners rounded, the line covers the bottom
+    box((32, 32), (0, 0, 32, 36), Style('FFFFFF'), 3).save(os.path.join(TEX, 'Hoofstorm_NameTag.png'))
+    Image.new('RGBA', (8, 8), rgba('FFFFFF')).save(os.path.join(TEX, 'Hoofstorm_NameTagLine.png'))
+    print('%d images' % (count + 3))
 
 
 # ---------------------------------------------------------------- check

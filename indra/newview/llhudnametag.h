@@ -124,6 +124,10 @@ public:
     void updateSize();
 //  void setMass(F32 mass) { mMass = llmax(0.1f, mass); }
     void setTextAlignment(ETextAlignment alignment) { mTextAlignment = alignment; }
+    // Color of the line under a plate, see hasPlate()
+    void setLineColor(const LLColor4& color) { mLineColor = color; }
+    // True if the skin draws name tags as plates: it has the colors NameTagLine, NameTagTitle and NameTagQuiet.
+    static bool hasPlate();
     void setVertAlignment(EVertAlignment alignment) { mVertAlignment = alignment; }
     /*virtual*/ void markDead();
     friend class LLHUDObject;
@@ -184,6 +188,9 @@ private:
     bool            mHidden;
     LLPointer<LLUIImage> mRoundedRectImgp;
     LLPointer<LLUIImage> mRoundedRectTopImgp;
+    LLPointer<LLUIImage> mPlateImgp;        // these two only if hasPlate()
+    LLPointer<LLUIImage> mPlateLineImgp;
+    LLColor4        mLineColor;
 
     static bool    sDisplayText ;
     static std::set<LLPointer<LLHUDNameTag> > sTextObjects;

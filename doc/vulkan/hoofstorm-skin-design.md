@@ -51,7 +51,7 @@ The viewer saves a setting only when it differs from the default. What that mean
 | Another skin, such as StarLight | No change |
 | Another Firestorm theme, such as Dark | Needs a fix, see below |
 
-For the third group only the theme name is saved, so they would get the Hoofstorm skin with a theme it does not have. Fix: at startup, if a theme is saved but no skin, and the Hoofstorm skin has no such theme, set the skin back to `firestorm`. This is a few lines in `LLAppViewer::initConfiguration()`, and the only C++ change.
+For the third group only the theme name is saved, so they would get the Hoofstorm skin with a theme it does not have. Fix: at startup, if a theme is saved but no skin, and the Hoofstorm skin has no such theme, set the skin back to `firestorm`. This is a few lines in `LLAppViewer::initConfiguration()`.
 
 Hoofstorm appears to share its settings folder with Firestorm. Normal Firestorm keeps its own default skin, because Hoofstorm does not save its default. The same goes the other way.
 
@@ -74,6 +74,14 @@ On a new branch, `hoofstorm-skin`, from the end of `slipstream-batch-3`.
 - Startup fix, by the user, with a copy of the settings: never changed, Dark theme, StarLight.
 
 About 90 colours are written directly into standard window layouts and ignore every skin. Those that clash are fixed when seen, not up front.
+
+## Name tags
+
+Added 2026-12-23. The user chose "Plate" from three drawings: a squarer dark box with a 2 pixel purple line underneath. Group title and status in light purple, the name in bold, the username in grey. A name that has a colour (friend, contact set, distance) gives that colour to the line.
+
+Only skins with the colours `NameTagLine`, `NameTagTitle` and `NameTagQuiet` use it, so the other skins keep their tags. Chat bubbles keep the rounded box. The box opacity is still the user's own setting (`ChatBubbleOpacity`). The drawing also had a thin border around the box; it is left out, as it would be one more draw per avatar.
+
+Code: `LLHUDNameTag` and `LLVOAvatar::idleUpdateNameTagText`. Both files compile; the viewer is not built with it yet.
 
 ## Found while building
 

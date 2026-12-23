@@ -56,6 +56,7 @@ const F32 HORIZONTAL_PADDING = 16.f;
 const F32 VERTICAL_PADDING = 12.f;
 const F32 LINE_PADDING = 3.f;           // aka "leading"
 const F32 BUFFER_SIZE = 2.f;
+const S32 PLATE_LINE_HEIGHT = 2;
 const S32 NUM_OVERLAP_ITERATIONS = 10;
 const F32 POSITION_DAMPING_TC = 0.2f;
 const F32 MAX_STABLE_CAMERA_VELOCITY = 0.1f;
@@ -109,6 +110,18 @@ LLHUDNameTag::LLHUDNameTag(const U8 type)
 
     mRoundedRectImgp = LLUI::getUIImage("Rounded_Rect");
     mRoundedRectTopImgp = LLUI::getUIImage("Rounded_Rect_Top");
+    if (hasPlate())
+    {
+        mPlateImgp = LLUI::getUIImage("Hoofstorm_NameTag");
+        mPlateLineImgp = LLUI::getUIImage("Hoofstorm_NameTagLine");
+    }
+}
+
+// static
+bool LLHUDNameTag::hasPlate()
+{
+    static const bool has_plate = LLUIColorTable::instance().colorExists("NameTagLine");
+    return has_plate;
 }
 
 LLHUDNameTag::~LLHUDNameTag()
@@ -310,7 +323,20 @@ void LLHUDNameTag::renderText()
 
     LLRect screen_rect;
     screen_rect.setCenterAndSize(0, static_cast<S32>(lltrunc(-mHeight / 2 + mOffsetY)), static_cast<S32>(lltrunc(mWidth)), static_cast<S32>(lltrunc(mHeight)));
-    mRoundedRectImgp->draw3D(render_position, x_pixel_vec, y_pixel_vec, screen_rect, bg_color);
+    // Chat bubbles have labels and keep the rounded box, which matches their header.
+    if (mPlateImgp && mPlateLineImgp && mLabelSegments.empty())
+    {
+        mPlateImgp->draw3D(render_position, x_pixel_vec, y_pixel_vec, screen_rect, bg_color);
+        LLRect line_rect = screen_rect;
+        line_rect.mTop = line_rect.mBottom + PLATE_LINE_HEIGHT;
+        LLColor4 line_color = mLineColor;
+        line_color.setAlpha(mColor.mV[VALPHA] * alpha_factor);
+        mPlateLineImgp->draw3D(render_position, x_pixel_vec, y_pixel_vec, line_rect, line_color);
+    }
+    else
+    {
+        mRoundedRectImgp->draw3D(render_position, x_pixel_vec, y_pixel_vec, screen_rect, bg_color);
+    }
     if (mLabelSegments.size())
     {
         LLRect label_top_rect = screen_rect;
