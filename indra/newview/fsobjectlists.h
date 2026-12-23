@@ -35,6 +35,10 @@ void fsMapListRemove(LIST& list, OBJECT* objectp)
         return; // not in the list
     }
     objectp->setMapListIndex(-1);
+    if (index >= (int) list.size())
+    {
+        return; // killAllObjects() cleared the list, and killing an avatar removes its attachments before their index is reset
+    }
     if (index != (int) list.size() - 1)
     {
         list[index] = list.back();
