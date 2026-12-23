@@ -13,6 +13,8 @@
 - Name tags are smaller: less padding, name one size smaller (three lines 65 to 51 pixels high, calculated).
 - Built 2026-12-23 15:07 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exitfix.exe` and `Hoofstorm.exe`. Suites as before, activation test rebuilt. Rollback: `Hoofstorm.skin.exe`.
 - Confirmed in-world by the user, 2026-12-23: the skin, the smaller name tags, chat bubbles, the login button, and no dark band after a restart. Not confirmed yet: the theme fix. A real preview picture for Preferences is open.
+- Merged into `master` as PR 48 and released as pre-release `v0.1.10` (`0.1.10.83760`), 2026-12-23. Built from branch `release-0.1.10` (`BUILD_EXIT=0`, 0 errors); only the version number differs from the 15:07 build. Suites as before, only `llvulkan_frame_pacing_test` fails. Installed as `Hoofstorm.exe`, not run yet. Rollback: `Hoofstorm.exitfix.exe`.
+- **Next, by the user:** run 0.1.10 once, try the photo effects one at a time, and check that a saved Firestorm theme such as Dark is kept.
 
 ## Current status: third batch from Slipstream, 2026-12-23
 
