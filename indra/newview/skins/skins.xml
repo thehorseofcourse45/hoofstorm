@@ -52,6 +52,22 @@
 
     <map>
       <key>name</key>
+      <string>Hoofstorm</string>
+      <key>folder</key>
+      <string>hoofstorm</string>
+      <key>themes</key>
+      <array>
+        <map>
+          <key>name</key>
+          <string>Purple</string>
+          <key>folder</key>
+          <string/>
+        </map>
+      </array>
+    </map>
+
+    <map>
+      <key>name</key>
       <string>Firestorm</string>
       <key>folder</key>
       <string>firestorm</string>
