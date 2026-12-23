@@ -280,6 +280,8 @@ public:
     U32 getCRC() const                              { return mTotalCRC; }
     S32 getListIndex() const                        { return mListIndex; }
     void setListIndex(S32 idx)                      { mListIndex = idx; }
+    S32 getMapListIndex() const                     { return mMapListIndex; }
+    void setMapListIndex(S32 idx)                   { mMapListIndex = idx; }
 
     virtual bool isFlexible() const                 { return false; }
     virtual bool isSculpted() const                 { return false; }
@@ -829,6 +831,9 @@ public:
 
     // index into LLViewerObjectList::mActiveObjects or -1 if not in list
     S32             mListIndex;
+
+    // index into LLViewerObjectList::mMapObjects or -1 if not in list
+    S32             mMapListIndex;
 
     // last index data for mIndexAndLocalIDToUUID
     U32             mRegionIndex;
