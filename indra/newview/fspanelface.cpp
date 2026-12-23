@@ -552,14 +552,14 @@ struct LLSelectedTEGetmatId : public LLSelectedTEFunctor
 
             if (te_override)
             {
-                // copy values from base material to the override where the override has defaults
-                if (te_override->mBaseColor == LLGLTFMaterial::getDefaultBaseColor()) mMaterialOverride.mBaseColor = te_mat->mBaseColor;
-                if (te_override->mMetallicFactor == LLGLTFMaterial::getDefaultMetallicFactor()) mMaterialOverride.mMetallicFactor = te_mat->mMetallicFactor;
-                if (te_override->mRoughnessFactor == LLGLTFMaterial::getDefaultRoughnessFactor()) mMaterialOverride.mRoughnessFactor = te_mat->mRoughnessFactor;
-                if (te_override->mEmissiveColor == LLGLTFMaterial::getDefaultEmissiveColor()) mMaterialOverride.mEmissiveColor = te_mat->mEmissiveColor;
-                if (te_override->mDoubleSided == LLGLTFMaterial::getDefaultDoubleSided()) mMaterialOverride.mDoubleSided = te_mat->mDoubleSided;
-                if (te_override->mAlphaMode == LLGLTFMaterial::getDefaultAlphaMode()) mMaterialOverride.mAlphaMode = te_mat->mAlphaMode;
-                if (te_override->mAlphaCutoff == LLGLTFMaterial::getDefaultAlphaCutoff()) mMaterialOverride.mAlphaCutoff = te_mat->mAlphaCutoff;
+                // copy values from the override where it differs from the default, as for the first face below
+                if (te_override->mBaseColor != LLGLTFMaterial::getDefaultBaseColor()) mMaterialOverride.mBaseColor = te_override->mBaseColor;
+                if (te_override->mMetallicFactor != LLGLTFMaterial::getDefaultMetallicFactor()) mMaterialOverride.mMetallicFactor = te_override->mMetallicFactor;
+                if (te_override->mRoughnessFactor != LLGLTFMaterial::getDefaultRoughnessFactor()) mMaterialOverride.mRoughnessFactor = te_override->mRoughnessFactor;
+                if (te_override->mEmissiveColor != LLGLTFMaterial::getDefaultEmissiveColor()) mMaterialOverride.mEmissiveColor = te_override->mEmissiveColor;
+                if (te_override->mDoubleSided != LLGLTFMaterial::getDefaultDoubleSided()) mMaterialOverride.mDoubleSided = te_override->mDoubleSided;
+                if (te_override->mAlphaMode != LLGLTFMaterial::getDefaultAlphaMode()) mMaterialOverride.setAlphaMode(te_override->getAlphaMode());
+                if (te_override->mAlphaCutoff != LLGLTFMaterial::getDefaultAlphaCutoff()) mMaterialOverride.mAlphaCutoff = te_override->mAlphaCutoff;
             }
 
             LL_DEBUGS("GET_GLTF_MATERIAL_PARAMS") << "10000018c" << " te_mat->mEmissiveColor:" << te_mat->mEmissiveColor << LL_ENDL;
@@ -1585,6 +1585,10 @@ struct FSPanelFaceGetIsAlignedTEFunctor : public LLSelectedTEFunctor
         if ( facep->calcAlignedPlanarTE(mCenterFace, &aligned_st_offset, &aligned_st_scale, &aligned_st_rot) )
         {
             const LLTextureEntry* tep = facep->getTextureEntry();
+            if (!tep)
+            {
+                return false;
+            }
             LLVector2 st_offset, st_scale;
             tep->getOffset(&st_offset.mV[VX], &st_offset.mV[VY]);
             tep->getScale(&st_scale.mV[VX], &st_scale.mV[VY]);
@@ -2046,12 +2050,12 @@ void FSPanelFace::updateUI(bool force_set_values /*false*/)
             {
                 mCtrlTexScaleV->setValue(diff_scale_t);
             }
-            mCtrlShinyScaleV->setValue(norm_scale_t);
-            mCtrlBumpyScaleV->setValue(spec_scale_t);
+            mCtrlShinyScaleV->setValue(spec_scale_t);
+            mCtrlBumpyScaleV->setValue(norm_scale_t);
 
             mCtrlTexScaleV->setTentative(LLSD(diff_scale_tentative));
-            mCtrlShinyScaleV->setTentative(LLSD(norm_scale_tentative));
-            mCtrlBumpyScaleV->setTentative(LLSD(spec_scale_tentative));
+            mCtrlShinyScaleV->setTentative(LLSD(spec_scale_tentative));
+            mCtrlBumpyScaleV->setTentative(LLSD(norm_scale_tentative));
         }
 
         // Texture offset
@@ -5390,21 +5394,14 @@ void FSPanelFace::onPasteTexture(LLViewerObject* objectp, S32 te)
                 objectp->setRenderMaterialID(te, te_data["te"]["pbr"].asUUID(), false /*managing our own update*/);
                 tep->setGLTFMaterialOverride(nullptr);
 
-                LLSD override_data;
-                override_data["object_id"] = objectp->getID();
-                override_data["side"] = te;
                 if (te_data["te"].has("pbr_override"))
                 {
-                    override_data["gltf_json"] = te_data["te"]["pbr_override"];
+                    LLGLTFMaterialList::queueApply(objectp, te, te_data["te"]["pbr"].asUUID(), te_data["te"]["pbr_override"]);
                 }
                 else
                 {
-                    override_data["gltf_json"] = "";
+                    LLGLTFMaterialList::queueApply(objectp, te, te_data["te"]["pbr"].asUUID());
                 }
-
-                override_data["asset_id"] = te_data["te"]["pbr"].asUUID();
-
-                LLGLTFMaterialList::queueUpdate(override_data);
             }
             else
             {
@@ -6300,9 +6297,12 @@ void FSPanelFace::alignMaterialsProperties()
     mCtrlShinyOffsetV->setValue(tex_offset_v);
     mCtrlShinyRot->setValue(tex_rot);
 
+    // With planar mapping the controls show twice the stored repeats
+    const F32 repeat_factor = isIdenticalPlanarTexgen() ? 0.5f : 1.0f;
+
     // What is this abomination!? -Zi
-    LLSelectedTEMaterial::setSpecularRepeatX(this, tex_scale_u);
-    LLSelectedTEMaterial::setSpecularRepeatY(this, tex_scale_v);
+    LLSelectedTEMaterial::setSpecularRepeatX(this, tex_scale_u * repeat_factor);
+    LLSelectedTEMaterial::setSpecularRepeatY(this, tex_scale_v * repeat_factor);
     LLSelectedTEMaterial::setSpecularOffsetX(this, tex_offset_u);
     LLSelectedTEMaterial::setSpecularOffsetY(this, tex_offset_v);
     LLSelectedTEMaterial::setSpecularRotation(this, tex_rot * DEG_TO_RAD);
@@ -6314,8 +6314,8 @@ void FSPanelFace::alignMaterialsProperties()
     mCtrlBumpyRot->setValue(tex_rot);
 
     // What is this abomination!? -Zi
-    LLSelectedTEMaterial::setNormalRepeatX(this, tex_scale_u);
-    LLSelectedTEMaterial::setNormalRepeatY(this, tex_scale_v);
+    LLSelectedTEMaterial::setNormalRepeatX(this, tex_scale_u * repeat_factor);
+    LLSelectedTEMaterial::setNormalRepeatY(this, tex_scale_v * repeat_factor);
     LLSelectedTEMaterial::setNormalOffsetX(this, tex_offset_u);
     LLSelectedTEMaterial::setNormalOffsetY(this, tex_offset_v);
     LLSelectedTEMaterial::setNormalRotation(this, tex_rot * DEG_TO_RAD);
