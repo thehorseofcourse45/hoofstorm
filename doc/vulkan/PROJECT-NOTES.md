@@ -1,14 +1,23 @@
 # Vulkan project notes
 
+## Current status: third batch from Slipstream, 2026-12-23
+
+- Branch `slipstream-batch-3` from `master`, local, not pushed. Design and the list of all 90 audit issues: `slipstream-batch-3-design.md`. There is no batch 2.
+- Four inherited faults fixed: failed sounds held a decode slot until exit; the texture cache removed the oldest downloads instead of the least recently used; map objects and orphaned children were searched linearly, and orphans were never dropped. No FPS gain is expected.
+- Three upstream commits (Preferences text) are merged in, and their four `skins` files copied into `Release`.
+- Built as `Hoofstorm.batch3.exe` (`BUILD_EXIT=0`, 0 errors; `firestorm-bin.pdb` matches it). `Hoofstorm.exe` is still the `slip1` build, the rollback. Not run in-world yet.
+- Tests: `fsobjectlists_test` and all Vulkan suites pass, activation 48 checks with the render thread on and off, except `llvulkan_frame_pacing_test` (`Streaming memory cap did not fence reuse`), as before.
+- Next: the user's in-world run. After it: FPS drops and stutter grows the longer the viewer is open, mostly after region changes (reported by the user, not measured). Compare the same spot at the start, after an hour with five or more regions, and after a relog. The viewer keeps only the last two logs.
+
 ## Current status: first batch from Slipstream, 2026-12-23
 
-- Branch `slipstream-batch-1` from `master`, not pushed. Design: `slipstream-batch-1-design.md`.
+- Branch `slipstream-batch-1` from `master`. Design: `slipstream-batch-1-design.md`.
 - Step 1, run in-world (`Hoofstorm.slip-step1.exe`): animesh animation records are erased on a simulator kill or a dropped region (from Slipstream #318); animesh kept moving. The new `#FrameSpike#` line `reflection probes over 300 frames` showed 3 probes in use and no reason to stay at full speed once the scene had loaded.
 - Step 2, run in-world (`Hoofstorm.slip1.exe`): probes refresh one face every 8 frames instead of 2 while idle (`FSProbeIdleRefresh`, default on), and the keyframe curves use `boost::container::flat_map` (about 18% faster searches in `keyframemap_test`).
 - Tests: `fsprobeschedule_test`, `keyframemap_test` and all Vulkan suites pass, except `llvulkan_frame_pacing_test`, as before.
 - Result, one `Hoofstorm.slip1.exe` session, 14:41-14:44Z, focused: `FSProbeIdleRefresh` off, 7 blocks, median 15.77 ms = 63.4 FPS; on, 9 blocks, median 14.95 ms = 66.9 FPS. **0.8 ms, +3.5 FPS**, with 5 probes in use. Probe faces fell from about 164 to 38 per 300 frames, GPU time from 11.0 to 10.4 ms. The log shows one switch only, off to on, so a drift of the scene is not ruled out; the main view drew slightly more with it on (about 4,030 against 3,960).
 - The user saw no problems with reflections or avatars.
-- Next: push and open a pull request, when the user asks.
+- Merged into `master` through PR 43 (`624682de6c`).
 
 ## Current status: upstream merge (Firestorm 7.4.1, 148 commits), 2026-12-23
 
