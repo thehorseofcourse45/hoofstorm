@@ -6,7 +6,7 @@
 - No `autobuild.xml` or renderer changes came in. Upstream added animation playback control to `LLMotionController::updateMotions`, which also runs on the avatar worker threads; by reading, it only touches that controller's own state.
 - Built from the FPS branch as `Hoofstorm.merge741.exe` (`BUILD_EXIT=0`, 0 errors). All Vulkan suites pass, activation 48 checks with the render thread on and off, except `llvulkan_frame_pacing_test`, which failed before the merge too. `upstream-sync-4` was not built by itself.
 - `app_settings`, `skins` and `fonts` were copied into `Release` by hand after the build.
-- Next: the user runs `Hoofstorm.merge741.exe` in-world. Then the release, on approval.
+- The user ran `Hoofstorm.merge741.exe` in-world on 2026-12-23: looks fine. PR 41 (upstream) and PR 42 (this branch, 0.1.7 to 0.1.9 plus the FPS work) go into `master`. Next: the release, only when the user asks. Three newer upstream commits (Preferences text) are not merged.
 
 ## Current status: plan for 15 FPS more, 2026-12-22
 
