@@ -36,6 +36,7 @@
 #include "llviewercontrol.h"
 #include "llface.h"
 #include "llvoavatar.h"
+#include "llcontrolavatar.h"
 #include "llviewerobject.h"
 #include "llviewerwindow.h"
 #include "llnetmap.h"
@@ -1667,6 +1668,7 @@ void LLViewerObjectList::killObjects(LLViewerRegion *regionp)
 
         if (objectp->mRegionp == regionp)
         {
+            LLObjectSignaledAnimationMap::instance().erase(objectp->getID());
             killObject(objectp);
         }
     }
