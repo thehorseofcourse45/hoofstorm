@@ -281,6 +281,17 @@
     <integer>1</integer>
   </map>
 
+  <key>FSProbeIdleRefresh</key>
+  <map>
+    <key>Comment</key>
+    <string>Refresh reflection probes up to 4 times less often while the lighting is steady and all of them have an image. Changes to objects show in reflections later.</string>
+    <key>Persist</key>
+    <integer>1</integer>
+    <key>Type</key>
+    <string>Boolean</string>
+    <key>Value</key>
+    <integer>1</integer>
+  </map>
   <key>FSProbeCasterMinSize</key>
   <map>
     <key>Comment</key>
