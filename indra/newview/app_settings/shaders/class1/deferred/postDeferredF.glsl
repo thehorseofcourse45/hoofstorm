@@ -36,11 +36,28 @@ uniform float res_scale;
 
 in vec2 vary_fragcoord;
 
-void dofSample(inout vec4 diff, inout float w, float min_sc, vec2 tc)
-{
-    vec4 s = texture(diffuseRect, tc);
+uniform float dof_fringe;       // colour fringing in blurred areas, 0 to 1
 
-    float sc = abs(s.a*2.0-1.0)*max_cof;
+// Red a little further out and blue a little further in, as in a real lens. Only from pixels on the same side of the focus.
+vec4 dofFetch(vec2 delta, bool background)
+{
+    vec4 s = texture(diffuseRect, vary_fragcoord.xy + delta);
+    if (dof_fringe > 0.0)
+    {
+        vec4 r = texture(diffuseRect, vary_fragcoord.xy + delta * (1.0 + 0.25 * dof_fringe));
+        vec4 b = texture(diffuseRect, vary_fragcoord.xy + delta * (1.0 - 0.25 * dof_fringe));
+        if ((r.a < 0.5) == background) s.r = r.r;
+        if ((b.a < 0.5) == background) s.b = b.b;
+    }
+    return s;
+}
+
+void dofSample(inout vec4 diff, inout float w, float min_sc, vec2 delta)
+{
+    vec4 s = dofFetch(delta, true);
+
+    // Alpha below 0.5 is behind the focus. Things in front of it must not bleed into the background.
+    float sc = (0.5-s.a)*2.0*max_cof;
 
     if (sc > min_sc) //sampled pixel is more "out of focus" than current sample radius
     {
@@ -55,9 +72,9 @@ void dofSample(inout vec4 diff, inout float w, float min_sc, vec2 tc)
     }
 }
 
-void dofSampleNear(inout vec4 diff, inout float w, float min_sc, vec2 tc)
+void dofSampleNear(inout vec4 diff, inout float w, float min_sc, vec2 delta)
 {
-    vec4 s = texture(diffuseRect, tc);
+    vec4 s = dofFetch(delta, false);
 
     float wg = 0.25;
 
@@ -96,7 +113,7 @@ void main()
                     float samp_x = sc*sin(ang);
                     float samp_y = sc*cos(ang);
                     // you could test sample coords against an interesting non-circular aperture shape here, if desired.
-                    dofSampleNear(diff, w, sc, vary_fragcoord.xy + (vec2(samp_x,samp_y) / screen_res));
+                    dofSampleNear(diff, w, sc, vec2(samp_x,samp_y) / screen_res);
                 }
                 sc -= 1.0;
             }
@@ -113,7 +130,7 @@ void main()
                     float samp_x = sc*sin(ang);
                     float samp_y = sc*cos(ang);
                     // you could test sample coords against an interesting non-circular aperture shape here, if desired.
-                    dofSample(diff, w, sc, vary_fragcoord.xy + (vec2(samp_x,samp_y) / screen_res));
+                    dofSample(diff, w, sc, vec2(samp_x,samp_y) / screen_res);
                 }
                 sc -= 1.0;
             }

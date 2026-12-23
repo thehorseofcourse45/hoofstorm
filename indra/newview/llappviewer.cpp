@@ -3617,6 +3617,18 @@ bool LLAppViewer::initConfiguration()
         gSavedSettings.setBOOL("RenderDebugGLSession", false);
     }
 
+    // Settings are saved only when they differ from the default. Users of a Firestorm theme, such as Dark, have only the theme
+    // saved, from when the default skin was Firestorm, so they get that skin back.
+    {
+        const std::string theme = gSavedSettings.getString("SkinCurrentTheme");
+        if (gSavedSettings.getString("SkinCurrent") == "hoofstorm" && !theme.empty()
+            && gDirUtilp->fileExists(gDirUtilp->add(gDirUtilp->getSkinBaseDir(), "firestorm", "themes", theme)))
+        {
+            gSavedSettings.setString("SkinCurrent", "firestorm");
+            gSavedSettings.setString("FSSkinCurrentReadableName", "Firestorm");
+        }
+    }
+
     // <FS:TT> Hacking to save the skin and theme for future use.
     mCurrentSkin = gSavedSettings.getString("SkinCurrent");
     mCurrentSkinTheme = gSavedSettings.getString("SkinCurrentTheme");
@@ -6706,6 +6718,7 @@ void LLAppViewer::idle()
         LL_RECORD_BLOCK_TIME(FTM_CLEANUP);
         {
             gObjectList.cleanDeadObjects();
+            LLPrimitive::getVolumeManager()->deleteReleasedGroups(0.002f);
         idle_stages.mark("cleanup");
         }
         {

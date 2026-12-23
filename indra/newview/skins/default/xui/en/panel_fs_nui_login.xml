@@ -384,9 +384,9 @@
     </layout_stack> <!-- vert_stack -->
   <button
     follows="left|top|right"
-    image_unselected="PushButton_Login_Amber"
-    image_pressed="PushButton_Login_Amber_Pressed"
-    image_hover_unselected="PushButton_Login_Amber_Over"
+    image_unselected="PushButton_Login_Purple"
+    image_pressed="PushButton_Login_Purple_Pressed"
+    image_hover_unselected="PushButton_Login_Purple_Over"
     label="Log In"
     label_color="0.043 0.051 0.063 1"
     label_color_selected="0.043 0.051 0.063 1"

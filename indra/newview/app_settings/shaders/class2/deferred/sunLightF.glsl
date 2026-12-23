@@ -40,6 +40,9 @@ vec4 getPosition(vec2 pos_screen);
 
 float sampleDirectionalShadow(vec3 pos, vec3 norm, vec2 pos_screen);
 float sampleSpotShadow(vec3 pos, vec3 norm, int index, vec2 pos_screen);
+#ifdef CONTACT_SHADOWS
+float contactShadow(vec3 pos, vec3 norm);
+#endif
 
 void main()
 {
@@ -49,6 +52,12 @@ void main()
 
     vec4 col;
     col.r = sampleDirectionalShadow(pos.xyz, norm.xyz, pos_screen);
+#ifdef CONTACT_SHADOWS
+    if (col.r > 0.0)
+    {
+        col.r *= contactShadow(pos.xyz, norm.xyz);
+    }
+#endif
     col.g = 1.0f;
     col.b = sampleSpotShadow(pos.xyz, norm.xyz, 0, pos_screen);
     col.a = sampleSpotShadow(pos.xyz, norm.xyz, 1, pos_screen);

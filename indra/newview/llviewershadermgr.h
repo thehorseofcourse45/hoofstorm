@@ -234,6 +234,8 @@ extern LLGLSLShader         gDeferredSunProgram;
 extern LLGLSLShader         gDeferredSunProbeProgram;
 extern LLGLSLShader         gDeferredGTAOProgram;
 extern LLGLSLShader         gDeferredGTAOTemporalProgram;
+extern LLGLSLShader         gSunRaysProgram;
+extern LLGLSLShader         gSunRaysCombineProgram;
 extern LLGLSLShader         gHazeProgram;
 extern LLGLSLShader         gHazeWaterProgram;
 extern LLGLSLShader         gDeferredBlurLightProgram;
