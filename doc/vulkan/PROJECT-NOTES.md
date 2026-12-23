@@ -1,12 +1,12 @@
 # Vulkan project notes
 
-## Current status: first batch from Slipstream, step 1, 2026-12-23
+## Current status: first batch from Slipstream, 2026-12-23
 
-- Branch `slipstream-batch-1` from `master`. Design: `slipstream-batch-1-design.md`.
-- Animesh animation records are erased on a simulator kill or a dropped region (from Slipstream #318).
-- New `#FrameSpike#` line `reflection probes over 300 frames`: probes in use, faces rendered, frames that could be idle, and what kept the others active. It changes nothing in how probes refresh.
-- Built as `Hoofstorm.slip-step1.exe`, not run in-world.
-- Next: the user does one 3-minute run. If about 68 or fewer probes are in use and most frames could be idle, build parts A and C; otherwise revise part A.
+- Branch `slipstream-batch-1` from `master`, not pushed. Design: `slipstream-batch-1-design.md`.
+- Step 1, run in-world (`Hoofstorm.slip-step1.exe`): animesh animation records are erased on a simulator kill or a dropped region (from Slipstream #318); animesh kept moving. The new `#FrameSpike#` line `reflection probes over 300 frames` showed 3 probes in use and no reason to stay at full speed once the scene had loaded.
+- Step 2, built as `Hoofstorm.slip1.exe`, not run in-world: probes refresh one face every 8 frames instead of 2 while idle (`FSProbeIdleRefresh`, default on), and the keyframe curves use `boost::container::flat_map` (about 18% faster searches in `keyframemap_test`).
+- Tests: `fsprobeschedule_test`, `keyframemap_test` and all Vulkan suites pass, except `llvulkan_frame_pacing_test`, as before.
+- Next: the user compares `FSProbeIdleRefresh` on and off in one session. The estimate is up to 0.8 ms per frame.
 
 ## Current status: upstream merge (Firestorm 7.4.1, 148 commits), 2026-12-23
 
