@@ -132,4 +132,7 @@
 	<texture name="Permission_Edit_Objects_Theirs_Button"	file_name="legacy/ff_edit_theirs_button.tga" />
 	<!-- filled part of a slider, see xui/en/widgets/slider_bar.xml -->
 	<texture name="Hoofstorm_SliderFill" file_name="widgets/Hoofstorm_SliderFill.png" preload="true" scale.left="4" scale.top="4" scale.right="100" scale.bottom="2" />
+	<!-- name tags, see LLHUDNameTag -->
+	<texture name="Hoofstorm_NameTag" file_name="Hoofstorm_NameTag.png" preload="true" scale.left="4" scale.top="28" scale.right="28" scale.bottom="4" />
+	<texture name="Hoofstorm_NameTagLine" file_name="Hoofstorm_NameTagLine.png" preload="true" />
 </textures>

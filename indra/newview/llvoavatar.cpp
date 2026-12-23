@@ -4349,6 +4349,24 @@ void LLVOAvatar::idleUpdateNameTagText(bool new_name)
 
         clearNameTag();
 
+        // Plate name tags, only in skins that have the colors for it
+        LLColor4 title_color = name_tag_color;
+        LLColor4 quiet_color = name_tag_color * 0.83f;
+        const LLFontGL* name_font = LLFontGL::getFontSansSerif();
+        if (LLHUDNameTag::hasPlate())
+        {
+            static const LLUIColor plate_line_color = LLUIColorTable::instance().getColor("NameTagLine");
+            static const LLUIColor plate_title_color = LLUIColorTable::instance().getColor("NameTagTitle");
+            static const LLUIColor plate_quiet_color = LLUIColorTable::instance().getColor("NameTagQuiet");
+            title_color = plate_title_color;
+            quiet_color = plate_quiet_color;
+            name_font = LLFontGL::getFontSansSerifBold();
+            // A name in a color (friend, contact set, distance) gives its color to the line. White and grey do not.
+            const F32* c = name_tag_color.mV;
+            const bool is_grey = llmax(c[VRED], c[VGREEN], c[VBLUE]) - llmin(c[VRED], c[VGREEN], c[VBLUE]) < 0.05f;
+            mNameText->setLineColor(is_grey ? plate_line_color.get() : name_tag_color);
+        }
+
         // <FS:Ansariel> Show auto-response in nametag
         //if (is_away || is_muted || is_do_not_disturb || is_appearance)
         if (is_away || is_muted || is_do_not_disturb || is_autoresponse || is_appearance || is_typing)
@@ -4396,7 +4414,7 @@ void LLVOAvatar::idleUpdateNameTagText(bool new_name)
             // </FS:Ansariel>
             // trim last ", "
             line.resize( line.length() - 2 );
-            addNameTagLine(line, name_tag_color, LLFontGL::NORMAL,
+            addNameTagLine(line, title_color, LLFontGL::NORMAL,
                 LLFontGL::getFontSansSerifSmall());
         }
         bool render_title = (sRenderGroupTitles == RENDER_GROUP_TITLE_ALWAYS) ||
@@ -4409,7 +4427,7 @@ void LLVOAvatar::idleUpdateNameTagText(bool new_name)
         {
             std::string title_str = title->getString();
             LLStringFn::replace_ascii_controlchars(title_str,LL_UNKNOWN_CHAR);
-            addNameTagLine(title_str, name_tag_color, LLFontGL::NORMAL,
+            addNameTagLine(title_str, title_color, LLFontGL::NORMAL,
                 LLFontGL::getFontSansSerifSmall(), true);
         }
 
@@ -4441,11 +4459,11 @@ void LLVOAvatar::idleUpdateNameTagText(bool new_name)
 
                     if (mClientTagData.has("name") && !mClientTagData["name"].asString().empty())
                     {
-                        addNameTagLine((av_name.isDisplayNameDefault() ? av_name.getUserNameForDisplay() : av_name.getDisplayName()) +" (" + mClientTagData["name"].asString() + ")",name_tag_color,LLFontGL::NORMAL, LLFontGL::getFontSansSerif(), true, (!av_name.getDisplayName().empty()) );
+                        addNameTagLine((av_name.isDisplayNameDefault() ? av_name.getUserNameForDisplay() : av_name.getDisplayName()) +" (" + mClientTagData["name"].asString() + ")",name_tag_color,LLFontGL::NORMAL, name_font, true, (!av_name.getDisplayName().empty()) );
                     }
                     else
                     {
-                        addNameTagLine((av_name.isDisplayNameDefault() ? av_name.getUserNameForDisplay() : av_name.getDisplayName()), name_tag_color, LLFontGL::NORMAL, LLFontGL::getFontSansSerif(), true, true);
+                        addNameTagLine((av_name.isDisplayNameDefault() ? av_name.getUserNameForDisplay() : av_name.getDisplayName()), name_tag_color, LLFontGL::NORMAL, name_font, true, true);
                     }
                 }
                 // Suppress SLID display if display name matches exactly (ugh)
@@ -4460,7 +4478,7 @@ void LLVOAvatar::idleUpdateNameTagText(bool new_name)
                     }
                     else
                     {
-                        username_color = name_tag_color * 0.83f;
+                        username_color = quiet_color;
                     }
                     // </FS:CR>
 
@@ -4473,13 +4491,13 @@ void LLVOAvatar::idleUpdateNameTagText(bool new_name)
             }
             else
             {
-                addNameTagLine(RlvStrings::getAnonym(av_name), name_tag_color, LLFontGL::NORMAL, LLFontGL::getFontSansSerif(), true, (!av_name.getDisplayName().empty()) );
+                addNameTagLine(RlvStrings::getAnonym(av_name), name_tag_color, LLFontGL::NORMAL, name_font, true, (!av_name.getDisplayName().empty()) );
             }
 // [/RLVa:KB]
         }
         else  // DISPLAY NAMES OFF
         {
-            const LLFontGL* font = LLFontGL::getFontSansSerif();
+            const LLFontGL* font = name_font;
             std::string full_name = LLCacheName::buildFullName( firstname->getString(), lastname->getString() );
 // [RLVa:KB] - Checked: RLVa-1.2.2
             if ( (!fRlvShowAvName) && (!isSelf()) )
