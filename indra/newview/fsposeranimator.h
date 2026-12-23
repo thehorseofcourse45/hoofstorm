@@ -660,6 +660,17 @@ public:
     void clearHistory(LLVOAvatar* avatar);
 
     /// <summary>
+    /// Notes that the pose of the supplied avatar has been saved, so closing needs not save it again.
+    /// </summary>
+    void markPoseSaved(LLVOAvatar* avatar);
+
+    /// <summary>
+    /// Gets the number of net edits made to the pose of the supplied avatar which have not been saved.
+    /// </summary>
+    /// <returns>Zero if the avatar is not being posed, or its pose is as it was when last saved; otherwise the count of its edits.</returns>
+    size_t getUnsavedEditCount(LLVOAvatar* avatar) const;
+
+    /// <summary>
     /// Moves a joint as directed by an in-world manipulator, during a drag started with beginJointDrag().
     /// </summary>
     /// <param name="avatar">The avatar whose joint is to be moved.</param>
@@ -834,12 +845,14 @@ public:
     /// <param name="setBaseToZero">Whether to start from a zero base rotation.</param>
     /// <param name="userSetBaseToZero">Whether the user has set zero base rotation, such as by editing when BVH export enabled.</param>
     /// <param name="rotation">The rotation to load.</param>
+    /// <param name="discardHistory">Whether to discard the joint's undo history; keep it when the load is itself recorded as an edit.</param>
     /// <remarks>
     /// All rotations we load are deltas to the current rotation the supplied joint has.
     /// Whether the joint already has a rotation because some animation is playing,
     /// or whether its rotation is zero, the result is always the same: just 'add' the supplied rotation to the existing rotation.
     /// </remarks>
-    void loadJointRotation(LLVOAvatar* avatar, const FSPoserJoint* joint, bool setBaseToZero, bool userSetBaseToZero, LLVector3 rotation);
+    void loadJointRotation(LLVOAvatar* avatar, const FSPoserJoint* joint, bool setBaseToZero, bool userSetBaseToZero, LLVector3 rotation,
+                           bool discardHistory = true);
 
     /// <summary>
     /// Loads a joint position for the supplied joint on the supplied avatar.
