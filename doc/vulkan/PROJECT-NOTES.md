@@ -9,7 +9,10 @@
 - The skin is the default (`settings.xml`, `settings_firestorm.xml`). Users with only a Firestorm theme saved, such as Dark, are set back to the Firestorm skin in `LLAppViewer::initConfiguration`.
 - The login screen is purple (`PushButton_Login_Purple*`, `html/common/hoofstorm/index.html`).
 - Built 2026-12-23 14:40 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.skin.exe` and `Hoofstorm.exe` with the `app_settings` and `skins` files. Suites as before: only `llvulkan_frame_pacing_test` fails. Rollback: `Hoofstorm.photo.exe`; its `settings.xml` has the Firestorm skin as default.
-- **Next, by the user:** start it and check name tags, chat bubbles, the login screen, and that the dark band stays away after a restart with `RenderShadowSplits` 1. The theme fix is not tested. Then a real preview picture for Preferences.
+- **Crash on every close, two causes, both fixed.** Found from the dumps in `%LOCALAPPDATA%\CrashDumps` and the linker map. (1) Batch 3 (`cfebbd617e`): `killAllObjects` clears `mMapObjects`, then killing an avatar removes its attachments, whose stored index was still set; `fsMapListRemove` now returns if the index is past the end, with a test that crashes on the old code. (2) Older, in builds before batch 3: `~LLPipeline` released a leftover render target after shutdown through the OpenGL functions, which are not loaded in Vulkan mode; `~LLRenderTarget` now does nothing after `shutdownGL`. The user reports that the whole PC freezes for a few seconds at each close. A link to the crash is likely, not measured. If it stays, look at the GPU memory left to process teardown (`setRenderBackendExiting`).
+- Name tags are smaller: less padding, name one size smaller (three lines 65 to 51 pixels high, calculated).
+- Built 2026-12-23 15:07 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exitfix.exe` and `Hoofstorm.exe`. Suites as before, activation test rebuilt. Rollback: `Hoofstorm.skin.exe`.
+- **Next, by the user:** close Hoofstorm once and see if the PC still freezes; then check Windows for a new crash entry. Seen in-world: the skin and the first, larger name tags. Not confirmed yet: chat bubbles, login button, the dark band after a restart, the theme fix. A real preview picture for Preferences is open.
 
 ## Current status: third batch from Slipstream, 2026-12-23
 

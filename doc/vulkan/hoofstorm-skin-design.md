@@ -81,7 +81,7 @@ Added 2026-12-23. The user chose "Plate" from three drawings: a squarer dark box
 
 Only skins with the colours `NameTagLine`, `NameTagTitle` and `NameTagQuiet` use it, so the other skins keep their tags. Chat bubbles use the same box; there the line is between the names and the chat (added at the user's request). The box opacity is still the user's own setting (`ChatBubbleOpacity`). The drawing also had a thin border around the box; it is left out, as it would be one more draw per avatar.
 
-Code: `LLHUDNameTag` and `LLVOAvatar::idleUpdateNameTagText`. Built 2026-12-23, not seen in-world yet.
+Code: `LLHUDNameTag` and `LLVOAvatar::idleUpdateNameTagText`. Seen in-world by the user, who found the boxes too big; made smaller the same day.
 
 ## Found while building
 
