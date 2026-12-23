@@ -119,7 +119,6 @@ LLViewerObjectList::LLViewerObjectList()
     mCurLazyUpdateIndex = 0;
     mCurBin = 0;
     mNumDeadObjects = 0;
-    mNumOrphans = 0;
     mNumNewObjects = 0;
     mWasPaused = false;
     mNumDeadObjectUpdates = 0;
@@ -1172,55 +1171,6 @@ void LLViewerObjectList::update(LLAgent &agent)
         LLViewerStats::getInstance()->updateFrameStats(time_diff);
     }
 
-    /*
-    // Debugging code for viewing orphans, and orphaned parents
-    LLUUID id;
-    for (i = 0; i < mOrphanParents.size(); i++)
-    {
-        id = sIndexAndLocalIDToUUID[mOrphanParents[i]];
-        LLViewerObject *objectp = findObject(id);
-        if (objectp)
-        {
-            std::string id_str;
-            objectp->mID.toString(id_str);
-            std::string tmpstr = std::string("Par:  ") + id_str;
-            addDebugBeacon(objectp->getPositionAgent(),
-                            tmpstr,
-                            LLColor4(1.f,0.f,0.f,1.f),
-                            LLColor4(1.f,1.f,1.f,1.f));
-        }
-    }
-
-    LLColor4 text_color;
-    for (i = 0; i < mOrphanChildren.size(); i++)
-    {
-        OrphanInfo oi = mOrphanChildren[i];
-        LLViewerObject *objectp = findObject(oi.mChildInfo);
-        if (objectp)
-        {
-            std::string id_str;
-            objectp->mID.toString(id_str);
-            std::string tmpstr;
-            if (objectp->getParent())
-            {
-                tmpstr = std::string("ChP:  ") + id_str;
-                text_color = LLColor4(0.f, 1.f, 0.f, 1.f);
-            }
-            else
-            {
-                tmpstr = std::string("ChNoP:    ") + id_str;
-                text_color = LLColor4(1.f, 0.f, 0.f, 1.f);
-            }
-            id = sIndexAndLocalIDToUUID[oi.mParentInfo];
-            addDebugBeacon(objectp->getPositionAgent() + LLVector3(0.f, 0.f, -0.25f),
-                            tmpstr,
-                            LLColor4(0.25f,0.25f,0.25f,1.f),
-                            text_color);
-        }
-        i++;
-    }
-    */
-
     sample(LLStatViewer::NUM_OBJECTS, mObjects.size());
     sample(LLStatViewer::NUM_ACTIVE_OBJECTS, idle_count);
 }
@@ -1695,6 +1645,7 @@ void LLViewerObjectList::killAllObjects()
         objectp->setListIndex(-1);
         objectp->mRegionIndex = 0;
         objectp->mOnMap = false;
+        objectp->setMapListIndex(-1);
         killObject(objectp);
         // Object must be dead, or it's the LLVOAvatarSelf which never dies.
         llassert((objectp == gAgentAvatarp) || objectp->isDead());
@@ -2017,6 +1968,13 @@ bool LLViewerObjectList::hasMapObjectInRegion(LLViewerRegion* regionp)
 //make sure the region is cleaned up.
 void LLViewerObjectList::clearAllMapObjectsInRegion(LLViewerRegion* regionp)
 {
+    // Parents from this region will not arrive any more. Index 0 means the region was never indexed.
+    const LLHost& host = regionp->getHost();
+    if (const U32 region_index = (U32)(getIndex(0, host.getAddress(), host.getPort()) >> 32))
+    {
+        mOrphans.removeRegion(region_index);
+    }
+
     std::set<LLViewerObject*> dead_object_list ;
     std::set<LLViewerObject*> region_object_list ;
     for (vobj_list_t::iterator iter = mMapObjects.begin(); iter != mMapObjects.end(); ++iter)
@@ -2417,19 +2375,7 @@ void LLViewerObjectList::orphanize(LLViewerObject *childp, U32 parent_id, U32 ip
     }
 
     // Unknown parent, add to orpaned child list
-    U64 parent_info = getIndex(parent_id, ip, port);
-
-    if (std::find(mOrphanParents.begin(), mOrphanParents.end(), parent_info) == mOrphanParents.end())
-    {
-        mOrphanParents.push_back(parent_info);
-    }
-
-    LLViewerObjectList::OrphanInfo oi(parent_info, childp->mID);
-    if (std::find(mOrphanChildren.begin(), mOrphanChildren.end(), oi) == mOrphanChildren.end())
-    {
-        mOrphanChildren.push_back(oi);
-        mNumOrphans++;
-    }
+    mOrphans.add(getIndex(parent_id, ip, port), childp->mID);
 }
 
 
@@ -2451,38 +2397,17 @@ void LLViewerObjectList::findOrphans(LLViewerObject* objectp, U32 ip, U32 port)
     }
 
     // See if we are a parent of an orphan.
-    // Note:  This code is fairly inefficient but it should happen very rarely.
-    // It can be sped up if this is somehow a performance issue...
-    if (mOrphanParents.empty())
-    {
-        // no known orphan parents
-        return;
-    }
-    if (std::find(mOrphanParents.begin(), mOrphanParents.end(), getIndex(objectp->mLocalID, ip, port)) == mOrphanParents.end())
-    {
-        // did not find objectp in OrphanParent list
-        return;
-    }
-
-    U64 parent_info = getIndex(objectp->mLocalID, ip, port);
     bool orphans_found = false;
-    // Iterate through the orphan list, and set parents of matching children.
-
-    for (std::vector<OrphanInfo>::iterator iter = mOrphanChildren.begin(); iter != mOrphanChildren.end(); )
+    // Set parents of matching children. They are taken out of the list first: the calls below may orphan objects again.
+    for (const LLUUID& child_id : mOrphans.take(getIndex(objectp->mLocalID, ip, port)))
     {
-        if (iter->mParentInfo != parent_info)
-        {
-            ++iter;
-            continue;
-        }
-        LLViewerObject *childp = findObject(iter->mChildInfo);
+        LLViewerObject *childp = findObject(child_id);
         if (childp)
         {
             if (childp == objectp)
             {
                 LL_WARNS() << objectp->mID << " has self as parent, skipping!"
                     << LL_ENDL;
-                ++iter;
                 continue;
             }
 
@@ -2511,37 +2436,12 @@ void LLViewerObjectList::findOrphans(LLViewerObject* objectp, U32 ip, U32 port)
 
             objectp->addChild(childp);
             orphans_found = true;
-            ++iter;
         }
         else
         {
             // <FS:Beq> descope uninteresting spam we can do nothing about.
             // LL_INFOS() << "Missing orphan child, removing from list" << LL_ENDL;
             LL_DEBUGS() << "Missing orphan child, removing from list" << LL_ENDL;
-
-            iter = mOrphanChildren.erase(iter);
-        }
-    }
-
-    // Remove orphan parent and children from lists now that they've been found
-    {
-        std::vector<U64>::iterator iter = std::find(mOrphanParents.begin(), mOrphanParents.end(), parent_info);
-        if (iter != mOrphanParents.end())
-        {
-            mOrphanParents.erase(iter);
-        }
-    }
-
-    for (std::vector<OrphanInfo>::iterator iter = mOrphanChildren.begin(); iter != mOrphanChildren.end(); )
-    {
-        if (iter->mParentInfo == parent_info)
-        {
-            iter = mOrphanChildren.erase(iter);
-            mNumOrphans--;
-        }
-        else
-        {
-            ++iter;
         }
     }
 
@@ -2558,27 +2458,6 @@ void LLViewerObjectList::findOrphans(LLViewerObject* objectp, U32 ip, U32 port)
 }
 
 ////////////////////////////////////////////////////////////////////////////
-
-LLViewerObjectList::OrphanInfo::OrphanInfo()
-    : mParentInfo(0)
-{
-}
-
-LLViewerObjectList::OrphanInfo::OrphanInfo(const U64 parent_info, const LLUUID child_info)
-    : mParentInfo(parent_info), mChildInfo(child_info)
-{
-}
-
-bool LLViewerObjectList::OrphanInfo::operator==(const OrphanInfo &rhs) const
-{
-    return (mParentInfo == rhs.mParentInfo) && (mChildInfo == rhs.mChildInfo);
-}
-
-bool LLViewerObjectList::OrphanInfo::operator!=(const OrphanInfo &rhs) const
-{
-    return !operator==(rhs);
-}
-
 
 LLDebugBeacon::~LLDebugBeacon()
 {

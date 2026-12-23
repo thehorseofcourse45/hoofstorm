@@ -28,6 +28,7 @@
 #define LL_LLVOLUMEMGR_H
 
 #include <map>
+#include <vector>
 
 #include "llvolume.h"
 #include "llpointer.h"
@@ -90,6 +91,9 @@ public:
     virtual LLVolume *refVolume(const LLVolumeParams &volume_params, const S32 detail);
     virtual void unrefVolume(LLVolume *volumep);
 
+    // Deletes groups released by unrefVolume(), for about max_time seconds. Call once per frame.
+    void deleteReleasedGroups(F32 max_time);
+
     void dump();
 
     // manually call this for mutex magic
@@ -105,6 +109,7 @@ protected:
 protected:
     typedef std::map<const LLVolumeParams*, LLVolumeLODGroup*, LLVolumeParams::compare> volume_lod_group_map_t;
     volume_lod_group_map_t mVolumeLODGroups;
+    std::vector<LLVolumeLODGroup*> mReleasedGroups; // no longer in mVolumeLODGroups, waiting for deletion
 
     LLMutex* mDataMutex;
 };

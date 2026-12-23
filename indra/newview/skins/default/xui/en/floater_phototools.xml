@@ -4,7 +4,7 @@
  can_resize="false"
  can_close="true"
  can_minimize="true"
- height="540"
+ height="684"
  help_topic="phototools_menu_floater"
  layout="topleft"
  name="phototools"
@@ -18,7 +18,7 @@
 	<tab_container
 	 follows="all"
 	 halign="center"
-	 height="540"
+	 height="684"
 	 hide_scroll_arrows="true"
 	 layout="topleft"
 	 left="0"
@@ -1782,6 +1782,205 @@
 				 width="20"
 				 tool_tip="Reset to the default value."/>
 			</panel>
+
+			<panel
+			 name="P_Sun_Rays"
+			 follows="top|left"
+			 layout="topleft"
+			 top_pad="3"
+			 left="3"
+			 right="-3"
+			 height="78"
+			 border_visible="true"
+			 background_visible="true">
+				<check_box
+				 control_name="FSSunRays"
+				 enabled_control="RenderDeferred"
+				 height="16"
+				 label="Sun Rays"
+				 layout="topleft"
+				 left="3"
+				 name="FSSunRays"
+				 tool_tip="Shows light shafts where trees, windows and other objects break up the sunlight. Needs sun shadows. The rays reach only as far as shadows are drawn: set the debug setting RenderShadowSplits to 3 for long rays in open landscapes, at a cost in frame rate."
+				 top_pad="5"
+				 width="230"/>
+				<text
+				 name="T_Sun_Rays_Strength"
+				 follows="top|left"
+				 layout="topleft"
+				 left="5"
+				 top_pad="5"
+				 height="16"
+				 tool_tip="Brightness of the sun rays."
+				 width="70">
+					Strength
+				</text>
+				<slider_bar
+				 name="SB_Sun_Rays_Strength"
+				 control_name="FSSunRaysStrength"
+				 enabled_control="FSSunRays"
+				 follows="left|right"
+				 height="16"
+				 increment="0.05"
+				 layout="topleft"
+				 left_pad="0"
+				 min_val="0"
+				 max_val="4"
+				 top_delta="-2"
+				 width="127"/>
+				<spinner
+				 name="S_Sun_Rays_Strength"
+				 control_name="FSSunRaysStrength"
+				 enabled_control="FSSunRays"
+				 top_delta="-3"
+				 label_width="0"
+				 left_pad="0"
+				 decimal_digits="2"
+				 follows="top|left"
+				 max_val="4"
+				 min_val="0"
+				 width="53"
+				 increment="0.05"/>
+				<button
+				 follows="left|top"
+				 name="Reset_Sun_Rays_Strength"
+				 height="22"
+				 label="D"
+				 layout="topleft"
+				 left_pad="0"
+				 top_delta="0"
+				 width="20"
+				 tool_tip="Reset to the default value.">
+					<button.commit_callback
+					 function="ResetControl"
+					 parameter="FSSunRaysStrength"/>
+				</button>
+				<text
+				 name="T_Sun_Rays_Steps"
+				 follows="top|left"
+				 layout="topleft"
+				 left="5"
+				 top_pad="5"
+				 height="16"
+				 tool_tip="Shadow samples per pixel. Higher values give smoother rays and lower the frame rate."
+				 width="70">
+					Quality
+				</text>
+				<slider_bar
+				 name="SB_Sun_Rays_Steps"
+				 control_name="FSSunRaysSteps"
+				 enabled_control="FSSunRays"
+				 follows="left|right"
+				 height="16"
+				 increment="8"
+				 layout="topleft"
+				 left_pad="0"
+				 min_val="8"
+				 max_val="128"
+				 top_delta="-2"
+				 width="127"/>
+				<spinner
+				 name="S_Sun_Rays_Steps"
+				 control_name="FSSunRaysSteps"
+				 enabled_control="FSSunRays"
+				 top_delta="-3"
+				 label_width="0"
+				 left_pad="0"
+				 decimal_digits="0"
+				 follows="top|left"
+				 max_val="128"
+				 min_val="8"
+				 width="53"
+				 increment="8"/>
+				<button
+				 follows="left|top"
+				 name="Reset_Sun_Rays_Steps"
+				 height="22"
+				 label="D"
+				 layout="topleft"
+				 left_pad="0"
+				 top_delta="0"
+				 width="20"
+				 tool_tip="Reset to the default value.">
+					<button.commit_callback
+					 function="ResetControl"
+					 parameter="FSSunRaysSteps"/>
+				</button>
+			</panel>
+
+			<panel
+			 name="P_Contact_Shadows"
+			 follows="top|left"
+			 layout="topleft"
+			 top_pad="3"
+			 left="3"
+			 right="-3"
+			 height="52"
+			 border_visible="true"
+			 background_visible="true">
+				<check_box
+				 control_name="FSContactShadows"
+				 enabled_control="RenderDeferred"
+				 height="16"
+				 label="Contact Shadows"
+				 layout="topleft"
+				 left="3"
+				 name="FSContactShadows"
+				 tool_tip="Adds small shadows where things touch, such as feet on the ground. Needs sun shadows. Transparent (alpha blended) hair and clothing do not take part."
+				 top_pad="5"
+				 width="230"/>
+				<text
+				 name="T_Contact_Shadows"
+				 follows="top|left"
+				 layout="topleft"
+				 left="5"
+				 top_pad="5"
+				 height="16"
+				 tool_tip="How dark contact shadows are."
+				 width="70">
+					Strength
+				</text>
+				<slider_bar
+				 name="SB_Contact_Shadows"
+				 control_name="FSContactShadowStrength"
+				 enabled_control="FSContactShadows"
+				 follows="left|right"
+				 height="16"
+				 increment="0.05"
+				 layout="topleft"
+				 left_pad="0"
+				 min_val="0"
+				 max_val="1"
+				 top_delta="-2"
+				 width="127"/>
+				<spinner
+				 name="S_Contact_Shadows"
+				 control_name="FSContactShadowStrength"
+				 enabled_control="FSContactShadows"
+				 top_delta="-3"
+				 label_width="0"
+				 left_pad="0"
+				 decimal_digits="2"
+				 follows="top|left"
+				 max_val="1"
+				 min_val="0"
+				 width="53"
+				 increment="0.05"/>
+				<button
+				 follows="left|top"
+				 name="Reset_Contact_Shadows"
+				 height="22"
+				 label="D"
+				 layout="topleft"
+				 left_pad="0"
+				 top_delta="0"
+				 width="20"
+				 tool_tip="Reset to the default value.">
+					<button.commit_callback
+					 function="ResetControl"
+					 parameter="FSContactShadowStrength"/>
+				</button>
+			</panel>
 		</panel>
 
 		<panel
@@ -1820,7 +2019,7 @@
 			 top_pad="1"
 			 left="3"
 			 right="-3"
-			 height="55"
+			 height="99"
 			 border_visible="true"
 			 background_visible="true">
 				<check_box
@@ -1873,6 +2072,69 @@
 					 function="Advanced.ToggleHUDInfo"
 					 parameter="fov"/>
 				</check_box>
+				<check_box
+				 control_name="FSDoFForeground"
+				 enabled_control="RenderDepthOfField"
+				 follows="top|left"
+				 height="16"
+				 label="Blur the foreground"
+				 layout="topleft"
+				 left="3"
+				 name="FSDoFForeground"
+				 tool_tip="Also blurs things between the camera and the focus point. Turn this off to keep the foreground sharp."
+				 top_pad="0"
+				 width="256"/>
+				<text
+				 name="T_DoF_Fringe"
+				 follows="top|left"
+				 layout="topleft"
+				 left="5"
+				 top_pad="5"
+				 height="16"
+				 tool_tip="Colour fringing in blurred areas, as in a real lens. Any value above 0 makes depth of field slower."
+				 width="70">
+					Fringe
+				</text>
+				<slider_bar
+				 name="SB_DoF_Fringe"
+				 control_name="FSDoFFringe"
+				 enabled_control="RenderDepthOfField"
+				 follows="left|right"
+				 height="16"
+				 increment="0.05"
+				 layout="topleft"
+				 left_pad="0"
+				 min_val="0"
+				 max_val="1"
+				 top_delta="-2"
+				 width="127"/>
+				<spinner
+				 name="S_DoF_Fringe"
+				 control_name="FSDoFFringe"
+				 enabled_control="RenderDepthOfField"
+				 top_delta="-3"
+				 label_width="0"
+				 left_pad="0"
+				 decimal_digits="2"
+				 follows="top|left"
+				 max_val="1"
+				 min_val="0"
+				 width="53"
+				 increment="0.05"/>
+				<button
+				 follows="left|top"
+				 name="Reset_DoF_Fringe"
+				 height="22"
+				 label="D"
+				 layout="topleft"
+				 left_pad="0"
+				 top_delta="0"
+				 width="20"
+				 tool_tip="Reset to the default value.">
+					<button.commit_callback
+					 function="ResetControl"
+					 parameter="FSDoFFringe"/>
+				</button>
 			</panel>
 
 			<panel

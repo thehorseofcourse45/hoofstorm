@@ -1070,6 +1070,7 @@ set(viewer_HEADER_FILES
     fsposeranimator.h
 	fsposestate.h
     fsposingmotion.h
+    fsobjectlists.h
     fsprobeschedule.h
     fsprimfeedauth.h
     fsradar.h

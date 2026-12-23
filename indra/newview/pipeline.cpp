@@ -510,6 +510,12 @@ void LLPipeline::init()
 
     mRT = &mMainRT;
 
+    // Shadow layers past RenderShadowSplits are never drawn, and a zero matrix makes the shader read them as full shadow.
+    for (glm::mat4& matrix : mSunShadowMatrix)
+    {
+        matrix = glm::identity<glm::mat4>();
+    }
+
     gOctreeMaxCapacity = gSavedSettings.getU32("OctreeMaxNodeCapacity");
     gOctreeMinSize = gSavedSettings.getF32("OctreeMinimumNodeSize");
     sDynamicLOD = gSavedSettings.getBOOL("RenderDynamicLOD");
@@ -1684,6 +1690,18 @@ bool LLPipeline::allocateScreenBufferInternal(U32 resX, U32 resY)
 
     mRT->deferredScreen.shareDepthBuffer(mRT->screen);
 
+    if (main_view)
+    {
+        if (gSavedSettings.getBOOL("FSSunRays"))
+        {
+            mSunRays.allocate(llmax(resX / 2, 1u), llmax(resY / 2, 1u), GL_RGBA16F);
+        }
+        else
+        {
+            mSunRays.release();
+        }
+    }
+
     // <FS:Beq> restore setSphere
     // if (hdr || shadow_detail > 0 || ssao || RenderDepthOfField))
     if (hdr || shadow_detail > 0 || ssao || RenderDepthOfField || RlvActions::hasPostProcess())
@@ -2185,6 +2203,7 @@ void LLPipeline::releaseGLBuffers()
     mAOHistory[0].release();
     mAOHistory[1].release();
     mAOHistoryValid = false;
+    mSunRays.release();
 
     mPostPingMap.release();
     mPostPongMap.release();
@@ -9873,6 +9892,9 @@ void LLPipeline::renderDoF(LLRenderTarget* src, LLRenderTarget* dst, LLRenderTar
                 gDeferredCoFProgram.uniform1f(LLShaderMgr::DOF_MAX_COF, adj_COF);
                 // </FS:Beq>
                 gDeferredCoFProgram.uniform1f(LLShaderMgr::DOF_RES_SCALE, CameraDoFResScale);
+                static LLCachedControl<bool> dof_foreground(gSavedSettings, "FSDoFForeground", true);
+                static LLStaticHashedString sDoFForeground("dof_foreground");
+                gDeferredCoFProgram.uniform1f(sDoFForeground, dof_foreground ? 1.f : 0.f);
 
                 mScreenTriangleVB->setBuffer();
                 mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
@@ -9898,6 +9920,9 @@ void LLPipeline::renderDoF(LLRenderTarget* src, LLRenderTarget* dst, LLRenderTar
                 gDeferredPostProgram.uniform1f(LLShaderMgr::DOF_MAX_COF, adj_COF);
                 // </FS:Beq>
                 gDeferredPostProgram.uniform1f(LLShaderMgr::DOF_RES_SCALE, CameraDoFResScale);
+                static LLCachedControl<F32> dof_fringe(gSavedSettings, "FSDoFFringe", 0.f);
+                static LLStaticHashedString sDoFFringe("dof_fringe");
+                gDeferredPostProgram.uniform1f(sDoFFringe, llclamp((F32)dof_fringe, 0.f, 1.f));
 
                 mScreenTriangleVB->setBuffer();
                 mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
@@ -10606,6 +10631,16 @@ void LLPipeline::renderDeferredLighting()
 
                 LLGLSLShader& sun_shader = gCubeSnapshot ? gDeferredSunProbeProgram : gDeferredSunProgram;
                 bindDeferredShader(sun_shader, deferred_light_target);
+                if (!gCubeSnapshot)
+                {
+                    // only used when the program was built with contact shadows (FSContactShadows)
+                    static LLCachedControl<F32> contact_strength(gSavedSettings, "FSContactShadowStrength", 0.8f);
+                    static LLStaticHashedString sContactStrength("contact_shadow_strength");
+                    static LLStaticHashedString sContactFar("contact_shadow_far");
+                    sun_shader.uniform1f(sContactStrength, llclamp((F32)contact_strength, 0.f, 1.f));
+                    sun_shader.uniform1f(sContactFar, mSunClipPlanes.mV[llclamp(RenderShadowSplits, 0, 3)]);
+                    sun_shader.uniform1i(LLShaderMgr::SUN_UP_FACTOR, LLEnvironment::instance().getIsSunUp() ? 1 : 0);
+                }
                 if (!gCubeSnapshot && RenderDeferredSSAO)
                 {
                     if (ao_half_ready)
@@ -11100,6 +11135,8 @@ void LLPipeline::renderDeferredLighting()
 
     screen_target->flush();
 
+    renderSunRays();
+
     if (!gCubeSnapshot)
     {
         // this is the end of the 3D scene render, grab a copy of the modelview and projection
@@ -11111,6 +11148,67 @@ void LLPipeline::renderDeferredLighting()
         }
     }
     gGL.setColorMask(true, true);
+}
+
+void LLPipeline::renderSunRays()
+{
+    static LLCachedControl<bool> enabled(gSavedSettings, "FSSunRays", false);
+    static LLCachedControl<F32> strength(gSavedSettings, "FSSunRaysStrength", 1.f);
+    static LLCachedControl<S32> steps(gSavedSettings, "FSSunRaysSteps", 32);
+    if (!enabled || strength <= 0.f || gCubeSnapshot || sImpostorRender || gSnapshotNoPost || mRT != &mMainRT ||
+        RenderShadowDetail <= 0 || !mSunRays.isComplete() || !gSunRaysProgram.isComplete() || !gSunRaysCombineProgram.isComplete() ||
+        LLViewerCamera::getInstance()->cameraUnderWater())
+    {
+        return;
+    }
+
+    LL_PROFILE_GPU_ZONE("sun rays");
+    static LLStaticHashedString sFar("sun_rays_far");
+    static LLStaticHashedString sStrength("sun_rays_strength");
+    static LLStaticHashedString sNoise("sun_rays_noise");
+    static LLStaticHashedString sSteps("sun_rays_steps");
+    static LLStaticHashedString sRes("sun_rays_res");
+    static LLStaticHashedString sUseDepth("sun_rays_use_depth");
+
+    Fsr2UnjitteredScope fsr2_unjittered;    // both passes rebuild positions from depth
+    LLGLDepthTest depth(GL_FALSE);
+    gGL.setColorMask(true, true);
+
+    {
+        LLGLDisable blend(GL_BLEND);
+        mSunRays.bindTarget();
+        bindDeferredShader(gSunRaysProgram);
+        gSunRaysProgram.uniform1i(LLShaderMgr::SUN_UP_FACTOR, LLEnvironment::instance().getIsSunUp() ? 1 : 0);
+        gSunRaysProgram.uniform1f(sFar, mSunClipPlanes.mV[llclamp(RenderShadowSplits, 0, 3)]);
+        gSunRaysProgram.uniform1f(sStrength, strength);
+        // FSR 2 averages frames, so a moving pattern turns into smooth light there; elsewhere it would flicker
+        gSunRaysProgram.uniform1f(sNoise, isFsr2Active() ? 5.588238f * (F32)(gFrameCount % 64) : 0.f);
+        gSunRaysProgram.uniform1i(sSteps, llclamp((S32)steps, 8, 128));
+        mScreenTriangleVB->setBuffer();
+        mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+        unbindDeferredShader(gSunRaysProgram);
+        mSunRays.flush();
+    }
+
+    {
+        const bool use_depth = isVulkanRenderBackendActive();   // see doAtmospherics
+        LLGLEnable blend(GL_BLEND);
+        gGL.blendFunc(LLRender::BF_ONE, LLRender::BF_ONE, LLRender::BF_ZERO, LLRender::BF_ONE);
+        mRT->screen.bindTarget();
+        gSunRaysCombineProgram.bind();
+        gSunRaysCombineProgram.bindTexture(LLShaderMgr::DEFERRED_DIFFUSE, &mSunRays);
+        if (use_depth)
+        {
+            gSunRaysCombineProgram.bindTexture(LLShaderMgr::DEFERRED_DEPTH, &mRT->deferredScreen, true);
+        }
+        gSunRaysCombineProgram.uniform2f(sRes, (GLfloat)mSunRays.getWidth(), (GLfloat)mSunRays.getHeight());
+        gSunRaysCombineProgram.uniform1i(sUseDepth, use_depth ? 1 : 0);
+        mScreenTriangleVB->setBuffer();
+        mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+        gSunRaysCombineProgram.unbind();
+        mRT->screen.flush();
+        gGL.setSceneBlendType(LLRender::BT_ALPHA);
+    }
 }
 
 void LLPipeline::doAtmospherics()

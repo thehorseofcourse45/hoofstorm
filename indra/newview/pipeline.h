@@ -166,6 +166,7 @@ public:
     void applySMAA(LLRenderTarget* src, LLRenderTarget* dst);
     // cof: scratch for the circle of confusion, the size of src (default mRT->deferredLight, sized like mRT->screen)
     void renderDoF(LLRenderTarget* src, LLRenderTarget* dst, LLRenderTarget* cof = nullptr);
+    void renderSunRays();   // adds light shafts to mRT->screen
     void copyRenderTarget(LLRenderTarget* src, LLRenderTarget* dst);
     void combineGlow(LLRenderTarget* src, LLRenderTarget* dst);
     void visualizeBuffers(LLRenderTarget* src, LLRenderTarget* dst, U32 bufferIndex);
@@ -756,6 +757,7 @@ public:
     LLRenderTarget          mWaterExclusionMask;
     LLRenderTarget          mShadowTrans[2];
     LLRenderTarget          mAOHalfTarget;
+    LLRenderTarget          mSunRays;   // half size, only while FSSunRays is on
     LLRenderTarget          mAOHistory[2];
     U32                     mAOHistoryIndex = 0;
     bool                    mAOHistoryValid = false;

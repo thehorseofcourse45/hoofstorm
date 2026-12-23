@@ -701,9 +701,9 @@ with the same filename but different name
   <texture name="PushButton_Login" file_name="widgets/PushButton_Login.png" preload="true" scale.left="4" scale.top="19" scale.right="28" scale.bottom="4" />
   <texture name="PushButton_Login_Over" file_name="widgets/PushButton_Login_Over.png" preload="true" scale.left="4" scale.top="19" scale.right="28" scale.bottom="4" />
   <texture name="PushButton_Login_Pressed" file_name="widgets/PushButton_Login_Pressed.png" preload="true" scale.left="4" scale.top="19" scale.right="28" scale.bottom="4" />
-  <texture name="PushButton_Login_Amber" file_name="widgets/PushButton_Login_Amber.png" preload="true" scale.left="4" scale.top="19" scale.right="28" scale.bottom="4" />
-  <texture name="PushButton_Login_Amber_Over" file_name="widgets/PushButton_Login_Amber_Over.png" preload="true" scale.left="4" scale.top="19" scale.right="28" scale.bottom="4" />
-  <texture name="PushButton_Login_Amber_Pressed" file_name="widgets/PushButton_Login_Amber_Pressed.png" preload="true" scale.left="4" scale.top="19" scale.right="28" scale.bottom="4" />
+  <texture name="PushButton_Login_Purple" file_name="widgets/PushButton_Login_Purple.png" preload="true" scale.left="4" scale.top="19" scale.right="28" scale.bottom="4" />
+  <texture name="PushButton_Login_Purple_Over" file_name="widgets/PushButton_Login_Purple_Over.png" preload="true" scale.left="4" scale.top="19" scale.right="28" scale.bottom="4" />
+  <texture name="PushButton_Login_Purple_Pressed" file_name="widgets/PushButton_Login_Purple_Pressed.png" preload="true" scale.left="4" scale.top="19" scale.right="28" scale.bottom="4" />
   <texture name="PushButton_Sign" file_name="widgets/PushButton_Sign.png" preload="true" scale.left="4" scale.top="19" scale.right="28" scale.bottom="4" />
   <texture name="PushButton_Sign_Over" file_name="widgets/PushButton_Sign_Over.png" preload="true" scale.left="4" scale.top="19" scale.right="28" scale.bottom="4" />
   <texture name="PushButton_Sign_Pressed" file_name="widgets/PushButton_Sign_Pressed.png" preload="true" scale.left="4" scale.top="19" scale.right="28" scale.bottom="4" />
@@ -933,6 +933,7 @@ with the same filename but different name
   <texture name="skin ansastorm classic brown" file_name="skinspreview/ansa_brown.jpg" preload="true" />
   <texture name="skin ansastorm ectoplasma" file_name="skinspreview/ansa_ecto.jpg" preload="true" />
   <texture name="skin ansastorm modern blue" file_name="skinspreview/ansa_modern_blue.jpg" preload="true" />
+  <texture name="skin hoofstorm purple" file_name="skinspreview/hoofstorm_purple.jpg" preload="true" />
   <texture name="skin firestorm grey" file_name="skinspreview/fs_grey.jpg" preload="true" />
   <texture name="skin firestorm dark" file_name="skinspreview/fs_dark.jpg" preload="true" />
   <texture name="skin firestorm blue" file_name="skinspreview/fs_blue.jpg" preload="true" />
