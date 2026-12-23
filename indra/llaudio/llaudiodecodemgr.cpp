@@ -616,19 +616,9 @@ void LLAudioDecodeMgr::Impl::startMoreDecodes()
             general_queue,
             [decode_id]() // Work done on general queue
             {
-                LLPointer<LLVorbisDecodeState> decode_state = beginDecodingAndWritingAudio(decode_id);
-
-                if (!decode_state)
-                {
-                    if (gAudiop)
-                        gAudiop->markSoundCorrupt(decode_id);
-
-                    // Audio decode has errored
-                    return decode_state;
-                }
-
-                // Disk write of decoded audio is now in progress off-thread
-                return decode_state;
+                // NULL if the decode failed, handled in enqueueFinishAudio() on the main thread.
+                // Otherwise the disk write of the decoded audio is now in progress off-thread.
+                return beginDecodingAndWritingAudio(decode_id);
             },
             [decode_id, this](LLPointer<LLVorbisDecodeState> decode_state) // Callback to main thread
             mutable {
@@ -706,6 +696,20 @@ LLPointer<LLVorbisDecodeState> beginDecodingAndWritingAudio(const LLUUID &decode
 
 void LLAudioDecodeMgr::Impl::enqueueFinishAudio(const LLUUID &decode_id, LLPointer<LLVorbisDecodeState>& decode_state)
 {
+    if (!decode_state)
+    {
+        // The decode failed. NULL in mDecodes means "in flight", so storing it would hold the decode slot forever.
+        gAudiop->markSoundCorrupt(decode_id);
+        if (LLAudioData* adp = gAudiop->getAudioData(decode_id))
+        {
+            adp->setHasCompletedDecode(true);
+            adp->setHasDecodeFailed(true);
+            adp->setHasDecodedData(false);
+        }
+        mDecodes.erase(decode_id);
+        return;
+    }
+
     // Assumed fast
     if (tryFinishAudio(decode_id, decode_state))
     {
