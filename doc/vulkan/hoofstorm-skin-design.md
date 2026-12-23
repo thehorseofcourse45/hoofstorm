@@ -1,6 +1,6 @@
 # Design: the Hoofstorm skin
 
-Status: approved 2026-12-23. Step 1 is done (colours, script, images, entry in Preferences), not tried in-world. The login screen is purple too. The user's in-world check, a real preview picture and step 4 are open, so it is not the default yet.
+Status: approved and built 2026-12-23, and the default skin. The skin itself was seen in-world by the user; the name tags, chat bubbles and startup fix were not yet. A real preview picture is open.
 
 ## Goal
 
@@ -79,9 +79,9 @@ About 90 colours are written directly into standard window layouts and ignore ev
 
 Added 2026-12-23. The user chose "Plate" from three drawings: a squarer dark box with a 2 pixel purple line underneath. Group title and status in light purple, the name in bold, the username in grey. A name that has a colour (friend, contact set, distance) gives that colour to the line.
 
-Only skins with the colours `NameTagLine`, `NameTagTitle` and `NameTagQuiet` use it, so the other skins keep their tags. Chat bubbles keep the rounded box. The box opacity is still the user's own setting (`ChatBubbleOpacity`). The drawing also had a thin border around the box; it is left out, as it would be one more draw per avatar.
+Only skins with the colours `NameTagLine`, `NameTagTitle` and `NameTagQuiet` use it, so the other skins keep their tags. Chat bubbles use the same box; there the line is between the names and the chat (added at the user's request). The box opacity is still the user's own setting (`ChatBubbleOpacity`). The drawing also had a thin border around the box; it is left out, as it would be one more draw per avatar.
 
-Code: `LLHUDNameTag` and `LLVOAvatar::idleUpdateNameTagText`. Both files compile; the viewer is not built with it yet.
+Code: `LLHUDNameTag` and `LLVOAvatar::idleUpdateNameTagText`. Built 2026-12-23, not seen in-world yet.
 
 ## Found while building
 
