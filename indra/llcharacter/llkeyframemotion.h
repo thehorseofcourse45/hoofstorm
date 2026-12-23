@@ -32,6 +32,7 @@
 //-----------------------------------------------------------------------------
 
 #include <string>
+#include <boost/container/flat_map.hpp>
 
 #include "llassetstorage.h"
 #include "llbboxlocal.h"
@@ -347,7 +348,7 @@ public:
 
         InterpolationType   mInterpolationType;
         S32                 mNumKeys;
-        typedef std::map<F32, ScaleKey> key_map_t;
+        typedef boost::container::flat_map<F32, ScaleKey> key_map_t;     // filled at load, then only searched
         key_map_t           mKeys;
         ScaleKey            mLoopInKey;
         ScaleKey            mLoopOutKey;
@@ -366,7 +367,7 @@ public:
 
         InterpolationType   mInterpolationType;
         S32                 mNumKeys;
-        typedef std::map<F32, RotationKey> key_map_t;
+        typedef boost::container::flat_map<F32, RotationKey> key_map_t;
         key_map_t       mKeys;
         RotationKey     mLoopInKey;
         RotationKey     mLoopOutKey;
@@ -385,7 +386,7 @@ public:
 
         InterpolationType   mInterpolationType;
         S32                 mNumKeys;
-        typedef std::map<F32, PositionKey> key_map_t;
+        typedef boost::container::flat_map<F32, PositionKey> key_map_t;
         key_map_t       mKeys;
         PositionKey     mLoopInKey;
         PositionKey     mLoopOutKey;
