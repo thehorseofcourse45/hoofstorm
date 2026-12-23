@@ -1,6 +1,6 @@
 # Design: the Hoofstorm skin
 
-Status: approved 2026-12-23. Step 1 is done (colours, script, images, entry in Preferences), not tried in-world. Steps 2 to 4 are open, so it is not the default yet.
+Status: approved 2026-12-23. Step 1 is done (colours, script, images, entry in Preferences), not tried in-world. The login screen is purple too. The user's in-world check, a real preview picture and step 4 are open, so it is not the default yet.
 
 ## Goal
 
