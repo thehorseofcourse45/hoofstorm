@@ -510,6 +510,12 @@ void LLPipeline::init()
 
     mRT = &mMainRT;
 
+    // Shadow layers past RenderShadowSplits are never drawn, and a zero matrix makes the shader read them as full shadow.
+    for (glm::mat4& matrix : mSunShadowMatrix)
+    {
+        matrix = glm::identity<glm::mat4>();
+    }
+
     gOctreeMaxCapacity = gSavedSettings.getU32("OctreeMaxNodeCapacity");
     gOctreeMinSize = gSavedSettings.getF32("OctreeMinimumNodeSize");
     sDynamicLOD = gSavedSettings.getBOOL("RenderDynamicLOD");
