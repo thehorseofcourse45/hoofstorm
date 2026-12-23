@@ -26,6 +26,7 @@
 #include "linden_common.h"
 
 #include "llmutex.h"
+#include "lltimer.h"
 #include "llvolumemgr.h"
 #include "llvolume.h"
 
@@ -79,6 +80,11 @@ bool LLVolumeMgr::cleanup()
         delete volgroupp;
     }
     mVolumeLODGroups.clear();
+    for (LLVolumeLODGroup* volgroupp : mReleasedGroups)
+    {
+        delete volgroupp;
+    }
+    mReleasedGroups.clear();
     if (mDataMutex)
     {
         mDataMutex->unlock();
@@ -163,7 +169,8 @@ void LLVolumeMgr::unrefVolume(LLVolume *volumep)
         if (volgroupp->getNumRefs() == 0)
         {
             mVolumeLODGroups.erase(params);
-            delete volgroupp;
+            // Freeing the mesh data is slow, and a dropped region releases thousands of groups in one frame.
+            mReleasedGroups.push_back(volgroupp);
         }
     }
     if (mDataMutex)
@@ -171,6 +178,35 @@ void LLVolumeMgr::unrefVolume(LLVolume *volumep)
         mDataMutex->unlock();
     }
 
+}
+
+void LLVolumeMgr::deleteReleasedGroups(F32 max_time)
+{
+    LL_PROFILE_ZONE_SCOPED_CATEGORY_VOLUME;
+    LLTimer timer;
+    do
+    {
+        LLVolumeLODGroup* volgroupp = nullptr;
+        if (mDataMutex)
+        {
+            mDataMutex->lock();
+        }
+        if (!mReleasedGroups.empty())
+        {
+            volgroupp = mReleasedGroups.back();
+            mReleasedGroups.pop_back();
+        }
+        if (mDataMutex)
+        {
+            mDataMutex->unlock();
+        }
+        if (!volgroupp)
+        {
+            return;
+        }
+        delete volgroupp;
+    }
+    while (timer.getElapsedTimeF32() < max_time);
 }
 
 // protected

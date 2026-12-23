@@ -6706,6 +6706,7 @@ void LLAppViewer::idle()
         LL_RECORD_BLOCK_TIME(FTM_CLEANUP);
         {
             gObjectList.cleanDeadObjects();
+            LLPrimitive::getVolumeManager()->deleteReleasedGroups(0.002f);
         idle_stages.mark("cleanup");
         }
         {
