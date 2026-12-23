@@ -4803,6 +4803,8 @@ void process_kill_object(LLMessageSystem *mesgsys, void **user_data)
             gObjectList.killObject(objectp);
         }
 
+        LLObjectSignaledAnimationMap::instance().erase(id);
+
         if(delete_object && regionp)
         {
             regionp->killCacheEntry(local_id);
@@ -5442,7 +5444,7 @@ void process_object_animation(LLMessageSystem *mesgsys, void **user_data)
         LL_DEBUGS("AnimatedObjectsNotify") << "added signaled_anims animation request for object "
                                     << uuid << " animation id " << animation_id << LL_ENDL;
     }
-    LLObjectSignaledAnimationMap::instance().getMap()[uuid] = signaled_anims;
+    LLObjectSignaledAnimationMap::instance().getMap()[uuid] = std::move(signaled_anims);
 
     LLViewerObject *objp = gObjectList.findObject(uuid);
     if (!objp || objp->isDead())
