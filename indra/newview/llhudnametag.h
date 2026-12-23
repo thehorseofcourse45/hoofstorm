@@ -106,7 +106,8 @@ public:
 
     // For bubble chat, set the part above the chat text
     void setLabel(const std::string& label_utf8);
-    void addLabel(const std::string& label_utf8, F32 max_pixels = HUD_TEXT_MAX_WIDTH);
+    // color and font are used by plates only, see hasPlate(). Other skins draw labels in black in the default font.
+    void addLabel(const std::string& label_utf8, F32 max_pixels = HUD_TEXT_MAX_WIDTH, const LLColor4& color = LLColor4::white, const LLFontGL* font = nullptr);
 
     // Sets the default font for lines with no font specified
     void setFont(const LLFontGL* font);
@@ -124,7 +125,7 @@ public:
     void updateSize();
 //  void setMass(F32 mass) { mMass = llmax(0.1f, mass); }
     void setTextAlignment(ETextAlignment alignment) { mTextAlignment = alignment; }
-    // Color of the line under a plate, see hasPlate()
+    // Color of the line under the names on a plate, see hasPlate()
     void setLineColor(const LLColor4& color) { mLineColor = color; }
     // True if the skin draws name tags as plates: it has the colors NameTagLine, NameTagTitle and NameTagQuiet.
     static bool hasPlate();

@@ -57,6 +57,7 @@ const F32 VERTICAL_PADDING = 12.f;
 const F32 LINE_PADDING = 3.f;           // aka "leading"
 const F32 BUFFER_SIZE = 2.f;
 const S32 PLATE_LINE_HEIGHT = 2;
+const S32 PLATE_LINE_SPACE = 8;         // from the baseline of the last name in a chat bubble to the bottom of the line
 const S32 NUM_OVERLAP_ITERATIONS = 10;
 const F32 POSITION_DAMPING_TC = 0.2f;
 const F32 MAX_STABLE_CAMERA_VELOCITY = 0.1f;
@@ -323,11 +324,20 @@ void LLHUDNameTag::renderText()
 
     LLRect screen_rect;
     screen_rect.setCenterAndSize(0, static_cast<S32>(lltrunc(-mHeight / 2 + mOffsetY)), static_cast<S32>(lltrunc(mWidth)), static_cast<S32>(lltrunc(mHeight)));
-    // Chat bubbles have labels and keep the rounded box, which matches their header.
-    if (mPlateImgp && mPlateLineImgp && mLabelSegments.empty())
+    const bool plate = mPlateImgp && mPlateLineImgp;
+    if (plate)
     {
         mPlateImgp->draw3D(render_position, x_pixel_vec, y_pixel_vec, screen_rect, bg_color);
         LLRect line_rect = screen_rect;
+        if (!mLabelSegments.empty())
+        {   // chat bubble: the line is between the names and the chat
+            F32 label_height = (F32)PLATE_LINE_SPACE;
+            for (const LLHUDTextSegment& segment : mLabelSegments)
+            {
+                label_height += segment.mFont->getLineHeight() + LINE_PADDING;
+            }
+            line_rect.mBottom = mOffsetY - ll_round(label_height);
+        }
         line_rect.mTop = line_rect.mBottom + PLATE_LINE_HEIGHT;
         LLColor4 line_color = mLineColor;
         line_color.setAlpha(mColor.mV[VALPHA] * alpha_factor);
@@ -337,7 +347,7 @@ void LLHUDNameTag::renderText()
     {
         mRoundedRectImgp->draw3D(render_position, x_pixel_vec, y_pixel_vec, screen_rect, bg_color);
     }
-    if (mLabelSegments.size())
+    if (!plate && mLabelSegments.size())
     {
         LLRect label_top_rect = screen_rect;
         const S32 label_height = ll_round((mFontp->getLineHeight() * (F32)mLabelSegments.size() + (VERTICAL_PADDING / 3.f)));
@@ -359,8 +369,12 @@ void LLHUDNameTag::renderText()
             segment_iter != mLabelSegments.end(); ++segment_iter )
         {
             // Label segments use default font
-            const LLFontGL* fontp = (segment_iter->mStyle == LLFontGL::BOLD) ? mBoldFontp : mFontp;
+            const LLFontGL* fontp = plate ? segment_iter->mFont : (segment_iter->mStyle == LLFontGL::BOLD) ? mBoldFontp : mFontp;
             y_offset -= fontp->getLineHeight();
+            if (plate)
+            {
+                y_offset -= LINE_PADDING;
+            }
 
             F32 x_offset;
             if (mTextAlignment == ALIGN_TEXT_CENTER)
@@ -373,7 +387,16 @@ void LLHUDNameTag::renderText()
             }
 
             LLColor4 label_color(0.f, 0.f, 0.f, alpha_factor);
-            hud_render_text(segment_iter->getText(), render_position, *fontp, segment_iter->mStyle, LLFontGL::NO_SHADOW, x_offset, y_offset, label_color, false);
+            if (plate)
+            {
+                label_color = segment_iter->mColor;
+                label_color.mV[VALPHA] = mColor.mV[VALPHA] * alpha_factor;
+            }
+            hud_render_text(segment_iter->getText(), render_position, *fontp, segment_iter->mStyle, plate ? LLFontGL::DROP_SHADOW : LLFontGL::NO_SHADOW, x_offset, y_offset, label_color, false);
+        }
+        if (plate && !mLabelSegments.empty())
+        {
+            y_offset -= PLATE_LINE_SPACE;
         }
     }
 
@@ -516,8 +539,12 @@ void LLHUDNameTag::setLabel(const std::string &label_utf8)
     addLabel(label_utf8);
 }
 
-void LLHUDNameTag::addLabel(const std::string& label_utf8, F32 max_pixels)
+void LLHUDNameTag::addLabel(const std::string& label_utf8, F32 max_pixels, const LLColor4& color, const LLFontGL* font)
 {
+    if (!font || !hasPlate())
+    {
+        font = mFontp;
+    }
     LLWString wstr = utf8string_to_wstring(label_utf8);
     if (!wstr.empty())
     {
@@ -537,9 +564,9 @@ void LLHUDNameTag::addLabel(const std::string& label_utf8, F32 max_pixels)
             U32 line_length = 0;
             do
             {
-                S32 segment_length = mFontp->maxDrawableChars(iter->substr(line_length).c_str(),
+                S32 segment_length = font->maxDrawableChars(iter->substr(line_length).c_str(),
                     max_pixels, static_cast<S32>(wstr.length()), LLFontGL::WORD_BOUNDARY_IF_POSSIBLE);
-                LLHUDTextSegment segment(iter->substr(line_length, segment_length), LLFontGL::NORMAL, mColor, mFontp);
+                LLHUDTextSegment segment(iter->substr(line_length, segment_length), LLFontGL::NORMAL, color, font);
                 mLabelSegments.push_back(segment);
                 line_length += segment_length;
             }
@@ -738,9 +765,18 @@ void LLHUDNameTag::updateSize()
     iter = mLabelSegments.begin();
     while (iter != mLabelSegments.end())
     {
-        height += mFontp->getLineHeight();
-        width = llmax(width, llmin(iter->getWidth(mFontp), NAMETAG_MAX_WIDTH));
+        const LLFontGL* fontp = hasPlate() ? iter->mFont : mFontp;
+        height += fontp->getLineHeight();
+        width = llmax(width, llmin(iter->getWidth(fontp), NAMETAG_MAX_WIDTH));
+        if (hasPlate())
+        {
+            height += LINE_PADDING;
+        }
         ++iter;
+    }
+    if (hasPlate() && !mLabelSegments.empty())
+    {
+        height += PLATE_LINE_SPACE;
     }
 
     if (width == 0.f)
