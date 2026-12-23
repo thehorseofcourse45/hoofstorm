@@ -4612,7 +4612,7 @@ void LLMeshRepository::notifyLoadedMeshes()
             args["VALUE"] = llformat("%d", meshMaxConcurrentRequests());
             args["MAX"] = llformat("%d", MESH_CONCURRENT_REQUEST_LIMIT);
             args["DEFAULT"] = llformat("%d", mesh_max_concurrent_requests_default);
-            args["DEBUGNAME"] = "MeshMaxConccurrentRequests";
+            args["DEBUGNAME"] = "MeshMaxConcurrentRequests";
             LLNotificationsUtil::add("MeshMaxConcurrentReqTooHigh", args);
             gSavedSettings.setU32("MeshMaxConcurrentRequests", mesh_max_concurrent_requests_default);
         }
@@ -4642,7 +4642,7 @@ void LLMeshRepository::notifyLoadedMeshes()
             args["VALUE"] = llformat("%d", mesh2MaxConcurrentRequests());
             args["MAX"] = llformat("%d", MESH2_CONCURRENT_REQUEST_LIMIT);
             args["DEFAULT"] = llformat("%d", mesh2_max_concurrent_requests_default);
-            args["DEBUGNAME"] = "Mesh2MaxConccurrentRequests";
+            args["DEBUGNAME"] = "Mesh2MaxConcurrentRequests";
             LLNotificationsUtil::add("MeshMaxConcurrentReqTooHigh", args);
             gSavedSettings.setU32("Mesh2MaxConcurrentRequests", mesh2_max_concurrent_requests_default);
         }
@@ -5816,41 +5816,8 @@ S32 LLPhysicsDecomp::llcdCallback(const char* status, S32 p1, S32 p2)
     return 1;
 }
 
-bool needTriangles( LLConvexDecomposition *aDC )
-{
-    if( !aDC )
-        return false;
-
-    LLCDParam const  *pParams(0);
-    int nParams = aDC->getParameters( &pParams );
-
-    if( nParams <= 0 )
-        return false;
-
-    for( int i = 0; i < nParams; ++i )
-    {
-        if( pParams[i].mName && strcmp( "nd_AlwaysNeedTriangles", pParams[i].mName ) == 0 )
-        {
-            if( LLCDParam::LLCD_BOOLEAN == pParams[i].mType && pParams[i].mDefault.mBool )
-                return true;
-            else
-                return false;
-        }
-    }
-
-    return false;
-}
-
 void LLPhysicsDecomp::setMeshData(LLCDMeshData& mesh, bool vertex_based)
 {
-    LLConvexDecomposition *pDeComp = LLConvexDecomposition::getInstance();
-
-    if( !pDeComp )
-        return;
-
-    if( vertex_based )
-        vertex_based = !needTriangles( pDeComp );
-
     mesh.mVertexBase = mCurRequest->mPositions[0].mV;
     mesh.mVertexStrideBytes = 12;
     mesh.mNumVertices = static_cast<int>(mCurRequest->mPositions.size());
