@@ -42,6 +42,7 @@
 #include "llstartup.h"
 #include "llviewermenufile.h"
 #include "llnotificationsutil.h"
+#include "fsprobeschedule.h"
 
 #if LL_WINDOWS
 #pragma warning (push)
@@ -209,6 +210,8 @@ void LLReflectionMapManager::update()
 {
     if (!LLPipeline::sReflectionProbesEnabled || gTeleportDisplay || LLStartUp::getStartupState() < STATE_STARTED)
     {
+        constexpr F32 SETTLE_SECONDS = 20.f;
+        mSettleUntil = gFrameTimeSeconds + SETTLE_SECONDS;
         return;
     }
 
@@ -470,6 +473,9 @@ void LLReflectionMapManager::update()
         // </FS:Beq>
     }
 
+    checkEnvironmentChange();
+    logProbeActivity(realtime);
+
     if (realtime && closestDynamic != nullptr)
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_DISPLAY("rmmu - realtime");
@@ -522,6 +528,95 @@ void LLReflectionMapManager::update()
         // as far as this occluded probe is concerned, an origin/radius update is as good as a full update
         oldestOccluded->autoAdjustOrigin();
         oldestOccluded->mLastUpdateTime = gFrameTimeSeconds;
+    }
+}
+
+void LLReflectionMapManager::checkEnvironmentChange()
+{
+    LLSettingsSky::ptr_t sky = LLEnvironment::instance().getCurrentSky();
+    if (!sky)
+    {
+        return;
+    }
+
+    const LLVector3 light_dir = LLEnvironment::instance().getLightDirection();
+    const LLColor3 sunlight = sky->getSunlightColor();
+    const LLColor3 ambient(sky->getTotalAmbient());
+
+    auto differs = [](const LLColor3& a, const LLColor3& b)
+    {
+        for (S32 i = 0; i < 3; ++i)
+        {
+            if (fabsf(a.mV[i] - b.mV[i]) > 0.05f * llmax(1.f, fabsf(b.mV[i])))
+            {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    constexpr F32 MIN_LIGHT_DIR_DOT = 0.9986f;     // 3 degrees
+    if (light_dir * mEnvLightDir < MIN_LIGHT_DIR_DOT || differs(sunlight, mEnvSunlight) || differs(ambient, mEnvAmbient))
+    {
+        mEnvLightDir = light_dir;
+        mEnvSunlight = sunlight;
+        mEnvAmbient = ambient;
+        mEnvChangeTime = gFrameTimeSeconds;
+    }
+}
+
+void LLReflectionMapManager::logProbeActivity(bool realtime)
+{
+    static LLTimer timer;
+    static U32 frames = 0, idle = 0, incomplete_frames = 0, env_frames = 0, moved_frames = 0, settle_frames = 0;
+    static U64 in_use_total = 0, occluded_total = 0;
+
+    U32 in_use = 0, occluded = 0;
+    bool incomplete = false, env = false, moved = false;
+    for (const auto& probe : mProbes)
+    {
+        if (probe->mCubeIndex == -1 || (probe != mDefaultProbe && !probe->isRelevant()))
+        {
+            continue;
+        }
+        if (probe->mOccluded && probe->mComplete)
+        {   // not refreshed until it is visible again
+            ++occluded;
+            continue;
+        }
+        ++in_use;
+        if (!probe->mComplete)
+        {
+            incomplete = true;
+            continue;
+        }
+        env = env || probe->mCaptureStartTime < mEnvChangeTime;
+        LLVector4a delta;
+        delta.setSub(probe->mOrigin, probe->mCaptureOrigin);
+        moved = moved || delta.dot3(delta).getF32() > 1.f;
+    }
+    const bool settling = gFrameTimeSeconds < mSettleUntil;
+
+    in_use_total += in_use;
+    occluded_total += occluded;
+    incomplete_frames += incomplete;
+    env_frames += env;
+    moved_frames += moved;
+    settle_frames += settling;
+    idle += !(incomplete || env || moved || settling || realtime);
+
+    if (++frames == 300)
+    {
+        const F32 seconds = timer.getElapsedTimeAndResetF32();
+        const F32 fps = 300.f / llmax(seconds, 0.001f);
+        const S32 avg_in_use = (S32) (in_use_total / 300);
+        LL_INFOS("FrameSpike") << "reflection probes over 300 frames: in use=" << avg_in_use << " occluded=" << occluded_total / 300
+            << " known=" << mProbes.size() << " faces=" << mFacesRendered << " could idle=" << idle
+            << " idle interval=" << fsProbeIdleInterval(avg_in_use, fps) << "; frames kept active by incomplete=" << incomplete_frames
+            << " environment=" << env_frames << " moved=" << moved_frames << " settling=" << settle_frames << " realtime=" << (realtime ? 300 : 0)
+            << LL_ENDL;
+        frames = idle = incomplete_frames = env_frames = moved_frames = settle_frames = mFacesRendered = 0;
+        in_use_total = occluded_total = 0;
     }
 }
 
@@ -760,6 +855,12 @@ void LLReflectionMapManager::doProbeUpdate()
     LL_PROFILE_ZONE_SCOPED_CATEGORY_DISPLAY;
     llassert(mUpdatingProbe != nullptr);
 
+    if (mUpdatingFace == 0 && !isRadiancePass())
+    {
+        mUpdatingProbe->mCaptureStartTime = gFrameTimeSeconds;
+        mUpdatingProbe->mCaptureOrigin = mUpdatingProbe->mOrigin;
+    }
+    ++mFacesRendered;
     updateProbeFace(mUpdatingProbe, mUpdatingFace);
 
     bool debug_updates = gPipeline.hasRenderDebugMask(LLPipeline::RENDER_DEBUG_PROBE_UPDATES) && mUpdatingProbe->mViewerObject;
@@ -1065,6 +1166,7 @@ void LLReflectionMapManager::shift(const LLVector4a& offset)
     for (auto& probe : mProbes)
     {
         probe->mOrigin.add(offset);
+        probe->mCaptureOrigin.add(offset);
     }
 }
 
