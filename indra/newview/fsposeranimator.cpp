@@ -410,6 +410,29 @@ void FSPoserAnimator::clearHistory(LLVOAvatar* avatar)
         posingMotion->getHistory().clear();
 }
 
+void FSPoserAnimator::markPoseSaved(LLVOAvatar* avatar)
+{
+    if (!isAvatarSafeToUse(avatar))
+        return;
+
+    FSPosingMotion* posingMotion = getPosingMotion(avatar);
+    if (posingMotion)
+        posingMotion->getHistory().markSaved();
+}
+
+size_t FSPoserAnimator::getUnsavedEditCount(LLVOAvatar* avatar) const
+{
+    if (!isAvatarSafeToUse(avatar))
+        return 0;
+
+    FSPosingMotion* posingMotion = getPosingMotion(avatar);
+    if (!posingMotion || posingMotion->isStopped())
+        return 0;
+
+    const FSPoseHistory& history = posingMotion->getHistory();
+    return history.hasUnsavedEdits() ? history.getEditCount() : 0;
+}
+
 LLVector3 FSPoserAnimator::getJointPosition(LLVOAvatar* avatar, const FSPoserJoint& joint) const
 {
     LLVector3 pos;
@@ -1734,7 +1757,8 @@ bool FSPoserAnimator::tryGetJointSaveVectors(LLVOAvatar* avatar, const FSPoserJo
     return true;
 }
 
-void FSPoserAnimator::loadJointRotation(LLVOAvatar* avatar, const FSPoserJoint* joint, bool setBaseToZero, bool userSetBaseToZero, LLVector3 rotation)
+void FSPoserAnimator::loadJointRotation(LLVOAvatar* avatar, const FSPoserJoint* joint, bool setBaseToZero, bool userSetBaseToZero, LLVector3 rotation,
+                                        bool discardHistory)
 {
     if (!isAvatarSafeToUse(avatar) || !joint)
         return;
@@ -1747,7 +1771,8 @@ void FSPoserAnimator::loadJointRotation(LLVOAvatar* avatar, const FSPoserJoint* 
     if (!jointPose)
         return;
 
-    posingMotion->getHistory().discardEntriesFor(static_cast<size_t>(jointPose - posingMotion->getJointPoses().data()));
+    if (discardHistory)
+        posingMotion->getHistory().discardEntriesFor(static_cast<size_t>(jointPose - posingMotion->getJointPoses().data()));
 
     LLQuaternion rot = translateRotationToQuaternion(avatar, jointPose, POSER_FRAME_BONE, SWAP_NOTHING, NEGATE_NOTHING, rotation);
     jointPose->setPublicRotation(setBaseToZero, userSetBaseToZero, rot);
