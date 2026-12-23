@@ -41,6 +41,9 @@ vec4 getNorm(vec2 pos_screen);
 
 float sampleDirectionalShadow(vec3 shadow_pos, vec3 norm, vec2 pos_screen);
 float sampleSpotShadow(vec3 shadow_pos, vec3 norm, int index, vec2 pos_screen);
+#ifdef CONTACT_SHADOWS
+float contactShadow(vec3 pos, vec3 norm);
+#endif
 float calcAmbientOcclusion(vec4 pos, vec3 norm, vec2 pos_screen);
 
 float upsampleGTAO(vec2 uv)
@@ -88,6 +91,12 @@ void main()
 
     vec4 col;
     col.r = sampleDirectionalShadow(pos.xyz, norm.xyz, pos_screen);
+#ifdef CONTACT_SHADOWS
+    if (col.r > 0.0)
+    {
+        col.r *= contactShadow(pos.xyz, norm.xyz);
+    }
+#endif
     col.g = (ao_upsample_active > 0.5) ? upsampleGTAO(pos_screen) : calcAmbientOcclusion(pos, norm.xyz, pos_screen);
     col.b = sampleSpotShadow(pos.xyz, norm.xyz, 0, pos_screen);
     col.a = sampleSpotShadow(pos.xyz, norm.xyz, 1, pos_screen);

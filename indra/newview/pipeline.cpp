@@ -10625,6 +10625,16 @@ void LLPipeline::renderDeferredLighting()
 
                 LLGLSLShader& sun_shader = gCubeSnapshot ? gDeferredSunProbeProgram : gDeferredSunProgram;
                 bindDeferredShader(sun_shader, deferred_light_target);
+                if (!gCubeSnapshot)
+                {
+                    // only used when the program was built with contact shadows (FSContactShadows)
+                    static LLCachedControl<F32> contact_strength(gSavedSettings, "FSContactShadowStrength", 0.8f);
+                    static LLStaticHashedString sContactStrength("contact_shadow_strength");
+                    static LLStaticHashedString sContactFar("contact_shadow_far");
+                    sun_shader.uniform1f(sContactStrength, llclamp((F32)contact_strength, 0.f, 1.f));
+                    sun_shader.uniform1f(sContactFar, mSunClipPlanes.mV[llclamp(RenderShadowSplits, 0, 3)]);
+                    sun_shader.uniform1i(LLShaderMgr::SUN_UP_FACTOR, LLEnvironment::instance().getIsSunUp() ? 1 : 0);
+                }
                 if (!gCubeSnapshot && RenderDeferredSSAO)
                 {
                     if (ao_half_ready)

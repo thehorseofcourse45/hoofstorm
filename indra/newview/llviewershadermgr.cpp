@@ -1782,6 +1782,12 @@ bool LLViewerShaderMgr::loadShadersDeferred()
         gDeferredSunProgram.mShaderFiles.clear();
         gDeferredSunProgram.mShaderFiles.push_back(make_pair("deferred/sunLightV.glsl", GL_VERTEX_SHADER));
         gDeferredSunProgram.mShaderFiles.push_back(make_pair(fragment, GL_FRAGMENT_SHADER));
+        gDeferredSunProgram.clearPermutations();
+        if (gSavedSettings.getBOOL("FSContactShadows") && use_sun_shadow)
+        {
+            gDeferredSunProgram.mShaderFiles.push_back(make_pair("deferred/contactShadowF.glsl", GL_FRAGMENT_SHADER));
+            gDeferredSunProgram.addPermutation("CONTACT_SHADOWS", "1");
+        }
         gDeferredSunProgram.mShaderLevel = mShaderLevel[SHADER_DEFERRED];
 
         add_common_permutations(&gDeferredSunProgram);
