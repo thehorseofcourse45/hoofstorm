@@ -1,6 +1,6 @@
 # Design: first batch from Slipstream
 
-Status: approved 2026-12-23. Step 1 (part B and the probe log line) is built as `Hoofstorm.slip-step1.exe`, not run in-world. Parts A and C are not written.
+Status: approved 2026-12-23. Step 1 passed in-world: 3 probes in use, idle in every frame once loaded, animesh kept moving. Step 2 (parts A and C) is built as `Hoofstorm.slip1.exe`, not run in-world.
 
 Source: the [Slipstream project board](https://git.slipstreamviewer.org/sky_line/Slipstream/projects/2), LGPL 2.1 like Hoofstorm. Code that is copied gets a comment or commit line naming the Slipstream commit and its author.
 
@@ -51,7 +51,7 @@ Probes run at active speed while any of these is true:
 1. A probe in use has no complete image. A new area therefore fills in as fast as now.
 2. The environment changed noticeably (sun or moon direction, sunlight or ambient colour, about 5%) and a probe has not been captured since.
 3. A probe moved more than 1 m since its last capture.
-4. Less than 20 seconds have passed since login or a teleport, while textures and objects are still loading.
+4. Less than 20 seconds have passed since login or a teleport, while textures and objects are still loading. `update()` is not called at all during those, so a gap of more than 1 second between calls marks them.
 5. Realtime reflections are on (`RenderReflectionProbeDetail` 2 or higher).
 
 The default probe is forced to refresh every `RenderDefaultProbeUpdatePeriod` (2 s). At idle speed one probe takes about that long, so it would take every other turn. While idle its period becomes 10 s, the minimum Slipstream uses.

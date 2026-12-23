@@ -210,10 +210,15 @@ void LLReflectionMapManager::update()
 {
     if (!LLPipeline::sReflectionProbesEnabled || gTeleportDisplay || LLStartUp::getStartupState() < STATE_STARTED)
     {
-        constexpr F32 SETTLE_SECONDS = 20.f;
-        mSettleUntil = gFrameTimeSeconds + SETTLE_SECONDS;
         return;
     }
+
+    constexpr F32 SETTLE_SECONDS = 20.f;
+    if (gFrameTimeSeconds - mLastUpdateCall > 1.f)
+    {
+        mSettleUntil = gFrameTimeSeconds + SETTLE_SECONDS;
+    }
+    mLastUpdateCall = gFrameTimeSeconds;
 
     LL_PROFILE_ZONE_SCOPED_CATEGORY_DISPLAY;
     LL_PROFILE_GPU_ZONE("reflection manager update");
@@ -340,8 +345,8 @@ void LLReflectionMapManager::update()
     if (mUpdatingProbe != nullptr)
     {
         did_update = true;
-        // A refresh renders one face every second frame, on the frames that skip shadow cascades 1 and 3 (display() increments gFrameCount after this). A probe with no image yet runs at full rate.
-        if (!mUpdatingProbe->mComplete || (gFrameCount & 1) != 0)
+        // A refresh renders one face every mRefreshInterval frames (always even), on the frames that skip shadow cascades 1 and 3 (display() increments gFrameCount after this). A probe with no image yet runs at full rate.
+        if (!mUpdatingProbe->mComplete || gFrameCount % mRefreshInterval == 1)
         {
             doProbeUpdate();
         }
@@ -474,7 +479,8 @@ void LLReflectionMapManager::update()
     }
 
     checkEnvironmentChange();
-    logProbeActivity(realtime);
+    updateRefreshInterval(realtime);
+    const bool idle = mRefreshInterval > 2;
 
     if (realtime && closestDynamic != nullptr)
     {
@@ -498,7 +504,9 @@ void LLReflectionMapManager::update()
     }
 
     static LLCachedControl<F32> sUpdatePeriod(gSavedSettings, "RenderDefaultProbeUpdatePeriod", 2.f);
-    if ((gFrameTimeSeconds - mDefaultProbe->mLastUpdateTime) < sUpdatePeriod)
+    // while idle, one probe can take longer than the default period: the default probe would take every other turn
+    const F32 default_probe_period = idle ? llmax(sUpdatePeriod() * 5.f, 10.f) : sUpdatePeriod();
+    if ((gFrameTimeSeconds - mDefaultProbe->mLastUpdateTime) < default_probe_period)
     {
         if (LLPipeline::sReflectionProbeLevel == (S32)LLReflectionMap::ProbeLevel::NONE) // <FS:Beq/> No longer required use the pipeline cached version instead
         { // when probes are disabled don't update the default probe more often than the prescribed update period
@@ -511,7 +519,7 @@ void LLReflectionMapManager::update()
     }
 
     // switch to updating the next oldest probe
-    if (!did_update && oldestProbe != nullptr)
+    if (!did_update && oldestProbe != nullptr && (!idle || gFrameCount % mRefreshInterval == 1))
     {
         LLReflectionMap* probe = oldestProbe;
         llassert(probe->mCubeIndex != -1);
@@ -565,11 +573,12 @@ void LLReflectionMapManager::checkEnvironmentChange()
     }
 }
 
-void LLReflectionMapManager::logProbeActivity(bool realtime)
+void LLReflectionMapManager::updateRefreshInterval(bool realtime)
 {
     static LLTimer timer;
     static U32 frames = 0, idle = 0, incomplete_frames = 0, env_frames = 0, moved_frames = 0, settle_frames = 0;
     static U64 in_use_total = 0, occluded_total = 0;
+    static F32 fps = 30.f;      // over the last 300 frames
 
     U32 in_use = 0, occluded = 0;
     bool incomplete = false, env = false, moved = false;
@@ -603,16 +612,19 @@ void LLReflectionMapManager::logProbeActivity(bool realtime)
     env_frames += env;
     moved_frames += moved;
     settle_frames += settling;
-    idle += !(incomplete || env || moved || settling || realtime);
+
+    static LLCachedControl<bool> idle_refresh(gSavedSettings, "FSProbeIdleRefresh", true);
+    const bool can_idle = !(incomplete || env || moved || settling || realtime);
+    idle += can_idle;
+    mRefreshInterval = (idle_refresh && can_idle) ? fsProbeIdleInterval((int) in_use, fps) : 2;
 
     if (++frames == 300)
     {
         const F32 seconds = timer.getElapsedTimeAndResetF32();
-        const F32 fps = 300.f / llmax(seconds, 0.001f);
-        const S32 avg_in_use = (S32) (in_use_total / 300);
-        LL_INFOS("FrameSpike") << "reflection probes over 300 frames: in use=" << avg_in_use << " occluded=" << occluded_total / 300
+        fps = 300.f / llmax(seconds, 0.001f);
+        LL_INFOS("FrameSpike") << "reflection probes over 300 frames: in use=" << in_use_total / 300 << " occluded=" << occluded_total / 300
             << " known=" << mProbes.size() << " faces=" << mFacesRendered << " could idle=" << idle
-            << " idle interval=" << fsProbeIdleInterval(avg_in_use, fps) << "; frames kept active by incomplete=" << incomplete_frames
+            << " interval now=" << mRefreshInterval << "; frames kept active by incomplete=" << incomplete_frames
             << " environment=" << env_frames << " moved=" << moved_frames << " settling=" << settle_frames << " realtime=" << (realtime ? 300 : 0)
             << LL_ENDL;
         frames = idle = incomplete_frames = env_frames = moved_frames = settle_frames = mFacesRendered = 0;
