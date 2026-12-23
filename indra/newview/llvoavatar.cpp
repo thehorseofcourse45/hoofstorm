@@ -9722,7 +9722,15 @@ bool LLVOAvatar::getHasMissingParts() const
         return false;
     }
 
-    return (   ((const_cast<LLVOAvatar*>(this))->visualParamWeightsAreDefault())// Do we have a shape?
+    // Do we have a shape? The check walks all shape parameters, and the name tag asks every frame.
+    const F64 now = LLFrameTimer::getElapsedSeconds();
+    if (now >= mNextShapeCheck)
+    {
+        mShapeIsDefault = (const_cast<LLVOAvatar*>(this))->visualParamWeightsAreDefault();
+        mNextShapeCheck = now + 0.25;
+    }
+
+    return (   mShapeIsDefault
             || (   !isTextureDefined(TEX_LOWER_BAKED)
                 || !isTextureDefined(TEX_UPPER_BAKED)
                 || !isTextureDefined(TEX_HEAD_BAKED)
@@ -11538,6 +11546,7 @@ void LLVOAvatar::applyParsedAppearanceMessage(LLAppearanceMessageContents& conte
         }
 
         LL_DEBUGS("Avatar") << "Changed " << params_changed_count << " params" << LL_ENDL;
+        mNextShapeCheck = 0.0;
         if (params_changed)
         {
             if (interp_params)
