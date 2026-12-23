@@ -6,153 +6,161 @@
 <title>Hoofstorm, a Vulkan viewer for Second Life</title>
 <meta name="description" content="Hoofstorm is an unofficial fork of the Firestorm viewer that draws Second Life with Vulkan. Free pre-release for 64-bit Windows.">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0b0d10">
+<meta name="theme-color" content="#08080a">
 <meta property="og:title" content="Hoofstorm">
 <meta property="og:description" content="An unofficial fork of the Firestorm viewer that draws Second Life with Vulkan.">
 <meta property="og:image" content="https://thehorseofcourse45.github.io/hoofstorm/assets/team.webp">
 <link rel="icon" type="image/png" href="assets/logo.png">
+<link rel="preload" href="assets/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  /* Colours and type come from the viewer's login screen; the two greys come from the logo. */
+  @font-face { font-family: "Instrument Serif"; src: url("assets/instrument-serif.woff2") format("woff2"); font-display: swap; }
+  @font-face { font-family: "Instrument Serif"; font-style: italic; src: url("assets/instrument-serif-italic.woff2") format("woff2"); font-display: swap; }
+
+  /* Near-black page, hairline panels and one warm white, so the in-world pictures carry all the colour. */
   :root {
-    --ink: #0b0d10;
-    --text: #f2f3f5;
-    --muted: #b4b8bf;
-    --rule: #343941;
-    --amber: #f2b233;
-    --hoof: #ededed;
-    --rim: #a7a7a7;
-    --gutter: clamp(20px, 6vw, 96px);
-    --display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --page: #08080a;
+    --panel: #101013;
+    --line: #26262b;
+    --text: #f4f2ec;
+    --muted: #a9aab3;
+    --quiet: #9b9db0;
+    --warm: #efe9db;
+    --side: max(20px, calc((100% - 1160px) / 2), 4vw);
+    --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
   }
   * { box-sizing: border-box; }
+  html { scroll-padding-top: 24px; }
   body {
     margin: 0;
-    background: var(--ink);
+    background: var(--page);
     color: var(--text);
     font: 1.0625rem/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
     -webkit-text-size-adjust: 100%;
   }
   h1, h2, h3, p, ul, dl, dd { margin: 0; }
-  h1, h2 { font-family: var(--display); font-weight: 700; letter-spacing: -0.03em; text-wrap: balance; }
-  h2 { font-size: clamp(1.9rem, 1.3rem + 2.6vw, 3.4rem); line-height: 1.05; }
-  a { color: inherit; text-underline-offset: 0.2em; }
-  a:focus-visible, button:focus-visible { outline: 3px solid var(--amber); outline-offset: 4px; }
-  code { font: 0.92em/1.4 Consolas, monospace; overflow-wrap: anywhere; }
+  /* Instrument Serif has one weight; anything bolder would be faked by the browser. */
+  h1, h2, h3, dt { font-family: var(--serif); font-weight: 400; letter-spacing: -0.015em; }
+  h1, h2 { text-wrap: balance; }
+  h2 { font-size: clamp(2.3rem, 1.6rem + 2.4vw, 3.6rem); line-height: 1.04; }
+  h3, dt { font-size: 1.6rem; line-height: 1.15; }
+  em { color: var(--quiet); font-style: italic; }
+  a { color: inherit; text-underline-offset: 0.25em; text-decoration-color: #6d6e78; }
+  a:hover { text-decoration-color: currentColor; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--warm); outline-offset: 4px; }
+  code { font: 0.9em/1.4 Consolas, monospace; color: var(--text); overflow-wrap: anywhere; }
 
-  .skip { position: absolute; left: var(--gutter); top: -80px; z-index: 3; padding: 12px 16px; background: var(--ink); }
+  .skip { position: absolute; left: var(--side); top: -80px; z-index: 3; padding: 12px 16px; background: var(--panel); }
   .skip:focus { top: 12px; }
 
   header {
     display: flex; align-items: center; justify-content: space-between; gap: 24px;
-    padding: 16px var(--gutter);
+    padding: 10px var(--side); border-bottom: 1px solid var(--line);
   }
-  .brand { display: inline-flex; align-items: center; min-height: 44px; }
-  .brand img { display: block; width: 38px; height: 38px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font: 400 1.5rem/1 var(--serif); text-decoration: none; }
+  .brand img { display: block; width: 26px; height: 26px; }
   nav { display: flex; gap: 4px 28px; }
-  nav a { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; font-weight: 600; font-size: 1rem; text-decoration: none; }
-  nav a:hover { text-decoration: underline; }
+  nav a { display: inline-flex; align-items: center; min-height: 44px; white-space: nowrap; font-size: 0.9375rem; color: var(--muted); text-decoration: none; }
+  nav a:hover { color: var(--text); }
 
-  /* Photo beside the text, never under it: every avatar stays visible. */
-  .hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: clamp(32px, 4vw, 72px); align-items: center; }
-  .gallery { order: 1; position: relative; min-width: 0; }
-  .shots { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-top-left-radius: clamp(72px, 14vw, 220px); }
-  .shots::-webkit-scrollbar { display: none; }
-  .shots:focus-visible { outline: 3px solid var(--amber); outline-offset: -3px; }
-  .shots figure { flex: 0 0 100%; margin: 0; scroll-snap-align: start; scroll-snap-stop: always; }
-  .shots img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; max-height: 82svh; object-fit: cover; object-position: 54% 50%; }
-  .shots figcaption { display: flex; align-items: center; min-height: 52px; padding-right: 160px; font-size: 0.9375rem; line-height: 1.3; color: var(--muted); }
-  .turn { position: absolute; right: 12px; bottom: 4px; display: flex; align-items: center; font-size: 0.9375rem; color: var(--muted); }
-  .turn[hidden] { display: none; }
-  .turn button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; }
-  .turn button:hover { color: var(--amber); }
-  .turn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.5; }
-  .intro { padding: 32px 0 32px var(--gutter); }
-  h1 { font-size: clamp(3.4rem, 6vw, 6.2rem); line-height: 0.92; }
-  .hero p { margin-top: 24px; font-size: 1.2rem; line-height: 1.5; }
-  .get {
-    display: inline-flex; align-items: center; gap: 0.3em; min-height: 56px; margin-top: 32px; padding: 12px 26px;
-    background: var(--amber); color: var(--ink); border-radius: 4px 28px 4px 4px;
-    font-weight: 700; font-size: 1.125rem; text-decoration: none;
+  .hero {
+    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 4.5vw, 64px); align-items: center;
+    padding: clamp(40px, 6vw, 88px) var(--side) clamp(72px, 9vw, 128px);
   }
-  .get:hover { background: #ffc957; }
-  .get:active { background: #d99a1c; }
-  .hero .facts { margin-top: 14px; font-size: 1rem; color: var(--muted); }
+  h1 { font-size: clamp(2.9rem, 1.7rem + 3.4vw, 4.4rem); line-height: 0.96; }
+  .intro p { max-width: 30rem; margin-top: 24px; color: var(--muted); }
+  .get {
+    display: inline-flex; align-items: center; gap: 0.3em; min-height: 48px; margin-top: 32px; padding: 10px 24px;
+    background: var(--warm); color: var(--page); border-radius: 999px; font-weight: 600; text-decoration: none;
+  }
+  .get:hover { background: #fffdf6; }
+  .get:active { background: #d3cdbf; }
+  .intro .facts { margin-top: 14px; font-size: 0.9375rem; }
+
+  .gallery { order: 1; position: relative; min-width: 0; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  .shots { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .shots::-webkit-scrollbar { display: none; }
+  .shots:focus-visible { outline: 2px solid var(--warm); outline-offset: -2px; }
+  .shots figure { display: flex; flex-direction: column; flex: 0 0 100%; margin: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+  .shots img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; object-position: 54% 50%; }
+  .shots figcaption { display: flex; flex: 1; align-items: center; min-height: 60px; padding: 8px 170px 8px 20px; border-top: 1px solid var(--line); font-size: 0.9375rem; line-height: 1.3; color: var(--muted); }
+  .turn { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; font-size: 0.9375rem; color: var(--muted); }
+  .turn[hidden] { display: none; }
+  .turn button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--text); cursor: pointer; }
+  .turn button:hover { background: #1f1f24; }
+  .turn button:focus-visible { outline-offset: -2px; }
+  .turn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; }
+
+  .band { padding: 0 var(--side) clamp(88px, 11vw, 152px); }
 
   .first {
-    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: clamp(32px, 7vw, 120px); align-items: center;
-    padding: clamp(72px, 11vw, 168px) var(--gutter);
+    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); overflow: hidden;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
   }
-  .first p { max-width: 36rem; margin-top: 24px; font-size: 1.15rem; }
-  .first p + p { margin-top: 16px; color: var(--muted); }
-  /* The logo's own outline used as a window onto the team photo. */
-  .hoof {
-    width: 100%; max-width: 460px; aspect-ratio: 1; justify-self: end;
-    background: url("assets/team.webp") 25% 4% / 360% auto;
+  /* The logo's outline filled with points of light: the page's one texture. */
+  .lamp { display: grid; place-items: center; min-height: 340px; padding: 32px; border-right: 1px solid var(--line); background: radial-gradient(circle at 50% 50%, #24242a, var(--panel) 68%); }
+  .lamp div {
+    width: min(100%, 320px); aspect-ratio: 1;
+    background: radial-gradient(circle at 50% 50%, transparent 8%, #17171bcc 85%), radial-gradient(circle, var(--warm) 1.5px, transparent 2px) 0 0 / 10px 10px;
     -webkit-mask: url("assets/logo.png") center / contain no-repeat;
     mask: url("assets/logo.png") center / contain no-repeat;
   }
+  .first .words { align-self: center; padding: clamp(28px, 5vw, 64px); }
+  .first p { max-width: 36rem; margin-top: 22px; color: var(--muted); }
+  .first p + p { margin-top: 14px; }
 
-  .notice { padding: 0 var(--gutter) clamp(80px, 11vw, 160px); }
-  .notice dl { margin-top: clamp(28px, 4vw, 52px); border-top: 1px solid var(--rule); }
-  .notice dl div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px 40px; padding: 22px 0; border-bottom: 1px solid var(--rule); }
-  dt { font: 600 1.35rem/1.25 var(--display); letter-spacing: -0.01em; }
-  dd { max-width: 40rem; color: var(--muted); }
+  /* Two wide cells for what you see first, three narrow ones for the rest. Gaps show the line colour. */
+  .cells { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; margin-top: clamp(28px, 4vw, 48px); overflow: hidden; background: var(--line); border: 1px solid var(--line); border-radius: 14px; }
+  .cells div { grid-column: span 2; padding: 28px; background: var(--panel); }
+  .cells .wide { grid-column: span 3; padding: clamp(28px, 3.4vw, 44px); }
+  .cells .wide dt { font-size: clamp(1.8rem, 1.4rem + 1.2vw, 2.4rem); }
+  dd { max-width: 34rem; margin-top: 12px; color: var(--muted); }
 
-  /* A pale slab with a grey rim and one big round corner, built like the logo. */
-  .install {
-    margin-left: var(--gutter);
-    padding: clamp(56px, 8vw, 112px) var(--gutter) clamp(56px, 8vw, 104px) clamp(28px, 9vw, 150px);
-    background: var(--hoof); color: var(--ink);
-    border: solid var(--rim); border-width: clamp(10px, 1.6vw, 22px) 0 0 clamp(10px, 1.6vw, 22px);
-    border-top-left-radius: clamp(72px, 20vw, 300px);
-  }
-  .install .lead { max-width: 34rem; margin-top: 20px; font-size: 1.3rem; line-height: 1.45; }
-  .install .more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 32px 56px; max-width: 60rem; margin-top: 44px; }
-  h3 { font-size: 1.1rem; line-height: 1.3; }
-  .install .more p { margin-top: 8px; }
-  .install a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 28px; font-weight: 700; }
-  .install a:focus-visible { outline-color: var(--ink); }
+  .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px clamp(32px, 6vw, 88px); align-items: start; }
+  .split .lead { max-width: 26rem; margin-top: 20px; color: var(--muted); }
+  .split .all { display: inline-flex; align-items: center; min-height: 44px; margin-top: 16px; }
+  .notes { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  .notes div { padding: clamp(24px, 3vw, 36px); }
+  .notes div + div { border-top: 1px solid var(--line); }
+  .notes p { margin-top: 10px; color: var(--muted); }
 
-  .rough { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px 40px; padding: clamp(80px, 11vw, 160px) var(--gutter); }
-  .rough ul { max-width: 40rem; padding-left: 1.2em; }
-  .rough li + li { margin-top: 12px; }
-  .rough p { max-width: 40rem; margin-top: 28px; }
+  .rough ul { padding: 0; list-style: none; border-top: 1px solid var(--line); }
+  .rough li { padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .rough div > p { max-width: 40rem; margin-top: 24px; color: var(--muted); }
+  .rough p + p { margin-top: 14px; }
+  .rough p a { color: var(--text); }
 
-  footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 48px; padding: 28px var(--gutter) 40px; border-top: 1px solid var(--rule); font-size: 0.9375rem; color: var(--muted); }
-  footer p { max-width: 44rem; }
+  footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 48px; padding: 28px var(--side) 40px; border-top: 1px solid var(--line); font-size: 0.9375rem; color: var(--muted); }
+  footer p { max-width: 42rem; }
   footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); }
-  footer a + a { margin-left: 24px; }
+  footer div { display: flex; flex-wrap: wrap; gap: 0 24px; }
 
-  /* Below this width the text column gets too narrow for the headline, so the photo goes on top. */
+  /* Below this width two columns squeeze the headline, so the picture goes on top. */
   @media (max-width: 900px) {
-    header { padding-block: 8px; }
-    .hero { display: block; }
-    .shots { border-radius: 0; }
-    .shots img { aspect-ratio: 17 / 9; max-height: none; object-position: 50% 50%; }
-    .shots figcaption { padding-left: var(--gutter); }
-    .intro { max-width: 46rem; padding: 20px var(--gutter) 16px; }
+    .hero { display: flex; flex-direction: column; align-items: stretch; padding-top: 20px; }
+    .gallery { order: 0; }
+    .shots img { aspect-ratio: 17 / 9; object-position: 50% 50%; }
+    .cells div, .cells .wide { grid-column: span 3; }
+    .cells div:last-child { grid-column: 1 / -1; }
   }
-  @media (prefers-reduced-motion: no-preference) { .shots { scroll-behavior: smooth; } }
   @media (max-width: 640px) {
     body { font-size: 1rem; }
-    header { gap: 12px; }
+    header { gap: 10px; }
     nav { gap: 4px 14px; }
-    .hero p { margin-top: 16px; font-size: 1.1rem; }
-    .get { margin-top: 24px; }
-    .first { grid-template-columns: minmax(0, 1fr); }
-    .first p { font-size: 1.05rem; }
-    .hoof { width: 68%; }
-    .notice dl div, .rough { grid-template-columns: minmax(0, 1fr); }
-    .install { margin-left: 12px; }
-    .install .lead { font-size: 1.15rem; }
+    .shots figcaption { padding-left: 14px; padding-right: 148px; }
+    .turn { right: 2px; }
+    .first, .split { grid-template-columns: minmax(0, 1fr); }
+    .lamp { min-height: 0; border-right: 0; border-bottom: 1px solid var(--line); }
+    .lamp div { width: 200px; }
+    .cells div, .cells .wide { grid-column: 1 / -1; padding: 24px 20px; }
   }
+  @media (max-width: 400px) { .brand span { display: none; } }
 </style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header>
-  <a class="brand" href="#main"><img src="assets/logo.png" width="38" height="38" alt="Hoofstorm, top of page"></a>
+  <a class="brand" href="#main" aria-label="Hoofstorm, top of page"><img src="assets/logo.png" width="26" height="26" alt=""><span>Hoofstorm</span></a>
   <nav aria-label="Page">
     <a href="#changes">Changes</a>
     <a href="#install">Install</a>
@@ -189,37 +197,42 @@
       </div>
     </div>
     <div class="intro">
-      <h1>Hoofstorm</h1>
-      <p>A Second Life viewer that draws the world with Vulkan. It is an unofficial fork of Firestorm, so the menus and tools you know are still where you left them.</p>
+      <h1>Hoofstorm <em>draws Second Life with Vulkan.</em></h1>
+      <p>It is an unofficial fork of the Firestorm viewer, so the menus and tools you know are still where you left them.</p>
       <a class="get" id="get" href="https://github.com/thehorseofcourse45/hoofstorm/releases/download/v0.1.9/Hoofstorm-0.1.9.81886-win64.zip">Download Hoofstorm <span id="ver">0.1.9</span></a>
       <p class="facts">Free pre-release for 64-bit Windows, <span id="size">328</span> MB zip</p>
     </div>
   </section>
 
-  <section class="first" id="changes">
-    <div>
-      <h2>Vulkan first, OpenGL as the spare</h2>
-      <p>Firestorm talks to your graphics card through OpenGL. Hoofstorm adds a second renderer written for Vulkan and starts with that one. Its drawing commands run on their own thread, next to the one that handles your avatar, chat and inventory.</p>
-      <p>If your driver has no Vulkan, the viewer opens with OpenGL. If a Vulkan session crashes, the next launch uses OpenGL too, so you can still log in.</p>
+  <section class="band" id="changes">
+    <div class="first">
+      <div class="lamp" aria-hidden="true"><div></div></div>
+      <div class="words">
+        <h2>Vulkan first, <em>OpenGL as the spare</em></h2>
+        <p>Firestorm talks to your graphics card through OpenGL. Hoofstorm adds a second renderer written for Vulkan and starts with that one. Its drawing commands run on their own thread, next to the one that handles your avatar, chat and inventory.</p>
+        <p>If your driver has no Vulkan, the viewer opens with OpenGL. If a Vulkan session crashes, the next launch uses OpenGL too, so you can still log in.</p>
+      </div>
     </div>
-    <div class="hoof" role="img" aria-label="A leaping orange pony from the team photo, seen through the hoof shape of the Hoofstorm logo"></div>
   </section>
 
-  <section class="notice">
-    <h2>What you will notice in-world</h2>
-    <dl>
-      <div><dt>Coloured shadows</dt><dd>Sunlight picks up colour on its way through stained glass and other see-through surfaces.</dd></div>
-      <div><dt>Shading in the corners</dt><dd>Creases and corners get soft ambient shading, averaged over several frames so it stays steady while you move.</dd></div>
+  <section class="band">
+    <h2>What you will notice <em>in-world</em></h2>
+    <dl class="cells">
+      <div class="wide"><dt>Coloured shadows</dt><dd>Sunlight picks up colour on its way through stained glass and other see-through surfaces.</dd></div>
+      <div class="wide"><dt>Shading in the corners</dt><dd>Creases and corners get soft ambient shading, averaged over several frames so it stays steady while you move.</dd></div>
       <div><dt>AMD FSR upscaling</dt><dd>FSR 1 and FSR 3.1 draw the world smaller and scale it up to your window. Turn it on in Preferences, under Graphics, Upscaling.</dd></div>
       <div><dt>Busy regions</dt><dd>Avatar animation is shared between processor cores. Avatars far from you move with fewer updates, and tiny objects are left out of distant shadows.</dd></div>
       <div><dt>Updates at login</dt><dd>The login screen checks GitHub for a newer Hoofstorm and offers to install it. The debug setting <code>FSHoofstormAutoUpdate</code> switches that off.</dd></div>
     </dl>
   </section>
 
-  <section class="install" id="install">
-    <h2>Unzip it and log in</h2>
-    <p class="lead">There is no installer. Unpack the zip into a folder of its own and run <code>Hoofstorm.exe</code>.</p>
-    <div class="more">
+  <section class="band split" id="install">
+    <div>
+      <h2>Unzip it <em>and log in</em></h2>
+      <p class="lead">There is no installer. Unpack the zip into a folder of its own and run <code>Hoofstorm.exe</code>.</p>
+      <a class="all" href="https://github.com/thehorseofcourse45/hoofstorm/releases">All versions and release notes</a>
+    </div>
+    <div class="notes">
       <div>
         <h3>It shares Firestorm's settings</h3>
         <p>Hoofstorm uses the same settings folder as 64-bit Firestorm. Copy <code>%APPDATA%\Firestorm_x64</code> somewhere safe first if you want to go back to exactly what you had.</p>
@@ -229,11 +242,10 @@
         <p>Set the environment variable <code>FS_RENDER_BACKEND</code> to <code>opengl</code> before you start the viewer.</p>
       </div>
     </div>
-    <a href="https://github.com/thehorseofcourse45/hoofstorm/releases">All versions and release notes</a>
   </section>
 
-  <section class="rough" id="rough">
-    <h2>Still rough</h2>
+  <section class="band split rough" id="rough">
+    <h2>Still <em>rough</em></h2>
     <div>
       <ul>
         <li>Windows only. There is no Mac or Linux build.</li>
@@ -241,6 +253,7 @@
         <li>Switching to native fullscreen is unfinished.</li>
         <li>Moving from Vulkan to OpenGL needs a restart.</li>
       </ul>
+      <p>Found a bug? <a href="https://github.com/thehorseofcourse45/hoofstorm/issues/new?template=bug_report.yml">Report it on GitHub</a> with your Hoofstorm version, your graphics card and what you were doing. You need a free GitHub account.</p>
       <p>The Firestorm team does not support Hoofstorm. Please do not send them bug reports about it.</p>
     </div>
   </section>
@@ -249,6 +262,7 @@
 <footer>
   <p>Open source under LGPL 2.1, like Firestorm. Second Life and Firestorm are trademarks of their owners, who are not involved in this project.</p>
   <div>
+    <a href="https://github.com/thehorseofcourse45/hoofstorm/issues">Bug reports</a>
     <a href="https://github.com/thehorseofcourse45/hoofstorm">Source code</a>
     <a href="https://github.com/FirestormViewer/phoenix-firestorm">Firestorm</a>
   </div>
@@ -259,8 +273,10 @@
   if (total > 1) {
     const current = () => Math.round(shots.scrollLeft / shots.clientWidth);
     const count = document.getElementById("count");
+    let index = 0, width = shots.clientWidth;
     const show = () => {
-      const label = `${current() + 1} of ${total}`;
+      if (shots.clientWidth === width) index = current();
+      const label = `${index + 1} of ${total}`;
       if (count.textContent !== label) count.textContent = label;
     };
     turn.hidden = false;
@@ -270,8 +286,13 @@
     shots.addEventListener("scroll", show, { passive: true });
     turn.addEventListener("click", e => {
       const button = e.target.closest("button");
-      if (button) shots.scrollTo({ left: (current() + Number(button.dataset.step) + total) % total * shots.clientWidth });
+      if (button) shots.scrollTo({ left: (current() + Number(button.dataset.step) + total) % total * shots.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     });
+    // Keeps the same picture in view when the window changes size or a phone is turned.
+    new ResizeObserver(() => {
+      width = shots.clientWidth;
+      shots.scrollTo({ left: index * width, behavior: "instant" });
+    }).observe(shots);
     show();
   }
 
