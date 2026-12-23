@@ -34,6 +34,11 @@ int main()
     while (!list.empty()) fsMapListRemove(list, list.front());
     check(consistent(0), "remove all");
 
+    for (Object& obj : o) fsMapListAdd(list, &obj);
+    list.clear();   // as LLViewerObjectList::killAllObjects() does
+    for (Object& obj : o) fsMapListRemove(list, &obj);
+    check(consistent(0), "remove after the list was cleared");
+
     FSOrphanMap<int> orphans;
     const uint64_t region1 = 1ull << 32, region2 = 2ull << 32;
     orphans.add(region1 | 7, 100);
