@@ -137,8 +137,8 @@ void VulkanFramebufferBackend::ensureDrawCache(Framebuffer& f)
 bool VulkanFramebufferBackend::hasStorage(const Attachment& a) const
 {
     if (!a.texture) return true;
-    auto it = mCtx->textures->mTextures.find(a.texture);
-    return it != mCtx->textures->mTextures.end() && it->second.image;
+    const auto* t = mCtx->textures->findTexture(a.texture);
+    return t && t->image;
 }
 bool VulkanFramebufferBackend::drawable()
 {
@@ -150,9 +150,9 @@ bool VulkanFramebufferBackend::drawable()
 VulkanFramebufferBackend::Image VulkanFramebufferBackend::imageOf(const Attachment& a)
 {
     if (!a.texture) return {};
-    auto it = mCtx->textures->mTextures.find(a.texture);
-    if (it == mCtx->textures->mTextures.end() || !it->second.image) fail("attachment texture has no storage");
-    auto& t = it->second;
+    auto* tex = mCtx->textures->findTexture(a.texture);
+    if (!tex || !tex->image) fail("attachment texture has no storage");
+    auto& t = *tex;
     if ((U32) a.level >= t.levels || !t.attachmentCapable) fail("texture level or format is not renderable");
     if (!t.asTarget)
     {
@@ -440,6 +440,7 @@ bool VulkanFramebufferBackend::prepareSample(U32 texture)
         for (size_t u = 0; u < VulkanTextureBackend::kUnits; ++u)
             if (mCtx->textures->mUnitTex[u] == texture && mCtx->textures->mUnitPtr[u]) { tp = mCtx->textures->mUnitPtr[u]; break; }
     }
+    if (!tp) tp = mCtx->textures->findTexture(texture);
     auto& t = tp ? *tp : mCtx->textures->mTextures.at(texture);
     if (mDraw)
     {

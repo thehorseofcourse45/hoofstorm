@@ -1014,7 +1014,9 @@ void VulkanTextureBackend::generate(S32 count, U32* names)
     for (S32 i = 0; i < count; ++i)
     {
         names[i] = mNext++;
-        mTextures[names[i]];
+        Tex& t = mTextures[names[i]];
+        if (mByName.size() <= names[i]) mByName.resize(size_t(names[i]) + 1);
+        mByName[names[i]] = &t;
     }
 }
 
@@ -1028,6 +1030,7 @@ void VulkanTextureBackend::destroy(S32 count, const U32* names)
             continue;
         }
         destroyImage(it->second);
+        if (names[i] < mByName.size()) mByName[names[i]] = nullptr;
         mTextures.erase(it);
         for (size_t u = 0; u < kUnits; ++u)
         {
@@ -1052,7 +1055,8 @@ void VulkanTextureBackend::bind(U32 target, U32 texture)
     mUnitPtr[mActive] = nullptr;
     if (texture)
     {
-        Tex& t = mTextures[texture];       // a name the viewer made up (LLTexUnit::bindManual) still gets an object
+        Tex* found = findTexture(texture);
+        Tex& t = found ? *found : mTextures[texture];       // a name the viewer made up (LLTexUnit::bindManual) still gets an object
         if (!t.glTarget)
         {
             t.glTarget = isCubeFace(target) ? glc::TEXTURE_CUBE_MAP : target;

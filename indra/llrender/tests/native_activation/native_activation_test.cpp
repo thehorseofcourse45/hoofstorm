@@ -43,7 +43,7 @@ int main(int argc, char** argv)
         100,100,800,600,useGL&&!fallback?0:LL_WINDOW_VULKAN);
     expect("viewer native window created",window != nullptr);
     if (!window) return 1;
-    window->show(); window->gatherInput();
+    window->show(); window->gatherInput(true);
     expect("active API matches explicit window request",isVulkanRenderBackendActive()!=useGL);
     expect("WGL context matches GL-only path",(wglGetCurrentContext()!=nullptr)==useGL);
     if(useGL)
@@ -188,12 +188,12 @@ int main(int argc, char** argv)
         const auto handle=window->getPlatformWindow();
         expect("resize preserves native window and active backend",window->switchContext(false,LLCoordScreen(640,480),true) &&
             window->getPlatformWindow()==handle && isVulkanRenderBackendActive());
-        window->gatherInput();
+        window->gatherInput(true);
         expect("drawing and presentation survive resize",frame());
-        window->minimize();window->gatherInput();
+        window->minimize();window->gatherInput(true);
         const float clear[4]={0,0,0,1};
         expect("minimized native window skips acquisition and defers preview work",!beginRenderBackendFrame(clear) && !isRenderBackendFrameActive());
-        window->restore();window->gatherInput();
+        window->restore();window->gatherInput(true);
         expect("restored native window draws",frame());
         uploadRenderUniformBuffer(blocks[0],white,sizeof white);
         deleteRenderUniformBuffer(0); // deleting GL name zero must preserve the native fallback buffer

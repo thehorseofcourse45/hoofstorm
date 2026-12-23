@@ -1,0 +1,168 @@
+main thread 13704: 1500 samples, 8 in a wait/sleep (1%)
+
+== inclusive (share of samples containing the function)
+100.0%  LLAppViewer::frame
+100.0%  RtlUserThreadStart
+100.0%  __scrt_common_main_seh
+100.0%  BaseThreadInitThunk
+100.0%  LLAppViewer::doFrame
+100.0%  wWinMain
+ 70.3%  display
+ 28.6%  LLPipeline::generateSunShadow
+ 21.0%  LLAppViewer::idle
+ 19.7%  LLPipeline::stateSort
+ 18.3%  LLPipeline::renderShadow
+ 12.5%  LLViewerObjectList::update
+ 12.1%  LLPipeline::renderGeomDeferred
+ 10.9%  `LLPipeline::renderGeomDeferred'::`9'::<lambda_1>::operator()
+  9.8%  LLPipeline::renderDeferredLighting
+  9.1%  LLPipeline::updateCull
+  8.7%  LLSpatialPartition::cull
+  8.3%  LLPipeline::renderGeomPostDeferred
+  8.3%  LLViewerOctreeCull::traverse
+  7.9%  LLReflectionMapManager::update
+  7.9%  LLReflectionMapManager::updateProbeFace
+  7.9%  `LLAppViewer::doFrame'::`68'::<lambda_1>::operator()
+  7.9%  LLReflectionMapManager::doProbeUpdate
+  7.8%  LLViewerWindow::cubeSnapshot
+  7.8%  LLReflectionMap::update
+  7.7%  display_cube_face
+  7.3%  LLVOAvatar::idleUpdate
+  6.0%  LLDrawPoolMaterials::renderDeferred
+  6.0%  LLPipeline::getVisiblePointCloud
+  6.0%  LLVOAvatar::updateCharacter
+  5.9%  LLSpatialPartition::getVisibleExtents
+  5.8%  LLOctreeCullVisExtents::traverse
+  5.7%  LLDrawPoolAlpha::renderPostDeferred
+  5.7%  rt::Thread::append
+  5.7%  render_ui
+  5.7%  LLTexUnit::bindFast
+  5.6%  LLPipeline::postSort
+  5.5%  LLPipeline::markVisible
+  5.2%  LLDrawPoolAlpha::renderAlpha
+  5.2%  LLDrawPoolAlpha::forwardRender
+  4.6%  LLRenderPass::pushBatches
+  4.4%  LLRenderPass::pushBatch
+  4.3%  LLTreeNode<LLViewerOctreeEntry>::getListener
+  4.2%  LLSpatialBridge::setVisible
+  4.1%  memmove
+  4.1%  LLMotionController::updateMotions
+  3.9%  std::vector<unsigned char,std::allocator<unsigned char> >::resize
+  3.9%  LLVOAvatar::flushDeferredMotions
+  3.8%  LLOcclusionCullingGroup::checkOcclusion
+  3.7%  LLPipeline::updateGeom
+  3.7%  LLPipeline::rebuildPriorityGroups
+  3.7%  LLMotionController::updateMotionsByType
+  3.6%  LLOctreeCull::earlyFail
+  2.9%  LLParticlePartition::rebuildGeom
+  2.7%  LLPipeline::renderObjects
+  2.7%  LLVOPartGroup::updateGeometry
+  2.7%  LLView::drawChildren
+  2.7%  LLViewerWindow::draw
+  2.7%  LLPanel::draw
+  2.7%  render_ui_2d
+  2.7%  LLViewerPartSim::updateSimulation
+  2.6%  LLPipeline::markNotCulled
+  2.5%  LLViewerOctreeCull::visit
+  2.5%  LLVertexBuffer::setBufferAndDrawRange
+  2.5%  LLView::drawChild
+  2.5%  LLLayoutStack::draw
+  2.5%  LLOctreeMarkNotCulled::traverse
+  2.3%  LLDrawable::updateDistance
+  2.3%  LLDrawPoolSimple::renderDeferred
+  2.1%  LLKeyframeMotion::onUpdate
+
+== self (first C++ frame of each sample)
+  4.3%  LLTexUnit::bindFast
+  4.3%  LLTreeNode<LLViewerOctreeEntry>::getListener
+  4.3%  LLPipeline::postSort
+  3.9%  std::vector<unsigned char,std::allocator<unsigned char> >::resize
+  2.4%  LLOcclusionCullingGroup::checkOcclusion
+  2.3%  LLVOPartGroup::updateGeometry
+  2.1%  LLPipeline::stateSort
+  1.9%  LLJoint::touch
+  1.7%  rt::Thread::append
+  1.5%  `LLPipeline::stateSort'::`2'::<lambda_2>::operator()
+  1.5%  LLOctreeCullVisExtents::traverse
+  1.5%  LLOctreeCullVisExtents::earlyFail
+  1.4%  LLXformMatrix::update
+  1.3%  LLViewerPartGroup::updateParticles
+  1.3%  LLSpatialPartition::calcDistance
+  1.3%  LLOctreeCull::earlyFail
+  1.2%  LLViewerOctreeCull::traverse
+  1.1%  LLPipeline::markNotCulled
+  1.1%  LLKeyframeMotion::RotationCurve::getValue
+  1.1%  LLPipeline::markVisible
+  1.1%  LLCamera::AABBInFrustum
+  1.0%  LLParticlePartition::addGeometryCount
+  0.9%  LLOctreeMarkNotCulled::traverse
+  0.9%  LLPoseBlender::addMotion
+  0.8%  LLViewerTextureList::updateImageDecodePriority
+  0.8%  LLPipeline::renderDeferredLighting
+  0.7%  LLVOVolume::animateTextures
+  0.7%  LLDrawPoolAlpha::renderAlpha
+  0.7%  LLVOPartGroup::getGeometry
+  0.7%  LLSpatialBridge::setVisible
+  0.7%  LLRenderPass::pushUntexturedBatches
+  0.7%  LLDrawable::updateDistance
+  0.7%  LLKeyframeMotion::PositionCurve::getValue
+  0.7%  LLDrawPoolMaterials::renderDeferred
+  0.7%  LLAvatarJoint::updateLOD
+  0.7%  LLRender::syncMatrices
+  0.7%  LLVOAvatar::flushDeferredMotions
+  0.7%  VulkanQueryBackend::object
+  0.7%  LLParticlePartition::getGeometry
+  0.7%  LLVertexBuffer::setBufferAndDrawRange
+
+== stacks through LLPipeline::generateSunShadow
+  1.8%  LLPipeline::postSort < LLPipeline::stateSort < LLPipeline::renderShadow < LLPipeline::generateSunShadow < display < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  1.0%  LLParticlePartition::addGeometryCount < LLParticlePartition::rebuildGeom < LLPipeline::rebuildPriorityGroups < LLPipeline::generateSunShadow < display < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  0.8%  LLPipeline::stateSort < LLPipeline::renderShadow < LLPipeline::generateSunShadow < display < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  0.7%  LLPipeline::markVisible < LLPipeline::stateSort < LLPipeline::renderShadow < LLPipeline::generateSunShadow < display < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  0.7%  LLParticlePartition::getGeometry < LLParticlePartition::rebuildGeom < LLPipeline::rebuildPriorityGroups < LLPipeline::generateSunShadow < display < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  0.5%  LLSpatialGroup::changeLOD < LLPipeline::stateSort < LLPipeline::renderShadow < LLPipeline::generateSunShadow < display < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  0.5%  LLTreeNode<LLViewerOctreeEntry>::getListener < LLOctreeCullVisExtents::traverse < LLOctreeCullVisExtents::traverse < LLOctreeCullVisExtents::traverse < LLOctreeCullVisExtents::traverse < LLOctreeCullVisExtents::traverse < LLOctreeCullVisExtents::traverse < LLOctreeCullVisExtents::traverse < LLOctreeCullVisExtents::traverse < LLOctreeCullVisExtents::traverse < LLSpatialPartition::getVisibleExtents < LLPipeline::getVisiblePointCloud < LLPipeline::generateSunShadow < display
+  0.5%  LLVOPartGroup::getGeometry < LLVOPartGroup::getGeometry < LLParticlePartition::getGeometry < LLParticlePartition::rebuildGeom < LLPipeline::rebuildPriorityGroups < LLPipeline::generateSunShadow < display < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+
+== 1 below LLPipeline::generateSunShadow
+ 18.3%  LLPipeline::renderShadow
+  6.0%  LLPipeline::getVisiblePointCloud
+  3.7%  LLPipeline::rebuildPriorityGroups
+  0.2%  LLRenderPass::pushBatch
+  0.1%  LLShadowRigLod::pump
+  0.1%  LLPipeline::pushRenderTypeMask
+  0.1%  LLPipeline::hasRenderDebugMask
+
+== 2 below LLPipeline::generateSunShadow
+  9.5%  LLPipeline::stateSort
+  5.9%  LLSpatialPartition::getVisibleExtents
+  3.2%  LLPipeline::updateCull
+  2.9%  LLParticlePartition::rebuildGeom
+  2.7%  LLPipeline::renderObjects
+  0.9%  LLPipeline::renderMaskedObjects
+  0.8%  LLPipeline::renderGeomShadow
+  0.8%  LLPipeline::renderAlphaObjects
+  0.7%  LLVolumeGeometryManager::rebuildGeom
+  0.2%  LLRenderPass::pushMaskBatches
+  0.2%  LLRenderPass::pushUntexturedGLTFBatch
+  0.1%  operator new
+  0.1%  LLVertexBuffer::setBufferAndDrawRange
+  0.1%  LLRenderPass::pushRiggedGLTFBatches
+  0.1%  LLRenderPass::applyModelMatrix
+
+== 3 below LLPipeline::generateSunShadow
+  5.8%  LLOctreeCullVisExtents::traverse
+  3.5%  LLPipeline::markVisible
+  3.1%  LLPipeline::postSort
+  3.1%  LLSpatialPartition::cull
+  1.9%  LLRenderPass::pushBatches
+  1.7%  LLParticlePartition::getGeometry
+  1.1%  LLParticlePartition::addGeometryCount
+  0.9%  LLRenderPass::pushUntexturedRiggedBatches
+  0.9%  `LLPipeline::stateSort'::`2'::<lambda_2>::operator()
+  0.7%  LLDrawPoolAvatar::renderShadow
+  0.7%  LLRenderPass::pushBatch
+  0.6%  LLSpatialGroup::changeLOD
+  0.5%  LLRenderPass::pushMaskBatches
+  0.4%  LLVolumeGeometryManager::genDrawInfo
+  0.4%  LLRenderPass::pushRiggedMaskBatches

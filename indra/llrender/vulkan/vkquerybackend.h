@@ -5,6 +5,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <unordered_map>
 
 class VulkanQueryBackend
 {
@@ -18,6 +19,7 @@ public:
     void end(uint32_t target);
     bool available(uint32_t id);
     uint64_t result(uint32_t id);
+    bool tryResult(uint32_t id, uint64_t& value);     // available() and result() in one lookup; never waits
     void beginRendering();
     void endRendering();
     bool statisticsActive() const { return mActive.count(0x8C87)!=0; }
@@ -61,7 +63,7 @@ private:
     VkContext* mCtx;
     mutable std::recursive_mutex mLock;     // the threaded renderer reads results on the main thread while the render thread records
     std::vector<std::shared_ptr<Page>> mPages;
-    std::map<uint32_t, Query> mQueries;
+    std::unordered_map<uint32_t, Query> mQueries;
     std::map<uint32_t, uint32_t> mActive;
     Slot mOcclusion{}, mStatistics{};
     struct Segment { uint32_t program; Slot slot; uint32_t draws; uint32_t ordinal = 0; int32_t stats = -1; };

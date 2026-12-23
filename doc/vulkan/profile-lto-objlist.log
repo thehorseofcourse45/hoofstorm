@@ -1,0 +1,169 @@
+main thread 13704: 1500 samples, 12 in a wait/sleep (1%)
+
+== inclusive (share of samples containing the function)
+100.0%  LLAppViewer::doFrame
+100.0%  wWinMain
+100.0%  __scrt_common_main_seh
+100.0%  LLAppViewer::frame
+100.0%  RtlUserThreadStart
+100.0%  BaseThreadInitThunk
+ 70.6%  display
+ 30.4%  LLPipeline::generateSunShadow
+ 19.3%  LLPipeline::stateSort
+ 19.3%  LLPipeline::renderShadow
+ 18.9%  LLAppViewer::idle
+ 11.7%  LLPipeline::renderGeomDeferred
+ 11.0%  LLViewerObjectList::update
+ 10.6%  LLPipeline::updateCull
+ 10.1%  LLSpatialPartition::cull
+ 10.1%  `LLPipeline::renderGeomDeferred'::`9'::<lambda_1>::operator()
+  9.9%  LLPipeline::renderDeferredLighting
+  9.8%  LLViewerOctreeCull::traverse
+  9.7%  `LLAppViewer::doFrame'::`68'::<lambda_1>::operator()
+  9.7%  LLReflectionMapManager::update
+  9.6%  LLReflectionMapManager::updateProbeFace
+  9.6%  LLReflectionMapManager::doProbeUpdate
+  9.5%  LLViewerWindow::cubeSnapshot
+  9.5%  LLReflectionMap::update
+  9.5%  display_cube_face
+  8.1%  LLPipeline::renderGeomPostDeferred
+  6.8%  LLVOAvatar::idleUpdate
+  6.6%  LLSpatialPartition::getVisibleExtents
+  6.6%  LLPipeline::getVisiblePointCloud
+  6.6%  LLOctreeCullVisExtents::traverse
+  6.5%  render_ui
+  6.1%  LLDrawPoolAlpha::renderPostDeferred
+  5.9%  LLPipeline::postSort
+  5.9%  LLDrawPoolMaterials::renderDeferred
+  5.4%  LLPipeline::markVisible
+  5.4%  LLVOAvatar::updateCharacter
+  5.1%  LLDrawPoolAlpha::forwardRender
+  5.1%  LLDrawPoolAlpha::renderAlpha
+  4.3%  LLTexUnit::bindFast
+  4.2%  rt::Thread::append
+  3.9%  LLSpatialBridge::setVisible
+  3.9%  LLRenderPass::pushBatches
+  3.9%  LLPipeline::rebuildPriorityGroups
+  3.8%  memmove
+  3.7%  LLViewerWindow::draw
+  3.7%  render_ui_2d
+  3.7%  LLOcclusionCullingGroup::checkOcclusion
+  3.7%  LLViewerOctreeCull::visit
+  3.7%  LLPanel::draw
+  3.7%  LLView::drawChildren
+  3.7%  LLTreeNode<LLViewerOctreeEntry>::getListener
+  3.5%  LLView::drawChild
+  3.5%  LLLayoutStack::draw
+  3.3%  LLOctreeCull::earlyFail
+  3.3%  LLPipeline::markNotCulled
+  3.3%  LLRenderPass::pushBatch
+  3.3%  LLVOAvatar::flushDeferredMotions
+  3.2%  LLParticlePartition::rebuildGeom
+  3.0%  LLPipeline::updateGeom
+  2.9%  LLPipeline::renderObjects
+  2.9%  LLMotionController::updateMotions
+  2.9%  std::vector<unsigned char,std::allocator<unsigned char> >::resize
+  2.5%  LLMotionController::updateMotionsByType
+  2.5%  LLVOPartGroup::updateGeometry
+  2.5%  LLOctreeCullVisExtents::earlyFail
+  2.2%  LLDrawPoolSimple::renderDeferred
+  2.2%  LLVOAvatar::updateSkinInfoMatrixPalette
+  2.1%  LLParticlePartition::getGeometry
+  2.1%  LLVOAvatar::idleUpdateMisc
+  2.0%  LLViewerTextureList::updateImages
+
+== self (first C++ frame of each sample)
+  4.9%  LLPipeline::postSort
+  3.7%  LLTreeNode<LLViewerOctreeEntry>::getListener
+  3.3%  LLTexUnit::bindFast
+  2.9%  std::vector<unsigned char,std::allocator<unsigned char> >::resize
+  2.7%  LLOcclusionCullingGroup::checkOcclusion
+  2.5%  LLOctreeCullVisExtents::earlyFail
+  2.4%  LLPipeline::stateSort
+  2.3%  LLVOPartGroup::updateGeometry
+  1.9%  LLPipeline::markNotCulled
+  1.8%  LLViewerOctreeCull::traverse
+  1.5%  LLOctreeCull::earlyFail
+  1.4%  LLOctreeCullVisExtents::traverse
+  1.3%  LLJoint::touch
+  1.2%  LLPipeline::markVisible
+  1.2%  rt::Thread::append
+  1.1%  LLVOPartGroup::getGeometry
+  1.1%  LLSpatialPartition::calcDistance
+  1.1%  LLPipeline::renderDeferredLighting
+  1.0%  LLRenderPass::pushUntexturedBatches
+  1.0%  `LLPipeline::stateSort'::`2'::<lambda_2>::operator()
+  0.9%  LLSpatialBridge::setVisible
+  0.9%  LLXformMatrix::update
+  0.9%  LLSkinningUtil::initSkinningMatrixPalette
+  0.9%  LLCamera::AABBInFrustum
+  0.9%  LLViewerTextureList::updateImageDecodePriority
+  0.9%  LLVOAvatar::flushDeferredMotions
+  0.9%  LLViewerPartGroup::updateParticles
+  0.9%  LLDrawPoolMaterials::renderDeferred
+  0.9%  LLGLSLShader::uniform1f
+  0.8%  LLDrawPoolAlpha::renderAlpha
+  0.8%  LLVOAvatar::idleUpdateMisc
+  0.8%  LLParticlePartition::addGeometryCount
+  0.7%  rt::VertexProxy::setBuffersAndDrawIndexed
+  0.7%  LLFace::calcPixelArea
+  0.7%  LLRenderPass::pushBatch
+  0.6%  VulkanQueryBackend::object
+  0.6%  LLGLSLShader::getUniformLocation
+  0.6%  LLAvatarJoint::updateLOD
+  0.6%  LLKeyframeMotion::RotationCurve::getValue
+  0.5%  LLViewerOctreeCull::visit
+
+== stacks through LLViewerObjectList::update
+  0.7%  ZwWaitForAlertByThreadId < RtlSleepConditionVariableSRW < SleepConditionVariableSRW < Cnd_wait < LLVOAvatar::flushDeferredMotions < LLViewerObjectList::update < LLAppViewer::idle < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  0.5%  LLVOAvatar::idleUpdateMisc < LLVOAvatar::flushDeferredMotions < LLViewerObjectList::update < LLAppViewer::idle < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  0.5%  LLVOVolume::animateTextures < LLViewerObjectList::update < LLAppViewer::idle < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  0.3%  LLKeyframeMotion::RotationCurve::getValue < LLKeyframeMotion::applyKeyframes < LLKeyframeMotion::onUpdate < LLMotionController::updateMotionsByType < LLMotionController::updateMotions < LLVOAvatar::updateCharacter < LLVOAvatar::idleUpdate < LLViewerObjectList::update < LLAppViewer::idle < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk
+  0.3%  LLJoint::touch < LLJoint::touch < LLJoint::touch < LLJoint::touch < LLJoint::touch < LLJoint::touch < LLJoint::touch < LLJoint::touch < LLJoint::touch < LLJoint::touch < LLJoint::touch < LLJoint::touch < LLJoint::touch < LLJoint::touch
+  0.3%  LLPoseBlender::addMotion < LLMotionController::updateMotionsByType < LLMotionController::updateMotions < LLVOAvatar::updateCharacter < LLVOAvatar::idleUpdate < LLViewerObjectList::update < LLAppViewer::idle < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+  0.2%  LLJointStateBlender::addJointState < LLPoseBlender::addMotion < LLMotionController::updateMotionsByType < LLMotionController::updateMotions < LLVOAvatar::updateCharacter < LLVOAvatar::idleUpdate < LLVOAvatarSelf::idleUpdate < LLViewerObjectList::update < LLAppViewer::idle < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk
+  0.2%  LLMotionController::updateMotionsByType < LLMotionController::updateMotions < LLVOAvatar::updateCharacter < LLVOAvatar::idleUpdate < LLVOAvatarSelf::idleUpdate < LLViewerObjectList::update < LLAppViewer::idle < LLAppViewer::doFrame < LLAppViewer::frame < wWinMain < __scrt_common_main_seh < BaseThreadInitThunk < RtlUserThreadStart
+
+== 1 below LLViewerObjectList::update
+  5.1%  LLVOAvatar::idleUpdate
+  3.3%  LLVOAvatar::flushDeferredMotions
+  1.7%  LLVOAvatarSelf::idleUpdate
+  0.6%  LLVOVolume::animateTextures
+  0.3%  LLVOVolume::updateTextureVirtualSize
+  0.1%  LLVOAvatar::cullAvatarsByPixelArea
+  0.1%  LLVolumeImplFlexible::doIdleUpdate
+  0.1%  LLViewerObject::idleUpdate
+
+== 2 below LLViewerObjectList::update
+  4.1%  LLVOAvatar::updateCharacter
+  1.8%  LLVOAvatar::idleUpdateMisc
+  1.7%  LLVOAvatar::idleUpdate
+  0.9%  FSParallelPool::work
+  0.8%  Cnd_wait
+  0.3%  LLVOAvatar::idleUpdateNameTag
+  0.1%  LLDrawable::isVisible
+  0.1%  Cnd_broadcast
+  0.1%  LLVOAvatar::isFullyBaked
+  0.1%  LLViewerObject::updateDrawable
+  0.1%  LLPipeline::updateMoveDampedAsync
+  0.1%  std::basic_iostream<char,std::char_traits<char> >::basic_iostream<char,std::char_traits<char> >
+  0.1%  LLVOAvatar::idleUpdateVoiceVisualizer
+  0.1%  LLFace::getTextureVirtualSize
+  0.1%  LLDrawable::getFace
+
+== 3 below LLViewerObjectList::update
+  1.3%  LLVOAvatar::updateCharacter
+  1.3%  LLJoint::updateWorldMatrixChildren
+  1.1%  LLVOAvatar::updateRootPositionAndRotation
+  1.1%  LLMotionController::updateMotions
+  0.9%  `LLVOAvatar::flushDeferredMotions'::`2'::<lambda_1>::operator()
+  0.8%  SleepConditionVariableSRW
+  0.3%  LLVOAvatar::idleUpdateNameTagText
+  0.3%  LLSpatialBridge::move
+  0.3%  LLVOAvatar::idleUpdateMisc
+  0.3%  LLSpatialBridge::updateMove
+  0.2%  LLVOAvatar::updateHeadOffset
+  0.2%  LLMotionController::findMotion
+  0.2%  LLSpatialPartition::move
+  0.1%  LLVOAvatarSelf::idleUpdateAppearanceAnimation
+  0.1%  RtlWakeAllConditionVariable

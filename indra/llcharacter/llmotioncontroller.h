@@ -133,6 +133,8 @@ public:
     // Read the clock now; the next updateMotions() uses this reading instead of its own. A deferred update that runs on a
     // worker thread would otherwise take its time step from whenever the worker starts, which varies from frame to frame.
     void sampleTimer() { mSampledTimer = mTimer.getElapsedTimeF32(); mHasSampledTimer = true; }
+    // Main-thread half of a deferred update: asset fetches and motion activation happen here, so the worker's updateMotions() skips them.
+    void prepareDeferredUpdate() { sampleTimer(); updateLoadingMotions(); mLoadingMotionsUpdated = true; }
 
     // minimal update (e.g. while hidden)
     void updateMotionsMinimal();
@@ -150,7 +152,7 @@ public:
     void pauseAllMotions();
     void unpauseAllMotions();
     bool isPaused() const { return mPaused; }
-    bool hasLoadingMotions() const { return !mLoadingMotions.empty(); }     // updateMotions() would start asset fetches
+    bool hasLoadingMotions() const { return !mLoadingMotions.empty(); }
     S32 getPausedFrame() const { return mPausedFrame; }
 
     void setTimeStep(F32 step);
@@ -227,6 +229,7 @@ protected:
     F32                 mPrevTimerElapsed;
     F32                 mSampledTimer = 0.f;
     bool                mHasSampledTimer = false;
+    bool                mLoadingMotionsUpdated = false;
     F32                 mAnimTime;
     F32                 mLastTime;
     bool                mHasRunOnce;

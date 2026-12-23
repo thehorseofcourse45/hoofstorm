@@ -11760,6 +11760,10 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
     }
     lap();
 
+    // Far cascades (2 & 3) cover coarse texels where alpha-masked foliage/hair/grass discard passes
+    // disable early-Z and add 5 shader binds for negligible visual difference.
+    const bool skip_far_alpha_mask = (sShadowCascade >= 2 && RenderShadowDetail <= 2);
+    if (!skip_far_alpha_mask)
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("shadow alpha");
         LL_PROFILE_GPU_ZONE("shadow alpha");
@@ -12362,6 +12366,12 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
             ~CascadeTimeGuard() { acc += t.getElapsedTimeF64() * 1000.0; }
         };
 
+        // FSShadowThrottle state, main camera only. Probe renders overwrite mShadowModelview/mShadowProjection for cascades 0-1.
+        static bool sCascadeValid[4] = { false, false, false, false };
+        static LLVector3 sLastCascadeCamPos[4];
+        static glm::mat4 sMainShadowModelview[4];
+        static glm::mat4 sMainShadowProjection[4];
+
         for (S32 j = 0; j < (gCubeSnapshot ? 2 : 4); j++)
         {
             if (gCubeSnapshot)
@@ -12396,6 +12406,25 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
             }
 
             CascadeTimeGuard cascade_guard(cascade_ms[j]);
+
+            // Every other frame a throttled cascade keeps its map and matrices. Decided before the culling and frustum fit below.
+            static LLCachedControl<bool> shadow_throttle(gSavedSettings, "FSShadowThrottle", true);
+            const LLVector3 cur_cam_pos = camera.getOrigin();
+            const bool cam_moved_far = (cur_cam_pos - sLastCascadeCamPos[j]).lengthSquared() > 1.0f;
+            const bool throttle_j = (j >= 2) || (j == 1 && !cam_moved_far);
+            const bool skip_cascade = shadow_throttle && !gCubeSnapshot && throttle_j && j <= RenderShadowSplits &&
+                                      sCascadeValid[j] && (((gFrameCount + j) & 1) != 0);
+            if (skip_cascade)
+            {
+                const glm::mat4 trans(0.5f, 0.0f, 0.0f, 0.0f,
+                                      0.0f, 0.5f, 0.0f, 0.0f,
+                                      0.0f, 0.0f, 0.5f, 0.0f,
+                                      0.5f, 0.5f, 0.5f, 1.0f);
+                mShadowModelview[j] = sMainShadowModelview[j];
+                mShadowProjection[j] = sMainShadowProjection[j];
+                mSunShadowMatrix[j] = trans * mShadowProjection[j] * mShadowModelview[j] * inv_view;
+                continue;
+            }
 
             if (!hasRenderDebugMask(RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
             {
@@ -12451,6 +12480,10 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
                 || !gPipeline.getVisiblePointCloud(shadow_cam, min, max, fp, lightDir))
             {
                 rendered[j].valid = false;
+                if (!gCubeSnapshot)
+                {
+                    sCascadeValid[j] = false;
+                }
                 //no possible shadow receivers
                 if (!gPipeline.hasRenderDebugMask(LLPipeline::RENDER_DEBUG_SHADOW_FRUSTA) && !gCubeSnapshot)
                 {
@@ -12749,15 +12782,13 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
                             0.0f, 0.0f, 0.5f, 0.0f,
                             0.5f, 0.5f, 0.5f, 1.0f);
 
-            static LLCachedControl<bool> shadow_throttle(gSavedSettings, "FSShadowThrottle", true);
-            static bool sCascadeValid[4] = { false, false, false, false };
-            const bool skip_cascade = shadow_throttle && !gCubeSnapshot && j >= 2 && sCascadeValid[j] && (((gFrameCount + j) & 1) != 0);
-            if (skip_cascade)
+            if (!gCubeSnapshot)
             {
-                mSunShadowMatrix[j] = trans * mShadowProjection[j] * mShadowModelview[j] * inv_view;
-                continue;
+                sCascadeValid[j] = true;
+                sLastCascadeCamPos[j] = cur_cam_pos;
+                sMainShadowModelview[j] = view[j];
+                sMainShadowProjection[j] = proj[j];
             }
-            sCascadeValid[j] = true;
 
             set_current_modelview(view[j]);
             set_current_projection(proj[j]);

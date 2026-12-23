@@ -179,6 +179,7 @@ struct NativeRenderer
                     << " colors=" << byDraws[i].second[3] << ": draws/frame=" << byDraws[i].first.first / 300.0
                     << " passes/frame=" << byDraws[i].first.second / 300.0 << LL_ENDL;
             context.statPassDraws.clear();
+            context.statPassEntry = nullptr;
         }
         if (context.queries && !context.queries->passTimes.empty())     // only with FS_VK_PASS_TIMING=1
         {
@@ -858,6 +859,27 @@ void getRenderQuery64(std::uint32_t id, std::uint32_t parameter, unsigned long l
     }
 #endif
     glGetQueryObjectui64v(id,parameter,value);
+}
+bool tryGetRenderQuery32(std::uint32_t id, std::uint32_t* value)
+{
+#ifdef LL_VULKAN_RUNTIME_AVAILABLE
+    if (sNative)
+    {
+        if (sNative->thread)
+        {
+            std::lock_guard<std::mutex> lock(sNative->queryMutex);
+            if (sNative->queryBeginPending.count(id)) return false;     // the finished query it still holds is last frame's
+        }
+        std::uint64_t wide=0;
+        if (!sNative->queries->tryResult(id,wide)) return false;
+        *value=static_cast<std::uint32_t>(std::min<std::uint64_t>(wide,UINT32_MAX)); return true;
+    }
+#endif
+    GLuint available=0;
+    glGetQueryObjectuiv(id,GL_QUERY_RESULT_AVAILABLE,&available);
+    if (!available) return false;
+    glGetQueryObjectuiv(id,GL_QUERY_RESULT,value);
+    return true;
 }
 void getRenderQuery32(std::uint32_t id, std::uint32_t parameter, std::uint32_t* value)
 {

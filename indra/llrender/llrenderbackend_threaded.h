@@ -607,6 +607,7 @@ public:
         BufferHandle& cur = (kind == BufferKind::Vertex ? mBoundVB : mBoundIB);
         if (cur == handle) return;
         cur = handle;
+        mLastSetValid = false;     // bind() does not change the buffers draws use, so the next setBuffers() must be posted
         T.post([r = R, kind, handle] { r->bind(kind, handle); });
     }
     bool isBound(BufferKind kind, BufferHandle handle) const override { return (kind == BufferKind::Vertex ? mBoundVB : mBoundIB) == handle; }
@@ -662,11 +663,8 @@ public:
         memcpy(mLastOffsets, offsets, kOffsets * sizeof(U32));
         mLastSetValid = true;
         T.postData(offsets, kOffsets * sizeof(U32), [r = R, s = S, vb, ib, attribMask, mode, start, end, count, type, indexByteOffset](const void* p) {
-            if (!s->frameFailed)
-            {
-                r->setBuffers(vb, ib, attribMask, static_cast<const U32*>(p));
-                r->drawIndexed(mode, start, end, count, type, indexByteOffset);
-            }
+            r->setBuffers(vb, ib, attribMask, static_cast<const U32*>(p));     // also in a failed frame: later identical calls are skipped
+            if (!s->frameFailed) r->drawIndexed(mode, start, end, count, type, indexByteOffset);
         });
     }
     void setEnabledAttributes(U32 mask) override { (void) mask; }

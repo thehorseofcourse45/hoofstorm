@@ -1,0 +1,195 @@
+main thread 31248: 3000 samples, 80 in a wait/sleep (3%)
+
+== inclusive (share of samples containing the function)
+100.0%  RtlUserThreadStart
+100.0%  wcsrchr
+100.0%  rt::Thread::run
+100.0%  std::thread::_Invoke<std::tuple<`rt::Thread::Thread'::`2'::<lambda_1> >,0>
+100.0%  BaseThreadInitThunk
+ 99.9%  rt::Thread::execute
+ 59.5%  VulkanVertexBufferBackend::drawIndexed
+ 44.5%  VulkanVertexBufferBackend::recordCommon
+ 35.1%  `rt::Thread::post<`rt::VertexProxy::setBuffersAndDrawIndexed'::`5'::<lambda_1> >'::`2'::<lambda_1>::<lambda_invoker_cdecl>
+ 26.3%  vkResetEvent
+ 24.7%  `rt::Thread::postData<`rt::VertexProxy::setBuffersAndDrawIndexed'::`2'::<lambda_2> >'::`2'::<lambda_1>::<lambda_invoker_cdecl>
+ 18.0%  vk_icdGetInstanceProcAddrSG
+ 15.1%  VkProgram::prepareDraw
+ 13.8%  std::chrono::steady_clock::now
+ 12.3%  Query_perf_counter
+ 10.3%  RtlQueryPerformanceCounter
+  9.8%  VulkanVertexBufferBackend::resolve
+  7.3%  0x7ffb41b3ab86
+  6.7%  0x7ffb41b3a993
+  5.8%  `rt::Thread::post<`rt::TextureProxy::bind'::`2'::<lambda_1> >'::`2'::<lambda_1>::<lambda_invoker_cdecl>
+  5.6%  std::_Hash<std::_Umap_traits<unsigned int,VulkanTextureBackend::Tex,std::_Uhash_compare<unsigned int,std::hash<unsigned int>,std::equal_to<unsigned in
+  5.0%  std::map<std::array<unsigned int,4>,std::pair<unsigned __int64,unsigned __int64>,std::less<std::array<unsigned int,4> >,std::allocator<std::pair<std::
+  4.2%  VulkanTextureBackend::unitDescriptor
+  3.8%  VulkanFramebufferBackend::ensureDrawCache
+  3.6%  0x7ffb41b64d76
+  3.5%  `rt::Thread::postData<`rt::ShaderProxy::mat'::`2'::<lambda_1> >'::`2'::<lambda_1>::<lambda_invoker_cdecl>
+  3.4%  VulkanFramebufferBackend::drawable
+  3.4%  `anonymous namespace'::__std_mismatch_impl<`anonymous namespace'::_Find_traits_4,unsigned int>
+  3.3%  VulkanShaderBackend::writeMatrices
+  3.3%  VkContext::beginFrame
+  3.3%  `rt::Thread::post<``anonymous namespace'::NativeRenderer::beginThreadedFrame'::`2'::<lambda_1> >'::`2'::<lambda_1>::<lambda_invoker_cdecl>
+  2.9%  memmove
+  2.6%  std140pack::writeMatrices
+  2.6%  0x7ffb41b3a655
+  2.4%  VulkanVertexBufferBackend::getPipeline
+  2.4%  WaitForMultipleObjectsEx
+  2.4%  WaitForMultipleObjects
+  2.4%  0x7ffb41b9cc77
+  2.4%  `rt::Thread::post<`rt::VertexProxy::drawArrays'::`2'::<lambda_1> >'::`2'::<lambda_1>::<lambda_invoker_cdecl>
+  2.4%  ZwWaitForMultipleObjects
+  2.2%  VulkanFramebufferBackend::beginRendering
+  2.1%  IcdPresentBuffers
+  2.0%  VulkanFramebufferBackend::imageOf
+  1.7%  VulkanShaderBackend::writeVectors
+  1.7%  0x7ffb41b78f11
+  1.6%  `rt::ShaderProxy::uniformMatrix4fv'::`2'::<lambda_1>::<lambda_invoker_cdecl>
+  1.6%  ``anonymous namespace'::NativeRenderer::endThreadedFrame'::`2'::<lambda_1>::operator()
+  1.6%  VkContext::endFrame
+  1.5%  `rt::Thread::post<`beginRenderQuery'::`5'::<lambda_1> >'::`2'::<lambda_1>::<lambda_invoker_cdecl>
+  1.4%  0x7ffb41b64ef5
+  1.3%  `rt::ShaderProxy::uniformMatrix3x4fv'::`2'::<lambda_1>::<lambda_invoker_cdecl>
+  1.2%  VulkanFramebufferBackend::clear
+  1.2%  VulkanQueryBackend::begin
+  1.1%  VulkanFramebufferBackend::prepareSample
+  1.1%  VkContext::uploadRingAlloc
+  1.0%  `rt::Thread::postData<`rt::ShaderProxy::vec'::`2'::<lambda_1> >'::`2'::<lambda_1>::<lambda_invoker_cdecl>
+  1.0%  VulkanFramebufferBackend::hasStorage
+  1.0%  dummy_debug_proc
+  1.0%  0x180080477
+  1.0%  0x7ffb417af54f
+  1.0%  std140pack::elemOf
+  1.0%  0x7ffb41b3c21e
+  0.9%  VulkanTextureBackend::flushBarriers
+  0.9%  0x7ffc05ac8ebe
+  0.9%  0x7ffc05ac863a
+  0.9%  0x180072fda
+  0.9%  0x7ffb41b3aafe
+  0.9%  boost::serialization::singleton<std::set<boost::serialization::void_cast_detail::void_caster const * __ptr64,boost::serialization::void_cast_detail::v
+  0.8%  DXGIReportAdapterConfiguration
+  0.8%  std::vector<VkWriteDescriptorSet,std::allocator<VkWriteDescriptorSet> >::push_back
+
+== self (first C++ frame of each sample)
+ 13.8%  std::chrono::steady_clock::now
+ 12.4%  VulkanVertexBufferBackend::drawIndexed
+ 10.7%  VulkanVertexBufferBackend::recordCommon
+  9.8%  VulkanVertexBufferBackend::resolve
+  8.5%  VkProgram::prepareDraw
+  5.6%  std::_Hash<std::_Umap_traits<unsigned int,VulkanTextureBackend::Tex,std::_Uhash_compare<unsigned int,std::hash<unsigned int>,std::equal_to<unsigned in
+  3.4%  `anonymous namespace'::__std_mismatch_impl<`anonymous namespace'::_Find_traits_4,unsigned int>
+  3.0%  VulkanTextureBackend::unitDescriptor
+  2.9%  VkContext::beginFrame
+  2.3%  rt::Thread::execute
+  2.1%  std140pack::writeMatrices
+  1.6%  VulkanVertexBufferBackend::getPipeline
+  1.5%  std::map<std::array<unsigned int,4>,std::pair<unsigned __int64,unsigned __int64>,std::less<std::array<unsigned int,4> >,std::allocator<std::pair<std::
+  1.4%  VkContext::endFrame
+  1.3%  VulkanFramebufferBackend::beginRendering
+  1.3%  VulkanShaderBackend::writeVectors
+  1.2%  VulkanFramebufferBackend::imageOf
+  1.1%  VkContext::uploadRingAlloc
+  1.1%  VulkanFramebufferBackend::prepareSample
+  1.0%  VulkanFramebufferBackend::hasStorage
+  1.0%  std140pack::elemOf
+  0.9%  VulkanTextureBackend::flushBarriers
+  0.9%  boost::serialization::singleton<std::set<boost::serialization::void_cast_detail::void_caster const * __ptr64,boost::serialization::void_cast_detail::v
+  0.8%  std::vector<VkWriteDescriptorSet,std::allocator<VkWriteDescriptorSet> >::push_back
+  0.8%  std::basic_string<char,std::char_traits<char>,std::allocator<char> >::_Construct<1,char const *>
+  0.8%  VulkanFramebufferBackend::ensureDrawCache
+  0.7%  VulkanShaderBackend::writeMatrices
+  0.6%  VulkanQueryBackend::begin
+  0.6%  `rt::Thread::post<`rt::VertexProxy::drawArrays'::`2'::<lambda_1> >'::`2'::<lambda_1>::<lambda_invoker_cdecl>
+  0.5%  VulkanQueryBackend::end
+  0.5%  VulkanVertexBufferBackend::upload
+  0.4%  `rt::Thread::post<`rt::ShaderProxy::use'::`2'::<lambda_1> >'::`2'::<lambda_1>::<lambda_invoker_cdecl>
+  0.3%  boost::serialization::singleton<boost::serialization::extended_type_info_typeid<SC_INPUT> >::singleton<boost::serialization::extended_type_info_typeid
+  0.3%  VulkanQueryBackend::passDraw
+  0.3%  `VulkanTextureBackend::generateMipmaps'::`2'::<lambda_1>::operator()
+  0.3%  std::vector<VulkanQueryBackend::Slot,std::allocator<VulkanQueryBackend::Slot> >::_Emplace_reallocate<VulkanQueryBackend::Slot const &>
+  0.3%  VulkanVertexBufferBackend::PipelineKeyHash::operator()
+  0.2%  VkContext::cache
+  0.2%  std::_Hash<std::_Umap_traits<VulkanVertexBufferBackend::PipelineKey,VkPipeline_T *,std::_Uhash_compare<VulkanVertexBufferBackend::PipelineKey,VulkanVe
+  0.2%  VulkanQueryBackend::allocate
+
+== leaf lines
+12.90%  vk_icdGetInstanceProcAddrSG @ ?
+10.33%  RtlQueryPerformanceCounter @ ?
+ 7.73%  VulkanVertexBufferBackend::resolve @ vkbackends.cpp:866
+ 5.47%  std::_Hash<std::_Umap_traits<unsigned int,VulkanTextureBacke @ xhash:701
+ 3.57%  0x7ffb41b64d76 @ ?
+ 2.93%  memmove @ ?
+ 2.57%  0x7ffb41b3a655 @ ?
+ 2.40%  ZwWaitForMultipleObjects @ ?
+ 1.67%  0x7ffb41b78f11 @ ?
+ 1.57%  Query_perf_counter @ ?
+ 1.40%  `anonymous namespace'::__std_mismatch_impl<`anonymous namesp @ vector_algorithms.cpp:4041
+ 1.33%  std140pack::writeMatrices @ llstd140pack.h:82
+ 1.30%  std::map<std::array<unsigned int,4>,std::pair<unsigned __int @ map:175
+ 1.17%  VulkanVertexBufferBackend::resolve @ vkbackends.cpp:855
+ 0.93%  rt::Thread::execute @ vkrenderthread.h:229
+ 0.90%  boost::serialization::singleton<std::set<boost::serializatio @ ?
+ 0.90%  VulkanFramebufferBackend::hasStorage @ vkframebufferbackend.cpp:140
+ 0.87%  VulkanTextureBackend::unitDescriptor @ vktexturebackend.cpp:1646
+ 0.77%  std::vector<VkWriteDescriptorSet,std::allocator<VkWriteDescr @ vector:933
+ 0.77%  Query_perf_frequency @ ?
+ 0.77%  `anonymous namespace'::__std_mismatch_impl<`anonymous namesp @ vector_algorithms.cpp:4044
+ 0.63%  rt::Thread::execute @ vkrenderthread.h:230
+ 0.63%  VulkanVertexBufferBackend::resolve @ vkbackends.cpp:871
+ 0.60%  std140pack::elemOf @ llstd140pack.h:31
+ 0.60%  VulkanShaderBackend::writeVectors @ vkshaderbackend.cpp:565
+ 0.57%  vk_icdNegotiateLoaderICDInterfaceVersion @ ?
+ 0.53%  VulkanShaderBackend::writeVectors @ vkshaderbackend.cpp:569
+ 0.53%  VulkanFramebufferBackend::imageOf @ vkframebufferbackend.cpp:171
+ 0.53%  0x7ffb41b3a68b @ ?
+ 0.50%  VkProgram::prepareDraw @ vkprogram.cpp:200
+ 0.50%  VulkanShaderBackend::writeMatrices @ vkshaderbackend.cpp:575
+ 0.47%  vkResetEvent @ ?
+ 0.47%  rt::Thread::execute @ vkrenderthread.h:244
+ 0.47%  VulkanTextureBackend::unitDescriptor @ vktexturebackend.cpp:1606
+ 0.47%  VulkanTextureBackend::unitDescriptor @ vktexturebackend.cpp:1612
+ 0.47%  VulkanVertexBufferBackend::recordCommon @ vkbackends.cpp:1054
+ 0.43%  `anonymous namespace'::__std_mismatch_impl<`anonymous namesp @ vector_algorithms.cpp:4045
+ 0.40%  QueryPerformanceCounter @ ?
+ 0.37%  VulkanFramebufferBackend::prepareSample @ vkframebufferbackend.cpp:436
+ 0.37%  VulkanTextureBackend::unitDescriptor @ vktexturebackend.cpp:1652
+ 0.37%  `rt::Thread::post<`rt::ShaderProxy::use'::`2'::<lambda_1> >' @ vkrenderthread.h:56
+ 0.30%  std::chrono::steady_clock::now @ __msvc_chrono.hpp:656
+ 0.30%  NtGdiDdDDISignalSynchronizationObjectFromGpu2 @ ?
+ 0.30%  VkProgram::prepareDraw @ vkprogram.cpp:194
+ 0.27%  RtlSizeHeap @ ?
+ 0.27%  NtGdiDdDDIWaitForSynchronizationObjectFromGpu @ ?
+ 0.27%  std::chrono::steady_clock::now @ __msvc_chrono.hpp:686
+ 0.27%  0x7ffb41b77620 @ ?
+ 0.27%  `anonymous namespace'::__std_mismatch_impl<`anonymous namesp @ vector_algorithms.cpp:4046
+ 0.27%  VulkanVertexBufferBackend::PipelineKeyHash::operator() @ vkbackends.h:204
+ 0.27%  NtGdiDdDDISubmitCommand @ ?
+ 0.27%  VkProgram::prepareDraw @ vkprogram.cpp:263
+ 0.23%  VulkanTextureBackend::unitDescriptor @ vktexturebackend.cpp:1641
+ 0.23%  VulkanQueryBackend::begin @ vkquerybackend.cpp:128
+ 0.23%  RtlFreeHeap @ ?
+ 0.23%  VkProgram::prepareDraw @ vkprogram.cpp:256
+ 0.23%  std140pack::writeMatrices @ llstd140pack.h:72
+ 0.20%  VulkanVertexBufferBackend::resolve @ vkbackends.cpp:852
+ 0.20%  0x7ffb41b64dae @ ?
+ 0.20%  VulkanVertexBufferBackend::recordCommon @ vkbackends.cpp:1111
+
+== paths LLPipeline::postSort
+
+== paths checkOcclusion
+
+== paths LLTexUnit::bindFast
+
+== paths getListener
+
+== paths earlyFail
+
+== paths LLPipeline::stateSort
+
+== paths renderDeferredLighting
+
+== paths calcDistance
+
+== paths updateImageDecodePriority

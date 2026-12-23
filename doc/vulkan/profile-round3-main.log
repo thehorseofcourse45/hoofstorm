@@ -1,0 +1,258 @@
+main thread 29672: 3000 samples, 43 in a wait/sleep (1%)
+
+== inclusive (share of samples containing the function)
+ 99.9%  RtlUserThreadStart
+ 99.9%  wWinMain
+ 99.9%  __scrt_common_main_seh
+ 99.9%  BaseThreadInitThunk
+ 99.9%  LLAppViewer::frame
+ 99.9%  LLAppViewer::doFrame
+ 73.8%  display
+ 23.9%  LLPipeline::generateSunShadow
+ 19.3%  LLAppViewer::idle
+ 18.8%  LLPipeline::stateSort
+ 18.4%  LLPipeline::renderShadow
+ 14.8%  LLPipeline::updateCull
+ 14.5%  LLSpatialPartition::cull
+ 14.1%  LLViewerOctreeCull::traverse
+ 12.1%  LLPipeline::renderDeferredLighting
+ 11.4%  LLPipeline::renderGeomDeferred
+ 10.3%  LLViewerObjectList::update
+  9.6%  LLPipeline::renderGeomPostDeferred
+  9.4%  `LLPipeline::renderGeomDeferred'::`9'::<lambda_1>::operator()
+  6.8%  LLPipeline::postSort
+  6.3%  LLOctreeCull::earlyFail
+  6.0%  LLDrawPoolAlpha::renderPostDeferred
+  5.8%  render_ui
+  5.8%  LLDrawPoolAlpha::forwardRender
+  5.7%  LLDrawPoolAlpha::renderAlpha
+  5.6%  LLOcclusionCullingGroup::checkOcclusion
+  5.6%  LLReflectionMapManager::update
+  5.6%  `LLAppViewer::doFrame'::`68'::<lambda_1>::operator()
+  5.5%  LLViewerWindow::cubeSnapshot
+  5.5%  LLReflectionMapManager::doProbeUpdate
+  5.5%  LLReflectionMap::update
+  5.5%  display_cube_face
+  5.5%  LLReflectionMapManager::updateProbeFace
+  5.3%  LLVOAvatar::idleUpdate
+  5.3%  LLTexUnit::bindFast
+  4.9%  LLDrawPoolMaterials::renderDeferred
+  4.7%  LLPipeline::rebuildPriorityGroups
+  4.6%  LLRenderPass::pushBatches
+  3.7%  LLPipeline::markNotCulled
+  3.6%  LLPipeline::markVisible
+  3.6%  LLParticlePartition::rebuildGeom
+  3.6%  LLRenderPass::pushBatch
+  3.5%  LLViewerOctreeCull::visit
+  3.5%  LLVOAvatar::updateCharacter
+  3.1%  LLVOAvatarSelf::idleUpdate
+  3.0%  LLVOAvatar::flushDeferredMotions
+  2.9%  LLPipeline::updateGeom
+  2.9%  LLTreeNode<LLViewerOctreeEntry>::getListener
+  2.8%  LLSpatialBridge::setVisible
+  2.7%  LLViewerTextureList::updateImages
+  2.6%  LLViewerWindow::draw
+  2.6%  render_ui_2d
+  2.6%  LLPanel::draw
+  2.6%  LLView::drawChildren
+  2.6%  LLViewerTextureList::updateImagesFetchTextures
+  2.5%  LLSpatialGroup::updateDistance
+  2.5%  LLLayoutStack::draw
+  2.5%  LLViewerWindow::updateUI
+  2.4%  LLView::drawChild
+  2.4%  LLVOPartGroup::updateGeometry
+  2.3%  LLVertexBuffer::setBufferAndDrawRange
+  2.3%  LLPipeline::renderObjects
+  2.3%  LLViewerTextureList::updateImageDecodePriority
+  2.2%  LLSpatialPartition::calcDistance
+  2.1%  getRenderQuery64
+  2.0%  LLMotionController::updateMotions
+  1.9%  VulkanQueryBackend::available
+  1.9%  LLMotionController::updateMotionsByType
+  1.9%  LLViewerPartSim::updateSimulation
+  1.8%  rt::Thread::append
+
+== self (first C++ frame of each sample)
+  5.5%  LLPipeline::postSort
+  4.2%  LLTexUnit::bindFast
+  3.6%  LLOcclusionCullingGroup::checkOcclusion
+  2.9%  LLTreeNode<LLViewerOctreeEntry>::getListener
+  2.7%  LLOctreeCull::earlyFail
+  2.5%  LLPipeline::stateSort
+  2.3%  LLVOPartGroup::updateGeometry
+  2.2%  LLSpatialPartition::calcDistance
+  2.0%  LLViewerOctreeCull::traverse
+  1.7%  rt::Thread::append
+  1.5%  LLViewerTextureList::updateImageDecodePriority
+  1.5%  LLVOAvatar::flushDeferredMotions
+  1.4%  LLParticlePartition::addGeometryCount
+  1.2%  `LLPipeline::stateSort'::`2'::<lambda_2>::operator()
+  1.2%  LLPipeline::markNotCulled
+  1.1%  LLPipeline::renderDeferredLighting
+  1.1%  LLVOVolume::animateTextures
+  1.0%  LLDrawPoolAlpha::renderAlpha
+  1.0%  LLViewerPartGroup::updateParticles
+  1.0%  VulkanQueryBackend::object
+  0.9%  rt::VertexProxy::setBuffersAndDrawIndexed
+  0.9%  LLDrawPoolMaterials::renderDeferred
+  0.9%  LLVertexBuffer::setBuffer
+  0.9%  LLJoint::touch
+  0.9%  LLFace::calcPixelArea
+  0.9%  LLVOPartGroup::getGeometry
+  0.8%  std::_Hash<std::_Umap_traits<unsigned int,std::vector<LLPointer<LLDrawInfo>,std::allocator<LLPointer<LLDrawInfo> > >,std::_Uhash_compare<unsigned int,
+  0.8%  LLSpatialGroup::changeLOD
+  0.7%  LLPipeline::markVisible
+  0.7%  LLGLSLShader::uniform1f
+  0.7%  LLVertexBuffer::setBufferAndDrawRange
+  0.7%  VulkanQueryBackend::read
+  0.6%  LLOctreeIntersect::check
+  0.6%  LLRender::syncMatrices
+  0.6%  LLRenderPass::pushUntexturedBatches
+  0.6%  LLKeyframeMotion::RotationCurve::getValue
+  0.5%  LLSpatialBridge::setVisible
+  0.5%  LLDrawPoolTerrain::drawLoop
+  0.5%  LLDrawable::getFace
+  0.5%  LLPipeline::calcNearbyLights
+
+== leaf lines
+ 2.73%  LLOcclusionCullingGroup::checkOcclusion @ llvieweroctree.cpp:1113
+ 2.53%  LLOctreeCull::earlyFail @ llspatialpartition.cpp:1073
+ 2.47%  LLTreeNode<LLViewerOctreeEntry>::getListener @ lltreenode.h:68
+ 1.90%  LLSpatialPartition::calcDistance @ llspatialpartition.cpp:658
+ 1.80%  LLViewerOctreeCull::traverse @ llvieweroctree.cpp:1364
+ 1.77%  LLTexUnit::bindFast @ llrender.cpp:183
+ 1.60%  LLPipeline::postSort @ pipeline.cpp:4766
+ 1.43%  LLTexUnit::bindFast @ llrender.cpp:179
+ 1.37%  LLPipeline::postSort @ pipeline.cpp:4769
+ 1.30%  ZwWaitForAlertByThreadId @ ?
+ 1.20%  LLPipeline::postSort @ pipeline.cpp:4757
+ 1.17%  RtlQueryPerformanceCounter @ ?
+ 1.13%  LLParticlePartition::addGeometryCount @ llvopartgroup.cpp:778
+ 1.10%  memmove @ ?
+ 1.10%  RtlSizeHeap @ ?
+ 0.97%  VulkanQueryBackend::object @ vkquerybackend.cpp:60
+ 0.83%  LLVertexBuffer::setBuffer @ llvertexbuffer.cpp:1104
+ 0.73%  LLPipeline::postSort @ pipeline.cpp:4754
+ 0.73%  std::_Hash<std::_Umap_traits<unsigned int,std::vector<LLPoin @ xhash:701
+ 0.67%  LLVOPartGroup::updateGeometry @ llvopartgroup.cpp:352
+ 0.67%  LLPipeline::renderDeferredLighting @ pipeline.cpp:10848
+ 0.63%  LLPipeline::stateSort @ pipeline.cpp:4378
+ 0.63%  LLViewerPartGroup::updateParticles @ llviewerpartsim.cpp:296
+ 0.63%  LLViewerTextureList::updateImageDecodePriority @ llviewertexturelist.cpp:991
+ 0.57%  LLVOPartGroup::updateGeometry @ llvopartgroup.cpp:293
+ 0.57%  LLJoint::touch @ lljoint.cpp:200
+ 0.53%  LLKeyframeMotion::RotationCurve::getValue @ llkeyframemotion.cpp:242
+ 0.53%  LLDrawPoolTerrain::drawLoop @ lldrawpoolterrain.cpp:211
+ 0.50%  LLPipeline::markNotCulled @ pipeline.cpp:3568
+ 0.50%  LLPipeline::stateSort @ pipeline.cpp:4268
+ 0.47%  LLPipeline::markVisible @ pipeline.cpp:3921
+ 0.47%  LLDrawPoolAlpha::renderAlpha @ lldrawpoolalpha.cpp:680
+ 0.47%  LLVOPartGroup::getGeometry @ llvopartgroup.cpp:463
+ 0.47%  LLRenderPass::pushUntexturedBatches @ lldrawpool.cpp:546
+ 0.47%  LLSpatialGroup::changeLOD @ llspatialpartition.cpp:755
+ 0.47%  LLPipeline::markNotCulled @ pipeline.cpp:3583
+ 0.43%  LLPipeline::stateSort @ pipeline.cpp:4215
+ 0.43%  LLDrawable::getFace @ lldrawable.h:331
+ 0.40%  LLVOPartGroup::updateGeometry @ llvopartgroup.cpp:392
+ 0.40%  rt::Thread::append @ vkrenderthread.h:203
+ 0.37%  rt::VertexProxy::setBuffersAndDrawIndexed @ llrenderbackend_threaded.h:665
+ 0.37%  LLFontFreetype::getGlyphInfo @ llfontfreetype.cpp:746
+ 0.37%  rt::VertexProxy::setBuffersAndDrawIndexed @ llrenderbackend_threaded.h:663
+ 0.37%  rt::Thread::append @ vkrenderthread.h:217
+ 0.33%  NtAlertThreadByThreadId @ ?
+ 0.33%  VulkanQueryBackend::read @ vkquerybackend.cpp:233
+ 0.33%  LLOcclusionCullingGroup::checkOcclusion @ llvieweroctree.cpp:1114
+ 0.33%  fdclass @ ?
+ 0.30%  LLViewerTextureList::updateImageDecodePriority @ llviewertexturelist.cpp:964
+ 0.30%  NtUserPeekMessage @ ?
+ 0.30%  LLAvatarJoint::updateLOD @ llavatarjoint.cpp:180
+ 0.30%  LLOctreeMarkNotCulled::traverse @ lldrawable.cpp:1507
+ 0.30%  LLVertexBuffer::setBufferAndDrawRange @ llvertexbuffer.cpp:1308
+ 0.30%  LLParticlePartition::getGeometry @ llvopartgroup.cpp:829
+ 0.27%  std::_Tree<std::_Tmap_traits<LLTextureKey,LLPointer<LLViewer @ xtree:1632
+ 0.27%  LLPipeline::stateSort @ pipeline.cpp:4345
+ 0.27%  RtlFreeHeap @ ?
+ 0.27%  LLSpatialBridge::setVisible @ lldrawable.cpp:1569
+ 0.27%  LLDrawPoolMaterials::renderDeferred @ lldrawpoolmaterials.cpp:210
+ 0.27%  LLTreeNode<LLViewerOctreeEntry>::getListener @ lltreenode.h:63
+
+== paths LLPipeline::postSort
+ 1.33%  LLPipeline::postSort:4769 < LLPipeline::stateSort:4303 < display:1037 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620
+ 0.77%  LLPipeline::postSort:4766 < LLPipeline::stateSort:4303 < LLPipeline::renderShadow:11692 < LLPipeline::generateSunShadow:12812 < display:949
+ 0.63%  LLPipeline::postSort:4766 < LLPipeline::stateSort:4303 < display:1037 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620
+ 0.57%  LLPipeline::postSort:4757 < LLPipeline::stateSort:4303 < LLPipeline::renderShadow:11692 < LLPipeline::generateSunShadow:12812 < display:949
+ 0.43%  LLPipeline::postSort:4754 < LLPipeline::stateSort:4303 < display:1037 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620
+ 0.43%  LLPipeline::postSort:4757 < LLPipeline::stateSort:4303 < display:1037 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620
+ 0.23%  LLPipeline::postSort:5024 < LLPipeline::stateSort:4303 < LLPipeline::renderShadow:11692 < LLPipeline::generateSunShadow:12812 < display:949
+
+== paths checkOcclusion
+ 1.37%  LLOcclusionCullingGroup::checkOcclusion:1113 < LLPipeline::stateSort:4272 < display:1037 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620
+ 0.63%  LLOcclusionCullingGroup::checkOcclusion:1113 < LLOctreeCull::earlyFail:1069 < LLViewerOctreeCull::traverse:1366 < LLViewerOctreeCull::traverse:1385 < LLViewerOctreeCull::traverse:1385
+ 0.53%  LLOcclusionCullingGroup::checkOcclusion:1113 < LLOctreeCull::earlyFail:1069 < LLViewerOctreeCull::traverse:1366 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1375
+ 0.40%  LLOcclusionCullingGroup::checkOcclusion:1135 < LLOctreeCull::earlyFail:1069 < LLViewerOctreeCull::traverse:1366 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1375
+ 0.33%  LLOcclusionCullingGroup::checkOcclusion:1135 < LLOctreeCull::earlyFail:1069 < LLViewerOctreeCull::traverse:1366 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1385
+ 0.33%  LLOcclusionCullingGroup::checkOcclusion:1113 < LLOctreeCull::earlyFail:1069 < LLViewerOctreeCull::traverse:1366 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1385
+ 0.30%  LLOcclusionCullingGroup::checkOcclusion:1135 < LLOctreeCull::earlyFail:1069 < LLViewerOctreeCull::traverse:1366 < LLViewerOctreeCull::traverse:1385 < LLViewerOctreeCull::traverse:1385
+
+== paths LLTexUnit::bindFast
+ 0.37%  LLTexUnit::bindFast:183 < LLRenderPass::pushBatch:796 < LLRenderPass::pushBatches:491 < LLDrawPoolSimple::renderDeferred:106 < `LLPipeline::renderGeomDeferred'::`9'::<lambd:5273
+ 0.23%  LLTexUnit::bindFast:179 < LLRenderPass::pushBatch:796 < LLRenderPass::pushBatches:491 < LLDrawPoolSimple::renderDeferred:106 < `LLPipeline::renderGeomDeferred'::`9'::<lambd:5273
+ 0.23%  LLTexUnit::bindFast:179 < LLDrawPoolMaterials::renderDeferred:256 < `LLPipeline::renderGeomDeferred'::`9'::<lambd:5273 < LLPipeline::renderGeomDeferred:5329 < display:1172
+ 0.23%  LLTexUnit::bindFast:183 < LLDrawPoolMaterials::renderDeferred:256 < `LLPipeline::renderGeomDeferred'::`9'::<lambd:5273 < LLPipeline::renderGeomDeferred:5329 < display:1172
+ 0.20%  LLTexUnit::bindFast:193 < LLDrawPoolMaterials::renderDeferred:256 < `LLPipeline::renderGeomDeferred'::`9'::<lambd:5273 < LLPipeline::renderGeomDeferred:5329 < display:1172
+ 0.20%  LLTexUnit::bindFast:183 < LLDrawPoolMaterials::renderDeferred:241 < `LLPipeline::renderGeomDeferred'::`9'::<lambd:5273 < LLPipeline::renderGeomDeferred:5329 < display:1172
+ 0.17%  LLTexUnit::bindFast:179 < LLDrawPoolMaterials::renderDeferred:256 < `LLPipeline::renderGeomDeferred'::`9'::<lambd:5273 < LLPipeline::renderGeomDeferred:5294 < display:1172
+
+== paths getListener
+ 0.70%  LLTreeNode<LLViewerOctreeEntry>::getListener:68 < LLViewerOctreeCull::traverse:1364 < LLViewerOctreeCull::traverse:1385 < LLViewerOctreeCull::traverse:1385 < LLViewerOctreeCull::traverse:1385
+ 0.30%  LLTreeNode<LLViewerOctreeEntry>::getListener:68 < LLViewerOctreeCull::traverse:1364 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1375
+ 0.27%  LLTreeNode<LLViewerOctreeEntry>::getListener:68 < LLViewerOctreeCull::traverse:1364 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1385 < LLViewerOctreeCull::traverse:1385
+ 0.23%  LLTreeNode<LLViewerOctreeEntry>::getListener:68 < LLViewerOctreeCull::traverse:1364 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1385
+ 0.20%  LLTreeNode<LLViewerOctreeEntry>::getListener:68 < LLOcclusionCullingGroup::checkOcclusion:1113 < LLPipeline::stateSort:4272 < display:1037 < LLAppViewer::doFrame:1922
+ 0.10%  LLTreeNode<LLViewerOctreeEntry>::getListener:68 < LLOctreeMarkNotCulled::traverse:1507 < LLSpatialBridge::setVisible:1612 < LLPipeline::markVisible:3950 < LLPipeline::stateSort:4215
+ 0.10%  LLTreeNode<LLViewerOctreeEntry>::getListener:63 < LLViewerOctreeCull::traverse:1364 < LLViewerOctreeCull::traverse:1385 < LLViewerOctreeCull::traverse:1385 < LLViewerOctreeCull::traverse:1385
+
+== paths earlyFail
+ 1.33%  LLOctreeCull::earlyFail:1073 < LLViewerOctreeCull::traverse:1366 < LLViewerOctreeCull::traverse:1385 < LLViewerOctreeCull::traverse:1385 < LLViewerOctreeCull::traverse:1385
+ 1.03%  LLOctreeCull::earlyFail:1069 < LLViewerOctreeCull::traverse:1366 < LLViewerOctreeCull::traverse:1385 < LLViewerOctreeCull::traverse:1385 < LLViewerOctreeCull::traverse:1385
+ 1.03%  LLOctreeCull::earlyFail:1069 < LLViewerOctreeCull::traverse:1366 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1385 < LLViewerOctreeCull::traverse:1385
+ 0.77%  LLOctreeCull::earlyFail:1069 < LLViewerOctreeCull::traverse:1366 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1375
+ 0.57%  LLOctreeCull::earlyFail:1069 < LLViewerOctreeCull::traverse:1366 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1385
+ 0.50%  LLOctreeCull::earlyFail:1073 < LLViewerOctreeCull::traverse:1366 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1385 < LLViewerOctreeCull::traverse:1385
+ 0.33%  LLOctreeCull::earlyFail:1073 < LLViewerOctreeCull::traverse:1366 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1375 < LLViewerOctreeCull::traverse:1385
+
+== paths LLPipeline::stateSort
+ 3.40%  LLPipeline::stateSort:4303 < display:1037 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620 < wWinMain:946
+ 2.50%  LLPipeline::stateSort:4303 < LLPipeline::renderShadow:11692 < LLPipeline::generateSunShadow:12812 < display:949 < LLAppViewer::doFrame:1922
+ 2.00%  LLPipeline::stateSort:4215 < LLPipeline::renderShadow:11692 < LLPipeline::generateSunShadow:12812 < display:949 < LLAppViewer::doFrame:1922
+ 1.77%  LLPipeline::stateSort:4272 < display:1037 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620 < wWinMain:946
+ 1.73%  LLPipeline::stateSort:4215 < display:1037 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620 < wWinMain:946
+ 0.80%  LLPipeline::stateSort:4280 < LLPipeline::renderShadow:11692 < LLPipeline::generateSunShadow:12812 < display:949 < LLAppViewer::doFrame:1922
+ 0.60%  LLPipeline::stateSort:4420 < LLPipeline::stateSort:4297 < display:1037 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620
+
+== paths renderDeferredLighting
+ 8.93%  LLPipeline::renderDeferredLighting:11097 < display:1194 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620 < wWinMain:946
+ 0.50%  LLPipeline::renderDeferredLighting:10848 < display:1194 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620 < wWinMain:946
+ 0.40%  LLPipeline::renderDeferredLighting:10963 < display:1194 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620 < wWinMain:946
+ 0.37%  LLPipeline::renderDeferredLighting:11097 < display_cube_face:1413 < LLViewerWindow::cubeSnapshot:7002 < LLReflectionMap::update:75 < LLReflectionMapManager::updateProbeFace:831
+ 0.20%  LLPipeline::renderDeferredLighting:10863 < display:1194 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620 < wWinMain:946
+ 0.13%  LLPipeline::renderDeferredLighting:10865 < display:1194 < LLAppViewer::doFrame:1922 < LLAppViewer::frame:1620 < wWinMain:946
+ 0.13%  LLPipeline::renderDeferredLighting:10848 < display_cube_face:1413 < LLViewerWindow::cubeSnapshot:7002 < LLReflectionMap::update:75 < LLReflectionMapManager::updateProbeFace:831
+
+== paths calcDistance
+ 1.37%  LLSpatialPartition::calcDistance:658 < LLSpatialGroup::updateDistance:641 < LLPipeline::markNotCulled:3578 < LLViewerOctreeCull::visit:1525 < LLViewerOctreeCull::traverse:1375
+ 0.37%  LLSpatialPartition::calcDistance:658 < LLSpatialGroup::updateDistance:641 < LLPipeline::markNotCulled:3578 < LLViewerOctreeCull::visit:1525 < LLViewerOctreeCull::traverse:1385
+ 0.10%  LLSpatialPartition::calcDistance:658 < LLSpatialGroup::updateDistance:641 < LLPipeline::markNotCulled:3578 < LLOctreeMarkNotCulled::traverse:1509 < LLSpatialBridge::setVisible:1612
+ 0.07%  LLSpatialPartition::calcDistance:658 < LLSpatialGroup::updateDistance:641 < LLPipeline::markNotCulled:3578 < LLOctreeMarkNotCulled::traverse:1509 < LLOctreeMarkNotCulled::traverse:1509
+ 0.07%  LLSpatialPartition::calcDistance:704 < LLSpatialGroup::updateDistance:641 < LLPipeline::markNotCulled:3578 < LLViewerOctreeCull::visit:1525 < LLViewerOctreeCull::traverse:1375
+ 0.03%  LLSpatialPartition::calcDistance:704 < LLSpatialGroup::updateDistance:641 < LLPipeline::markNotCulled:3578 < LLOctreeMarkNotCulled::traverse:1509 < LLSpatialBridge::setVisible:1612
+ 0.03%  LLSpatialPartition::calcDistance:704 < LLSpatialGroup::updateDistance:641 < LLPipeline::markNotCulled:3578 < LLViewerOctreeCull::visit:1525 < LLViewerOctreeCull::traverse:1385
+
+== paths updateImageDecodePriority
+ 0.73%  LLViewerTextureList::updateImageDecodePriorit:973 < LLViewerTextureList::updateImagesFetchTexture:1337 < LLViewerTextureList::updateImages:881 < display:1013 < LLAppViewer::doFrame:1922
+ 0.63%  LLViewerTextureList::updateImageDecodePriorit:991 < LLViewerTextureList::updateImagesFetchTexture:1337 < LLViewerTextureList::updateImages:881 < display:1013 < LLAppViewer::doFrame:1922
+ 0.30%  LLViewerTextureList::updateImageDecodePriorit:964 < LLViewerTextureList::updateImagesFetchTexture:1337 < LLViewerTextureList::updateImages:881 < display:1013 < LLAppViewer::doFrame:1922
+ 0.23%  LLViewerTextureList::updateImageDecodePriorit:992 < LLViewerTextureList::updateImagesFetchTexture:1337 < LLViewerTextureList::updateImages:881 < display:1013 < LLAppViewer::doFrame:1922
+ 0.20%  LLViewerTextureList::updateImageDecodePriorit:948 < LLViewerTextureList::updateImagesFetchTexture:1337 < LLViewerTextureList::updateImages:881 < display:1013 < LLAppViewer::doFrame:1922
+ 0.07%  LLViewerTextureList::updateImageDecodePriorit:960 < LLViewerTextureList::updateImagesFetchTexture:1337 < LLViewerTextureList::updateImages:881 < display:1013 < LLAppViewer::doFrame:1922
+ 0.03%  LLViewerTextureList::updateImageDecodePriorit:1112 < LLViewerTextureList::updateImagesFetchTexture:1337 < LLViewerTextureList::updateImages:881 < display:1013 < LLAppViewer::doFrame:1922
