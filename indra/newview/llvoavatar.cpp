@@ -4360,7 +4360,7 @@ void LLVOAvatar::idleUpdateNameTagText(bool new_name)
             static const LLUIColor plate_quiet_color = LLUIColorTable::instance().getColor("NameTagQuiet");
             title_color = plate_title_color;
             quiet_color = plate_quiet_color;
-            name_font = LLFontGL::getFontSansSerifBold();
+            name_font = LLFontGL::getFontSansSerifSmallBold();
             // A name in a color (friend, contact set, distance) gives its color to the line. White and grey do not.
             const F32* c = name_tag_color.mV;
             const bool is_grey = llmax(c[VRED], c[VGREEN], c[VBLUE]) - llmin(c[VRED], c[VGREEN], c[VBLUE]) < 0.05f;
