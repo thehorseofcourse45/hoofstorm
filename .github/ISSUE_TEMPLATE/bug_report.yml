@@ -1,0 +1,61 @@
+name: Bug report
+description: Something in Hoofstorm is broken, looks wrong or crashes.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please report Hoofstorm bugs here, not to the Firestorm team. Everything you post is public.
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong?
+      description: What you saw, and what you expected instead. You can drag screenshots into this box.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen?
+      description: What you were doing, step by step. If it depends on a place, name the region. If you cannot repeat it, say so.
+    validations:
+      required: true
+  - type: textarea
+    id: about
+    attributes:
+      label: Version and system details
+      description: |
+        In the viewer, open Help, About, and press "Copy to Clipboard", then paste it here. It can include your current location in-world, so remove that line if you want to.
+        If the viewer will not start, write the Hoofstorm version, your graphics card and your Windows version.
+    validations:
+      required: true
+  - type: dropdown
+    id: renderer
+    attributes:
+      label: Which renderer were you using?
+      description: Hoofstorm starts with Vulkan. It uses OpenGL if your driver has no Vulkan, after a Vulkan crash, or if you chose it.
+      options:
+        - Vulkan
+        - OpenGL
+        - Both, I tried each one
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: firestorm
+    attributes:
+      label: Does it also happen in the normal Firestorm viewer?
+      options:
+        - I have not tried
+        - "No, only in Hoofstorm"
+        - "Yes, in both"
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log lines (optional, useful for crashes)
+      description: |
+        The log is `%APPDATA%\Firestorm_x64\logs\Firestorm.log`. If you have started the viewer again since the problem, use `Firestorm.old`.
+        Paste the last 50 lines or so. Logs can contain your avatar name and Windows user name, so read them before you post.
+      render: text
