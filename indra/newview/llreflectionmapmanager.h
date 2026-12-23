@@ -217,6 +217,12 @@ private:
     // perform an update on the currently updating Probe
     void doProbeUpdate();
 
+    // note when the lighting changes enough that probes should be captured again
+    void checkEnvironmentChange();
+
+    // set mRefreshInterval: slower while no probe needs a new image soon. Logs what kept them at full speed, every 300 frames
+    void updateRefreshInterval(bool realtime);
+
     // update the specified face of the specified probe
     void updateProbeFace(LLReflectionMap* probe, U32 face);
 
@@ -273,6 +279,22 @@ private:
 
     // if true, reset all probe render state on the next update (for teleports and sky changes)
     bool mReset = false;
+
+    // lighting at the last noticeable change, and when that was
+    LLVector3 mEnvLightDir;
+    LLColor3 mEnvSunlight;
+    LLColor3 mEnvAmbient;
+    F32 mEnvChangeTime = 0.f;
+
+    // objects and textures are still arriving until this time. update() is not called during login and teleports, so a gap
+    // between calls marks them
+    F32 mSettleUntil = 0.f;
+    F32 mLastUpdateCall = -1000.f;
+
+    // frames between two faces of a probe that already has an image: 2, or more while idle
+    S32 mRefreshInterval = 2;
+
+    U32 mFacesRendered = 0;     // since the last activity log line
 
     float mResetFade = 1.f;
     float mGlobalFadeTarget = 1.f;

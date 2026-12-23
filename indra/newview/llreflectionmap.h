@@ -114,6 +114,10 @@ public:
     LLPointer<LLCubeMapArray> mCubeArray;
     S32 mCubeIndex = -1; // index into cube map array or -1 if not currently stored in cube map array
 
+    // time and origin when the current or last full capture began (mLastUpdateTime changes on every face)
+    F32 mCaptureStartTime = -1.f;
+    LLVector4a mCaptureOrigin;
+
     // probe has had at least one full update and is ready to render
     bool mComplete = false;
 
