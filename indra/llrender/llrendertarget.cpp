@@ -73,7 +73,11 @@ LLRenderTarget::LLRenderTarget() :
 
 LLRenderTarget::~LLRenderTarget()
 {
-    release();
+    // LLPipeline is a global, so its targets go after the renderer has shut down. The functions called here are gone by then.
+    if (gGLManager.mInited)
+    {
+        release();
+    }
 }
 
 void LLRenderTarget::resize(U32 resx, U32 resy)
