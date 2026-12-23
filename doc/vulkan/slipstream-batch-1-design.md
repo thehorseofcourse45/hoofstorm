@@ -1,6 +1,6 @@
 # Design: first batch from Slipstream
 
-Status: approved 2026-12-23. Step 1 passed in-world: 3 probes in use, idle in every frame once loaded, animesh kept moving. Step 2 (parts A and C) is built as `Hoofstorm.slip1.exe`, not run in-world.
+Status: approved 2026-12-23. Step 1 passed in-world: 3 probes in use, idle in every frame once loaded, animesh kept moving. Step 2 (parts A and C) passed in-world as `Hoofstorm.slip1.exe`: part A saved 0.8 ms per frame. Part C was not measured on its own.
 
 Source: the [Slipstream project board](https://git.slipstreamviewer.org/sky_line/Slipstream/projects/2), LGPL 2.1 like Hoofstorm. Code that is copied gets a comment or commit line naming the Slipstream commit and its author.
 
