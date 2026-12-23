@@ -1141,13 +1141,16 @@ S32 LLTextureCache::openAndReadEntry(const LLUUID& id, Entry& entry, bool create
             }
             else
             {
-                // Look for a still valid entry in the LRU
-                for (std::set<LLUUID>::iterator iter2 = mLRU.begin(); iter2 != mLRU.end();)
+                // Look for a still valid entry in the LRU, oldest first
+                while (!mLRUOrder.empty())
                 {
-                    std::set<LLUUID>::iterator curiter2 = iter2++;
-                    LLUUID oldid = *curiter2;
-                    // Erase entry from LRU regardless
-                    mLRU.erase(curiter2);
+                    LLUUID oldid = mLRUOrder.front();
+                    mLRUOrder.pop_front();
+                    // Erase entry from LRU regardless; skip it if it was used since the LRU was built
+                    if (mLRU.erase(oldid) == 0)
+                    {
+                        continue;
+                    }
                     // Look up entry and use it if it is valid
 
                     S32 found_idx = -1;
@@ -1260,13 +1263,7 @@ void LLTextureCache::readEntryFromHeaderImmediately(S32& idx, Entry& entry)
 //update an existing entry time stamp, delay writing.
 void LLTextureCache::updateEntryTimeStamp(S32 idx, Entry& entry)
 {
-    static const U32 MAX_ENTRIES_WITHOUT_TIME_STAMP = (U32)(LLTextureCache::sCacheMaxEntries * 0.75f) ;
-
-    if(mHeaderEntriesInfo.mEntries < MAX_ENTRIES_WITHOUT_TIME_STAMP)
-    {
-        return ; //there are enough empty entry index space, no need to stamp time.
-    }
-
+    // Always stamp: the purges sort by this time, and the size limit can be reached with few entries.
     if (idx >= 0)
     {
         if (!mReadOnly)
@@ -1483,6 +1480,7 @@ void LLTextureCache::readHeaderCache()
     mHeaderMutex.lock();
 
     mLRU.clear(); // always clear the LRU
+    mLRUOrder.clear();
 
     readEntriesHeader();
 
@@ -1548,7 +1546,10 @@ void LLTextureCache::readHeaderCache()
                 S32 lru_entries = (S32)((F32)sCacheMaxEntries * TEXTURE_CACHE_LRU_SIZE);
                 for (std::set<lru_data_t>::iterator iter = lru.begin(); iter != lru.end(); ++iter)
                 {
-                    mLRU.insert(entries[iter->second].mID);
+                    if (mLRU.insert(entries[iter->second].mID).second)
+                    {
+                        mLRUOrder.push_back(entries[iter->second].mID);
+                    }
 //                  LL_INFOS() << "LRU: " << iter->first << " : " << iter->second << LL_ENDL;
                     if (--lru_entries <= 0)
                         break;
