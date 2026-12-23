@@ -1,5 +1,13 @@
 # Vulkan project notes
 
+## Current status: first batch from Slipstream, step 1, 2026-12-23
+
+- Branch `slipstream-batch-1` from `master`. Design: `slipstream-batch-1-design.md`.
+- Animesh animation records are erased on a simulator kill or a dropped region (from Slipstream #318).
+- New `#FrameSpike#` line `reflection probes over 300 frames`: probes in use, faces rendered, frames that could be idle, and what kept the others active. It changes nothing in how probes refresh.
+- Built as `Hoofstorm.slip-step1.exe`, not run in-world.
+- Next: the user does one 3-minute run. If about 68 or fewer probes are in use and most frames could be idle, build parts A and C; otherwise revise part A.
+
 ## Current status: upstream merge (Firestorm 7.4.1, 148 commits), 2026-12-23
 
 - `upstream-sync-4` is `master` plus `upstream/master` at `f4c00b0afc`. It is also merged into `slipstream-aurora-graphics-perf`. One conflict, `VIEWER_VERSION_FS.txt`: Hoofstorm's version kept.
