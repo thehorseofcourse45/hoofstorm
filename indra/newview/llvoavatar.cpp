@@ -4690,7 +4690,7 @@ void LLVOAvatar::addNameTagLine(const std::string& line, const LLColor4& color, 
     llassert(mNameText);
     if (mVisibleChat || mVisibleTyping)
     {
-        mNameText->addLabel(line, LLHUDNameTag::NAMETAG_MAX_WIDTH);
+        mNameText->addLabel(line, LLHUDNameTag::NAMETAG_MAX_WIDTH, color, font);
     }
     else
     {
