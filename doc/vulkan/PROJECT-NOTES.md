@@ -1,5 +1,11 @@
 # Vulkan project notes
 
+## Current status: snapshot freeze fixed, long freezes open, 2026-12-24
+
+- Branch `snapshot-readback` from `master`. **Not in a viewer build yet, not run in-world.**
+- **Snapshot freeze (2.0 s when the snapshot window opened, stack captured in `0.1.10`):** `LLViewerWindow::rawSnapshot` called `readPixels` once per row, and on Vulkan each call submits and waits for the GPU. It now reads each subimage in one call, for colour and both depth types. New check in `llvulkan_frames_test`: a 333 x 400 block equals the row-by-row read, for the window and for an off-screen target; about 7-11 ms against 592 ms with validation on. 176 checks pass. `llviewerwindow.cpp` compiles.
+- **Open: long freezes in `0.1.10`, cause unknown.** 33 s, 20 s and a cluster of up to 8.7 s on 2026-12-24 local time (01:38, 01:45, 02:08-02:10Z on the 25th), 21-36 s on 2026-12-23 local time (03:26-03:32Z on the 24th). Only the viewer stops, the user was moving around a region. They hit unrelated phases (network, object list, `StateSort`, `Sky`, window events, `Main:Sleep`), and almost no thread logs meanwhile. No paging pressure, disk errors or VRAM over budget found. RivaTuner, Bandicam, OBS hooks and Windhawk are loaded in the process; no link shown. Next: a stack of all threads during such a freeze.
+
 ## Current status: Hoofstorm skin, 2026-12-23
 
 - Branch `hoofstorm-skin`, local, from the end of `slipstream-batch-3`. Design: `hoofstorm-skin-design.md`.

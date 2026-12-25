@@ -9,6 +9,7 @@
 #include "glconsts.h"
 #include "llfsr2.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -176,6 +177,33 @@ int main(int argc, char** argv)
             fb.bind(0);
             ctx.endFrame(false);
             check(ok, "every overlapped frame kept its own vertices, texture and uniform");
+            // ---- a block read gives the same bytes as one read per row (LLViewerWindow::rawSnapshot)
+            {
+                check(ctx.beginFrame(clear), "block readback frame acquired");
+                std::vector<uint8_t> pattern(800 * 600 * 4);
+                for (int i = 0; i < 800 * 600; ++i) { pattern[i * 4] = uint8_t(i % 251); pattern[i * 4 + 1] = uint8_t(i / 800 % 256); pattern[i * 4 + 2] = uint8_t(i / 800 / 3); pattern[i * 4 + 3] = 255; }
+                textures.activateUnit(0); textures.bind(glc::TEXTURE_2D, targets[0]);
+                textures.subImage2D(glc::TEXTURE_2D, 0, 0, 0, 800, 600, glc::RGBA, glc::UNSIGNED_BYTE, pattern.data());
+                fb.bind(0);     // the window image is stored top row first: every 10-row band gets its own colour
+                state.setCapability(0x0C11, true);
+                for (int band = 0; band < 60; ++band) { state.setScissor(0, band * 10, 800, 10); fb.setClearColor(band / 60.f, 1.f - band / 60.f, .25f, 1); fb.clear(0x4000); }
+                state.setCapability(0x0C11, false);
+                const int x = 13, y = 37, w = 333, h = 400;
+                for (U32 source : {0u, target[0]})
+                {
+                    fb.bind(source);
+                    std::vector<uint8_t> block(w * h * 3), rows(w * h * 3);
+                    auto start = std::chrono::steady_clock::now();
+                    fb.readPixels(x, y, w, h, glc::RGB, glc::UNSIGNED_BYTE, block.data());
+                    auto middle = std::chrono::steady_clock::now();
+                    for (int row = 0; row < h; ++row) fb.readPixels(x, y + row, w, 1, glc::RGB, glc::UNSIGNED_BYTE, rows.data() + row * w * 3);
+                    auto end = std::chrono::steady_clock::now();
+                    printf("READBACK %s block_ms=%.2f rows_ms=%.2f\n", source ? "target" : "window", std::chrono::duration<double, std::milli>(middle - start).count(), std::chrono::duration<double, std::milli>(end - middle).count());
+                    check(memcmp(block.data(), block.data() + (h - 1) * w * 3, w * 3) != 0, "first and last row differ");
+                    check(block == rows, "block readback equals row readback");
+                }
+                fb.bind(0); ctx.endFrame(false);
+            }
             // ---- asynchronous pipeline compilation
             {
                 ctx.asyncPipelines = true;
