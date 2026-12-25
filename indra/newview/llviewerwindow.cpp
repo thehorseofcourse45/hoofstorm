@@ -6620,8 +6620,24 @@ bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_hei
                     swap();
                 }
 
+                // Read the subimage at once: every readPixels() waits for the GPU, so one call per row froze the viewer for seconds on Vulkan
+                const bool is_color = type == LLSnapshotModel::SNAPSHOT_TYPE_COLOR;
+                const size_t row_bytes = (size_t)read_width * (is_color ? 3 : sizeof(GLfloat));
+                std::vector<U8> pixels(row_bytes * read_height);
+                // disable use of glReadPixels when doing nVidia nSight graphics debugging
+                if (!LLRender::sNsightDebugSupport)
+                {
+                    getFramebufferBackend().readPixels(
+                             subimage_x_offset, subimage_y_offset,
+                             read_width, read_height,
+                             is_color ? GL_RGB : GL_DEPTH_COMPONENT, is_color ? GL_UNSIGNED_BYTE : GL_FLOAT,
+                             pixels.data()
+                             );
+                }
+
                 for (U32 out_y = 0; out_y < read_height ; out_y++)
                 {
+                    const U8* row = pixels.data() + out_y * row_bytes;
                     S32 output_buffer_offset = (
                                                 (out_y * (raw->getWidth())) // ...plus iterated y...
                                                 + (window_width * subimage_x) // ...plus subimage start in x...
@@ -6635,32 +6651,18 @@ bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_hei
                     {
                         LLAppViewer::instance()->pingMainloopTimeout("LLViewerWindow::rawSnapshot");
                     }
-                    // disable use of glReadPixels when doing nVidia nSight graphics debugging
                     if (!LLRender::sNsightDebugSupport)
                     {
                         if (type == LLSnapshotModel::SNAPSHOT_TYPE_COLOR)
                         {
-                            getFramebufferBackend().readPixels(
-                                     subimage_x_offset, out_y + subimage_y_offset,
-                                     read_width, 1,
-                                     GL_RGB, GL_UNSIGNED_BYTE,
-                                     raw->getData() + output_buffer_offset
-                                     );
+                            memcpy(raw->getData() + output_buffer_offset, row, row_bytes);
                         }
                         // <FS:Ansariel> FIRE-15667: 24bit depth maps
                         else if (type == LLSnapshotModel::SNAPSHOT_TYPE_DEPTH24)
                         {
-                            LLPointer<LLImageRaw> depth_line_buffer = new LLImageRaw(read_width, 1, sizeof(GLfloat)); // need to store floating point values
-                            getFramebufferBackend().readPixels(
-                                         subimage_x_offset, out_y + subimage_y_offset,
-                                         read_width, 1,
-                                         GL_DEPTH_COMPONENT, GL_FLOAT,
-                                         depth_line_buffer->getData()// current output pixel is beginning of buffer...
-                                         );
-
                             for (S32 i = 0; i < (S32)read_width; i++)
                             {
-                                F32 depth_float = *(F32*)(depth_line_buffer->getData() + (i * sizeof(F32)));
+                                F32 depth_float = *(const F32*)(row + (i * sizeof(F32)));
 
                                 F32 linear_depth_float = 1.f / (depth_conversion_factor_1 - (depth_float * depth_conversion_factor_2));
                                 U32 RGB24 = F32_to_U32(linear_depth_float, LLViewerCamera::getInstance()->getNear(), LLViewerCamera::getInstance()->getFar());
@@ -6681,20 +6683,9 @@ bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_hei
                         // </FS:Ansariel>
                         else // LLSnapshotModel::SNAPSHOT_TYPE_DEPTH
                         {
-                            // <FS> Fix buffer creation using the wrong type
-                            //LLPointer<LLImageRaw> depth_line_buffer = new LLImageRaw(read_width, 1, sizeof(GL_FLOAT)); // need to store floating point values
-                            LLPointer<LLImageRaw> depth_line_buffer = new LLImageRaw(read_width, 1, sizeof(GLfloat)); // need to store floating point values
-                            // </FS>
-                            getFramebufferBackend().readPixels(
-                                         subimage_x_offset, out_y + subimage_y_offset,
-                                         read_width, 1,
-                                         GL_DEPTH_COMPONENT, GL_FLOAT,
-                                         depth_line_buffer->getData()// current output pixel is beginning of buffer...
-                                         );
-
                             for (S32 i = 0; i < (S32)read_width; i++)
                             {
-                                F32 depth_float = *(F32*)(depth_line_buffer->getData() + (i * sizeof(F32)));
+                                F32 depth_float = *(const F32*)(row + (i * sizeof(F32)));
 
                                 F32 linear_depth_float = 1.f / (depth_conversion_factor_1 - (depth_float * depth_conversion_factor_2));
                                 U8 depth_byte = F32_to_U8(linear_depth_float, LLViewerCamera::getInstance()->getNear(), LLViewerCamera::getInstance()->getFar());
