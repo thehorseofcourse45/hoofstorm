@@ -1700,6 +1700,18 @@ bool LLPipeline::allocateScreenBufferInternal(U32 resX, U32 resY)
         {
             mSunRays.release();
         }
+
+        // Vulkan only: the shaders read the depth image while it is attached to mRT->screen
+        if (isVulkanRenderBackendActive() && gSavedSettings.getBOOL("FSBouncedLight"))
+        {
+            mBounceSource.allocate(llmax(resX / 2, 1u), llmax(resY / 2, 1u), GL_RGBA16F);
+            mBounceLight.allocate(llmax(resX / 2, 1u), llmax(resY / 2, 1u), GL_RGBA16F);
+        }
+        else
+        {
+            mBounceSource.release();
+            mBounceLight.release();
+        }
     }
 
     // <FS:Beq> restore setSphere
@@ -2204,6 +2216,8 @@ void LLPipeline::releaseGLBuffers()
     mAOHistory[1].release();
     mAOHistoryValid = false;
     mSunRays.release();
+    mBounceSource.release();
+    mBounceLight.release();
 
     mPostPingMap.release();
     mPostPongMap.release();
@@ -11091,6 +11105,8 @@ void LLPipeline::renderDeferredLighting()
             }
         }
 
+        renderBouncedLight();
+
         gGL.setColorMask(true, true);
     }
 
@@ -11148,6 +11164,58 @@ void LLPipeline::renderDeferredLighting()
         }
     }
     gGL.setColorMask(true, true);
+}
+
+void LLPipeline::renderBouncedLight()
+{
+    static LLCachedControl<bool> enabled(gSavedSettings, "FSBouncedLight", false);
+    static LLCachedControl<F32> strength(gSavedSettings, "FSBouncedLightStrength", 1.f);
+    static LLCachedControl<bool> debug_view(gSavedSettings, "FSBouncedLightDebug", false);
+    if (!enabled || strength <= 0.f || gCubeSnapshot || sImpostorRender || gSnapshotNoPost || mRT != &mMainRT ||
+        !mBounceSource.isComplete() || !mBounceLight.isComplete() ||
+        !gBouncePrepareProgram.isComplete() || !gBounceSearchProgram.isComplete() || !gBounceCombineProgram.isComplete() ||
+        LLViewerCamera::getInstance()->cameraUnderWater())
+    {
+        return;
+    }
+
+    LL_PROFILE_GPU_ZONE("bounced light");
+    static LLStaticHashedString sRes("bounce_res");
+    static LLStaticHashedString sStrength("bounce_strength");
+
+    LLGLDepthTest depth(GL_FALSE);
+    gGL.setColorMask(true, true);
+    mRT->screen.flush();    // read by the first pass
+
+    auto draw_half_size = [&](LLGLSLShader& shader, LLRenderTarget& source, LLRenderTarget& target)
+    {
+        LLGLDisable blend(GL_BLEND);
+        target.bindTarget();
+        bindDeferredShader(shader);
+        shader.bindTexture(LLShaderMgr::DIFFUSE_MAP, &source);
+        shader.uniform2f(sRes, (GLfloat)target.getWidth(), (GLfloat)target.getHeight());
+        mScreenTriangleVB->setBuffer();
+        mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+        unbindDeferredShader(shader);
+        target.flush();
+    };
+    draw_half_size(gBouncePrepareProgram, mRT->screen, mBounceSource);
+    draw_half_size(gBounceSearchProgram, mBounceSource, mBounceLight);
+
+    {
+        LLGLEnable blend(GL_BLEND);
+        // alpha holds glow and stays as it is
+        gGL.blendFunc(LLRender::BF_ONE, debug_view ? LLRender::BF_ZERO : LLRender::BF_ONE, LLRender::BF_ZERO, LLRender::BF_ONE);
+        mRT->screen.bindTarget();
+        bindDeferredShader(gBounceCombineProgram);
+        gBounceCombineProgram.bindTexture(LLShaderMgr::DIFFUSE_MAP, &mBounceLight);
+        gBounceCombineProgram.uniform2f(sRes, (GLfloat)mBounceLight.getWidth(), (GLfloat)mBounceLight.getHeight());
+        gBounceCombineProgram.uniform1f(sStrength, llmin((F32)strength, 3.f));
+        mScreenTriangleVB->setBuffer();
+        mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+        unbindDeferredShader(gBounceCombineProgram);
+        gGL.setSceneBlendType(LLRender::BT_ADD);    // as the local lights leave it
+    }
 }
 
 void LLPipeline::renderSunRays()
