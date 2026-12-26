@@ -7,7 +7,9 @@
 - New test `llvulkan_bounce_light_test`, all checks pass with no validation messages. It also shows that earlier frames follow the camera (2% error, 23% when not followed). **Not run in-world.**
 - When installing, copy `app_settings` too: five new shaders and three settings, and `floater_phototools.xml` in `skins`.
 - Built 2026-12-26 10:33 (`BUILD_EXIT=0`, 0 errors) with the snapshot fix, installed as `Hoofstorm.exe` and `Hoofstorm.bounce.exe` with the changed `app_settings` and `skins` files. It still reports 0.1.10.83760. Suites as before: only `llvulkan_frame_pacing_test` fails. Rollback: `Hoofstorm.0.1.10.exe`.
-- **Next, by the user:** judge the look, then compare `GPU avg` with the effect off and on in a busy and a quiet place (limits in the design).
+- Measured in-world 2026-12-26 from the log. Quiet place, off and on: 3.69 and 4.15 ms of GPU time, 192 and 210 FPS (the scene had 11% fewer draws while on). Busy place: about 20-22 ms on and 20-21 ms off, but only about three blocks off, so no clear cost and no firm number.
+- **Jerky avatar shadows, cause confirmed by the user:** `FSShadowThrottle` redrew sun shadow layer 1 every other frame (since 0.1.8, not from this build), so moving avatars and their shadows were a frame apart half the time. Setting it to FALSE stopped it. It is now off by default; no rebuild needed. Expected cost, from the log: about 1.8 ms of main-thread time per frame in a busy place, about 1-2 FPS at 30, not measured as FPS.
+- **Next, by the user:** say whether the look of bounced light is worth keeping, and try the snapshot window.
 
 ## Current status: snapshot freeze fixed, long freezes open, 2026-12-24
 
