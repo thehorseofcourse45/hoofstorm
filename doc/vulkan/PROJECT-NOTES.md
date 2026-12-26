@@ -6,11 +6,12 @@
 - `LLPipeline::renderBouncedLight()` runs after the local lights: prepare, search, average over frames and blur at half size, then add at full size. Snapshots use no earlier frames and search 8 directions instead of 2.
 - New test `llvulkan_bounce_light_test`, all checks pass with no validation messages. It also shows that earlier frames follow the camera (2% error, 23% when not followed). **Not run in-world.**
 - When installing, copy `app_settings` too: five new shaders and three settings, and `floater_phototools.xml` in `skins`.
+- Built 2026-12-26 10:33 (`BUILD_EXIT=0`, 0 errors) with the snapshot fix, installed as `Hoofstorm.exe` and `Hoofstorm.bounce.exe` with the changed `app_settings` and `skins` files. It still reports 0.1.10.83760. Suites as before: only `llvulkan_frame_pacing_test` fails. Rollback: `Hoofstorm.0.1.10.exe`.
 - **Next, by the user:** judge the look, then compare `GPU avg` with the effect off and on in a busy and a quiet place (limits in the design).
 
 ## Current status: snapshot freeze fixed, long freezes open, 2026-12-24
 
-- Branch `snapshot-readback` from `master`. **Not in a viewer build yet, not run in-world.**
+- Branch `snapshot-readback` from `master`, merged into `bounced-light` and in the build above. **Not run in-world.**
 - **Snapshot freeze (2.0 s when the snapshot window opened, stack captured in `0.1.10`):** `LLViewerWindow::rawSnapshot` called `readPixels` once per row, and on Vulkan each call submits and waits for the GPU. It now reads each subimage in one call, for colour and both depth types. New check in `llvulkan_frames_test`: a 333 x 400 block equals the row-by-row read, for the window and for an off-screen target; about 7-11 ms against 592 ms with validation on. 176 checks pass. `llviewerwindow.cpp` compiles.
 - **Open: long freezes in `0.1.10`, cause unknown.** 33 s, 20 s and a cluster of up to 8.7 s on 2026-12-24 local time (01:38, 01:45, 02:08-02:10Z on the 25th), 21-36 s on 2026-12-23 local time (03:26-03:32Z on the 24th). Only the viewer stops, the user was moving around a region. They hit unrelated phases (network, object list, `StateSort`, `Sky`, window events, `Main:Sleep`), and almost no thread logs meanwhile. No paging pressure, disk errors or VRAM over budget found. RivaTuner, Bandicam, OBS hooks and Windhawk are loaded in the process; no link shown. Next: a stack of all threads during such a freeze.
 
