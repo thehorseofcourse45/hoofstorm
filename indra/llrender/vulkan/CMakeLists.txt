@@ -90,6 +90,11 @@ add_executable(llvulkan_fsr_pass_test EXCLUDE_FROM_ALL tests/fsr_pass_test.cpp)
 target_include_directories(llvulkan_fsr_pass_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/../../llcommon")
 target_link_libraries(llvulkan_fsr_pass_test PRIVATE llvulkan)
 
+add_executable(llvulkan_bounce_light_test EXCLUDE_FROM_ALL tests/bounce_light_test.cpp)
+target_include_directories(llvulkan_bounce_light_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/../../llcommon")
+target_link_libraries(llvulkan_bounce_light_test PRIVATE llvulkan)
+target_compile_definitions(llvulkan_bounce_light_test PRIVATE LL_VIEWER_DEFERRED_SHADERS="${LL_VIEWER_DEFERRED_SHADERS}")
+
 add_executable(llvulkan_frames_test EXCLUDE_FROM_ALL tests/frames_test.cpp)
 target_include_directories(llvulkan_frames_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/../../llcommon")
 target_link_libraries(llvulkan_frames_test PRIVATE llvulkan)
