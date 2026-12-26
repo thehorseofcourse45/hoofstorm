@@ -340,6 +340,7 @@ public:
     virtual void processTextureStats() ;
 
     bool needsAux() const { return mNeedsAux; }
+    bool wantsCompression() const;
 
     // Host we think might have this image, used for baked av textures.
     void setTargetHost(LLHost host)         { mTargetHost = host; }

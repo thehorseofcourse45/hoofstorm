@@ -289,6 +289,8 @@ VulkanTextureBackend::FormatInfo VulkanTextureBackend::formatOf(U32 f)
         break;
     case glc::COMPRESSED_RGBA_S3TC_DXT3: i = { VK_FORMAT_BC2_UNORM_BLOCK, Kind::BC, 16, true }; break;
     case glc::COMPRESSED_RGBA_S3TC_DXT5: i = { VK_FORMAT_BC3_UNORM_BLOCK, Kind::BC, 16, true }; break;
+    case glc::COMPRESSED_RGBA_BPTC_UNORM: i = { VK_FORMAT_BC7_UNORM_BLOCK, Kind::BC, 16, true }; break;
+    case glc::COMPRESSED_SRGB_ALPHA_BPTC_UNORM: i = { VK_FORMAT_BC7_SRGB_BLOCK, Kind::BC, 16, true }; break;
     default:
         fatal("internal format", f);
     }
@@ -1344,6 +1346,7 @@ void VulkanTextureBackend::replaceWithMipLevel(U32 target, S32 mip, S32 internal
     }
     Tex& t = *tp;
     // keep the old image, make a new one of the new size, copy the old level `mip` into its level 0
+    // mips of a compressed texture cannot be generated, so all its smaller levels are copied
     Tex old = t;
     t.layout = VK_IMAGE_LAYOUT_UNDEFINED;
     t.image = VK_NULL_HANDLE;
@@ -1363,11 +1366,15 @@ void VulkanTextureBackend::replaceWithMipLevel(U32 target, S32 mip, S32 internal
         transition(old, cmd, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
         barrier(cmd, t.image, aspect, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_ACCESS_SHADER_READ_BIT,
                 VK_ACCESS_TRANSFER_WRITE_BIT, 0, t.levels, t.layers);
-        VkImageCopy copy{};
-        copy.srcSubresource = {aspect, (uint32_t) mip, 0, old.layers};
-        copy.dstSubresource = {aspect, 0, 0, t.layers};
-        copy.extent = {(uint32_t) width, (uint32_t) height, 1};
-        vkCmdCopyImage(cmd, old.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, t.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+        const uint32_t count = t.info.compressed ? std::min(t.levels, old.levels - std::min((uint32_t) mip, old.levels)) : 1;
+        std::vector<VkImageCopy> copies(count);
+        for (uint32_t l = 0; l < count; ++l)
+        {
+            copies[l].srcSubresource = {aspect, (uint32_t) mip + l, 0, old.layers};
+            copies[l].dstSubresource = {aspect, l, 0, t.layers};
+            copies[l].extent = {std::max(1u, (uint32_t) width >> l), std::max(1u, (uint32_t) height >> l), 1};
+        }
+        if (count) vkCmdCopyImage(cmd, old.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, t.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, count, copies.data());
         barrier(cmd, t.image, aspect, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                 VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT, 0, t.levels, t.layers);
     });

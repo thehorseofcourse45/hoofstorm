@@ -950,6 +950,7 @@ U8* LLImageRaw::allocateData(S32 size)
 {
     LLImageDataLock lock(this);
 
+    mBC7.reset();
     U8* res = LLImageBase::allocateData(size);
     return res;
 }
@@ -959,6 +960,7 @@ U8* LLImageRaw::reallocateData(S32 size)
 {
     LLImageDataLock lock(this);
 
+    mBC7.reset();
     U8* res = LLImageBase::reallocateData(size);
     return res;
 }
@@ -976,6 +978,7 @@ void LLImageRaw::deleteData()
 {
     LLImageDataLock lock(this);
 
+    mBC7.reset();
     LLImageBase::deleteData();
 }
 

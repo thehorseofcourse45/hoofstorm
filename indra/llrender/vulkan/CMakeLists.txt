@@ -90,6 +90,11 @@ add_executable(llvulkan_fsr_pass_test EXCLUDE_FROM_ALL tests/fsr_pass_test.cpp)
 target_include_directories(llvulkan_fsr_pass_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/../../llcommon")
 target_link_libraries(llvulkan_fsr_pass_test PRIVATE llvulkan)
 
+# The encoder is compiled in directly, with the viewer's compiler options.
+add_executable(llvulkan_bc7_test EXCLUDE_FROM_ALL tests/bc7_test.cpp ../../llimage/llbc7encoder.cpp)
+target_include_directories(llvulkan_bc7_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/../../llcommon" "${CMAKE_CURRENT_SOURCE_DIR}/../../llimage")
+target_link_libraries(llvulkan_bc7_test PRIVATE llvulkan)
+
 add_executable(llvulkan_bounce_light_test EXCLUDE_FROM_ALL tests/bounce_light_test.cpp)
 target_include_directories(llvulkan_bounce_light_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/.." "${CMAKE_CURRENT_SOURCE_DIR}/../../llcommon")
 target_link_libraries(llvulkan_bounce_light_test PRIVATE llvulkan)

@@ -1,5 +1,19 @@
 # Vulkan project notes
 
+## Current status: compressed textures, steps 1 and 2, 2026-12-26
+
+- Branch `compressed-textures` from `master`. Design: `compressed-textures-design.md`.
+- `llimage/llbc7encoder.*`: BC7 mode 6 encoder, about 18 megapixels a second on one thread. No viewer headers, so the test compiles it directly.
+- Vulkan backend: BC7 formats, and `replaceWithMipLevel()` copies all smaller levels of a compressed texture. `LLImageGL` knows the sizes of BC7 and scales compressed textures down by copying (Vulkan only).
+- New test `llvulkan_bc7_test`, 130 checks pass. With a file name it measures pictures instead and prints how many pass the quality limits. All other suites as before, only `llvulkan_frame_pacing_test` fails.
+- Step 2: with `RenderCompressTextures` on (Preferences, needs a restart), the `ImageDecode` threads also make a BC7 version (`LLImageRaw::mBC7`), unless the quality check refuses it. `LLImageGL` uploads it and counts its real size. `LLViewerFetchedTexture::wantsCompression()` decides which textures take part.
+- The log line `#TextureMemory# compressed since startup` shows how many were kept or left, and the time it took on all decoding threads together.
+- `viewer_vulkan_activation_test` has 8 new checks for this in the viewer's texture class, 56 in total, render thread on and off.
+- **Off by default.** Built 2026-12-26 12:08 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.bc7.exe` with `settings.xml`. Suites as before: only `llvulkan_frame_pacing_test` fails. Rollback: `Hoofstorm.bounce.exe`.
+- In-world 2026-12-26, off and on in the same region: the user saw no major difference and accepted it as it is. Texture memory 1326 MB with it on, after two minutes. Off: about 3700 MB for most of the last four minutes, 2842 MB at the very end. 290 textures compressed, 115 left, 83% of the pixels kept.
+- Not a like-for-like measurement: off had started in the neighbouring region and ran 11 minutes. So the limits for memory (45%), `Display:UpdateImages` (0.33 ms still loading, against 0.15 ms settled) and loading time are not confirmed. Saving a texture is not confirmed either.
+- **Next:** the user decides about push and PR, and about stage 2, the disk cache.
+
 ## Current status: bounced light, 2026-12-26
 
 - Branch `bounced-light` from `master`. Design: `bounced-light-design.md`. Settings `FSBouncedLight` (off), `FSBouncedLightStrength`, `FSBouncedLightDebug` (shows only the added light, Debug Settings only). Controls: Phototools, VFX tab.

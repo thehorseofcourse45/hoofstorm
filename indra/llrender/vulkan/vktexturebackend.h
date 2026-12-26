@@ -7,7 +7,7 @@
 //   - the GL sampler state (wrap, filters, anisotropy, compare) becomes a VkSampler from a cache, and base/max level plus the
 //     swizzle become a VkImageView from a cache, both resolved when a draw needs the texture (VkProgram::prepareDraw)
 //   - source pixels are converted to the Vulkan format on the CPU (RGB to RGBA, float to half, ...); driver-side compression
-//     requests (GL_COMPRESSED_RGBA) are stored uncompressed, pre-compressed S3TC data is uploaded as BC1 / BC2 / BC3
+//     requests (GL_COMPRESSED_RGBA) are stored uncompressed, pre-compressed S3TC and BC7 data is uploaded as it is
 // Skeleton limits: edits are blocking one-time submits; edits during a frame submit the pending recording first.
 // Framebuffer copies record into the active frame. No true 3D textures or multisampling; cube arrays are 2D image arrays.
 #pragma once
