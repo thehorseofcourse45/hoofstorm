@@ -36,6 +36,7 @@
 #include "llerror.h"
 #include "llfasttimer.h"
 #include "llimage.h"
+#include "llbc7encoder.h"
 
 #include "llmath.h"
 #include "llgl.h"
@@ -748,6 +749,16 @@ bool LLImageGL::setImage(const U8* data_in, bool data_hasmips /* = false */, S32
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_TEXTURE;
 
+    if (mIsBC7)
+    {
+        // new contents, plain unless uploadBC7() says otherwise
+        mIsBC7 = false;
+        if (mFormatInternal == GL_COMPRESSED_RGBA_BPTC_UNORM)
+        {
+            mFormatInternal = mComponents == 4 ? GL_RGBA8 : GL_RGB8;
+        }
+    }
+
     const bool is_compressed = isCompressed();
 
     if (mUseMipMaps)
@@ -841,10 +852,18 @@ bool LLImageGL::setImage(const U8* data_in, bool data_hasmips /* = false */, S32
 
                     mMipLevels = wpo2(llmax(w, h));
 
-                    LLImageGL::setManualImage(mTarget, 0, mFormatInternal,
-                                 w, h,
-                                 mFormatPrimary, mFormatType,
-                                 data_in, mAllowCompression);
+                    const bool bc7 = mUploadBC7 && mUploadBC7->mWidth == w && mUploadBC7->mHeight == h;
+                    if (bc7)
+                    {
+                        uploadBC7(*mUploadBC7);
+                    }
+                    else
+                    {
+                        LLImageGL::setManualImage(mTarget, 0, mFormatInternal,
+                                     w, h,
+                                     mFormatPrimary, mFormatType,
+                                     data_in, mAllowCompression);
+                    }
                     analyzeAlpha(data_in, w, h);
                     stop_glerror();
 
@@ -856,6 +875,7 @@ bool LLImageGL::setImage(const U8* data_in, bool data_hasmips /* = false */, S32
                         stop_glerror();
                     }
 
+                    if (!bc7)
                     {
                         LL_PROFILE_GPU_ZONE("generate mip map");
                         getTextureBackend().generateMipmaps(mTarget);
@@ -1019,6 +1039,31 @@ bool LLImageGL::setImage(const U8* data_in, bool data_hasmips /* = false */, S32
     stop_glerror();
     mGLTextureCreated = true;
     return true;
+}
+
+// Into the bound texture, which gets all levels
+void LLImageGL::uploadBC7(const LLBC7::Levels& levels)
+{
+    LL_PROFILE_ZONE_SCOPED_CATEGORY_TEXTURE;
+    free_cur_tex_image();
+    const U8* data = levels.mData.data();
+    S32 w = levels.mWidth;
+    S32 h = levels.mHeight;
+    for (S32 level = 0;; ++level)
+    {
+        const S32 size = (S32)LLBC7::encodedSize(w, h);
+        getTextureBackend().compressedImage2D(mTarget, level, GL_COMPRESSED_RGBA_BPTC_UNORM, w, h, size, data);
+        if (w == 1 && h == 1)
+        {
+            break;
+        }
+        data += size;
+        w = llmax(1, w / 2);
+        h = llmax(1, h / 2);
+    }
+    alloc_tex_image(levels.mWidth, levels.mHeight, GL_COMPRESSED_RGBA_BPTC_UNORM, 1);
+    mFormatInternal = GL_COMPRESSED_RGBA_BPTC_UNORM;
+    mIsBC7 = true;
 }
 
 U32 type_width_from_pixtype(U32 pixtype)
@@ -1619,7 +1664,13 @@ bool LLImageGL::createGLTexture(S32 discard_level, const LLImageRaw* imageraw, S
 
     setCategory(category);
     const U8* rawdata = imageraw->getData();
-    return createGLTexture(discard_level, rawdata, false, usename, defer_copy, tex_name);
+    if (mUseMipMaps && !mHasExplicitFormat && mAllowCompression && mTarget == GL_TEXTURE_2D && isVulkanRenderBackendActive())
+    {
+        mUploadBC7 = imageraw->mBC7;
+    }
+    const bool res = createGLTexture(discard_level, rawdata, false, usename, defer_copy, tex_name);
+    mUploadBC7.reset();
+    return res;
 }
 
 bool LLImageGL::createGLTexture(S32 discard_level, const U8* data_in, bool data_hasmips, S32 usename, bool defer_copy, LLGLuint* tex_name)
@@ -1911,7 +1962,16 @@ bool LLImageGL::readBackRaw(S32 discard_level, LLImageRaw* imageraw, bool compre
             return false ;
         }
 
-        getTextureBackend().readImage(GL_TEXTURE_2D, gl_discard, mFormatPrimary, mFormatType, (GLvoid*)(imageraw->getData()));
+        if (mIsBC7)
+        {
+            std::vector<U8> blocks(LLBC7::encodedSize(width, height));
+            getTextureBackend().readCompressedImage(mTarget, gl_discard, blocks.data());
+            LLBC7::decode(blocks.data(), width, height, ncomponents, imageraw->getData());
+        }
+        else
+        {
+            getTextureBackend().readImage(GL_TEXTURE_2D, gl_discard, mFormatPrimary, mFormatType, (GLvoid*)(imageraw->getData()));
+        }
         //stop_glerror();
     }
 
@@ -2050,7 +2110,7 @@ S64 LLImageGL::getBytes(S32 discard_level) const
     S32 h = mHeight>>discard_level;
     if (w == 0) w = 1;
     if (h == 0) h = 1;
-    return dataFormatBytes(mFormatPrimary, w, h);
+    return dataFormatBytes(storedFormat(), w, h);
 }
 
 S64 LLImageGL::getMipBytes(S32 discard_level) const
@@ -2061,14 +2121,14 @@ S64 LLImageGL::getMipBytes(S32 discard_level) const
     }
     S32 w = mWidth>>discard_level;
     S32 h = mHeight>>discard_level;
-    S64 res = dataFormatBytes(mFormatPrimary, w, h);
+    S64 res = dataFormatBytes(storedFormat(), w, h);
     if (mUseMipMaps)
     {
         while (w > 1 && h > 1)
         {
             w >>= 1; if (w == 0) w = 1;
             h >>= 1; if (h == 0) h = 1;
-            res += dataFormatBytes(mFormatPrimary, w, h);
+            res += dataFormatBytes(storedFormat(), w, h);
         }
     }
     return res;
@@ -2416,9 +2476,18 @@ void LLImageGL::freePickMask()
     mPickMaskWidth = mPickMaskHeight = 0;
 }
 
-bool LLImageGL::isCompressed()
+LLGLenum LLImageGL::storedFormat() const
+{
+    return mIsBC7 ? GL_COMPRESSED_RGBA_BPTC_UNORM : mFormatPrimary;
+}
+
+bool LLImageGL::isCompressed() const
 {
     llassert(mFormatPrimary != 0);
+    if (mIsBC7)
+    {
+        return true;
+    }
     // *NOTE: Not all compressed formats are included here.
     bool is_compressed = false;
     switch (mFormatPrimary)

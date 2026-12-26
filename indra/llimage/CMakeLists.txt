@@ -74,6 +74,7 @@ if (LL_TESTS)
   SET(llimage_TEST_SOURCE_FILES
     llimageworker.cpp
     )
+  set_property(SOURCE llimageworker.cpp PROPERTY LL_TEST_ADDITIONAL_SOURCE_FILES llbc7encoder.cpp)
   LL_ADD_PROJECT_UNIT_TESTS(llimage "${llimage_TEST_SOURCE_FILES}")
 endif (LL_TESTS)
 

@@ -1,6 +1,6 @@
 # Design: compressed textures
 
-Status: approved 2026-12-26. Step 1 is written and passes its GPU test. Nothing in the viewer uses it yet.
+Status: approved 2026-12-26. Steps 1 and 2 are written and pass their tests. Not in a viewer build, not run in-world.
 
 Goal: world textures take about a third of the graphics memory, with no visible loss, and later come back without being decoded again.
 
@@ -59,7 +59,8 @@ Normal maps and the packed PBR maps react more strongly to small errors, and PSN
 - `formatOf()` stops the viewer on an unknown format. It needs BC7, plain and sRGB.
 - `scaleDown()` cannot work on compressed textures: one method draws into them, the other calls `generateMipmaps()`, which refuses them. It needs a path that copies the remaining levels. This runs thousands of times per session.
 - `dataFormatBits()`, `dataFormatBytes()` and `isCompressed()` must know BC7. Otherwise the texture budget does not see the saving and keeps shrinking textures.
-- `readBackRaw()` returns nothing useful for a compressed texture. `forceToSaveRawImage()` must load the picture again instead.
+- `readBackRaw()` can only give the slightly different version. It decodes that where nothing else is at hand. Saving a texture and other callbacks that need the picture load the original again instead.
+- `getPrimaryFormat()` must keep saying whether there is alpha, because the build tools ask it. The compressed state is a separate flag, `LLImageGL::isBC7()`.
 
 ## Stage 2: no decoding on the second visit
 

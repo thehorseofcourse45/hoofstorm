@@ -1,13 +1,17 @@
 # Vulkan project notes
 
-## Current status: compressed textures, step 1, 2026-12-26
+## Current status: compressed textures, steps 1 and 2, 2026-12-26
 
 - Branch `compressed-textures` from `master`. Design: `compressed-textures-design.md`.
 - `llimage/llbc7encoder.*`: BC7 mode 6 encoder, about 18 megapixels a second on one thread. No viewer headers, so the test compiles it directly.
 - Vulkan backend: BC7 formats, and `replaceWithMipLevel()` copies all smaller levels of a compressed texture. `LLImageGL` knows the sizes of BC7 and scales compressed textures down by copying (Vulkan only).
-- New test `llvulkan_bc7_test`, 114 checks pass. With a file name it measures pictures instead and prints how many pass the quality limits. All other suites as before, only `llvulkan_frame_pacing_test` fails.
-- **Nothing uses this yet: the viewer behaves as before.** `llimage` and `llrender` build; no viewer build was made.
-- **Next:** step 2, encoding after decoding and the quality check, then a build when the user asks.
+- New test `llvulkan_bc7_test`, 130 checks pass. With a file name it measures pictures instead and prints how many pass the quality limits. All other suites as before, only `llvulkan_frame_pacing_test` fails.
+- Step 2: with `RenderCompressTextures` on (Preferences, needs a restart), the `ImageDecode` threads also make a BC7 version (`LLImageRaw::mBC7`), unless the quality check refuses it. `LLImageGL` uploads it and counts its real size. `LLViewerFetchedTexture::wantsCompression()` decides which textures take part.
+- The log line `#TextureMemory# compressed since startup` shows how many were kept or left, and the time it took on all decoding threads together.
+- `viewer_vulkan_activation_test` has 8 new checks for this in the viewer's texture class, 56 in total, render thread on and off.
+- **Off by default. Not in a viewer build yet, not run in-world.** The changed libraries, `llviewertexture.cpp` and `lltexturefetch.cpp` compile. `llimage.h` changed, so the next build compiles most of the viewer.
+- When installing, copy `app_settings/settings.xml` (only a description changed).
+- **Next:** a build when the user asks, then off against on at the same spot, each after a restart (limits in the design). Decide then about stage 2, the disk cache.
 
 ## Current status: bounced light, 2026-12-26
 

@@ -322,3 +322,118 @@ LLBC7::Error LLBC7::encode(const uint8_t* pixels, int width, int height, int com
     result.mWorstAlpha = worstOf(alpha_errors, 1);
     return result;
 }
+
+void LLBC7::decode(const uint8_t* blocks, int width, int height, int components, uint8_t* out)
+{
+    for (int by = 0; by < height; by += 4)
+    {
+        for (int bx = 0; bx < width; bx += 4, blocks += 16)
+        {
+            int position = 0;
+            auto take = [&](int bits)
+            {
+                int value = 0;
+                for (int b = 0; b < bits; ++b, ++position)
+                {
+                    value |= ((blocks[position >> 3] >> (position & 7)) & 1) << b;
+                }
+                return value;
+            };
+            const bool known = take(7) == 1 << 6;
+            int ends[2][4];
+            for (int c = 0; c < 4; ++c)
+            {
+                ends[0][c] = take(7) << 1;
+                ends[1][c] = take(7) << 1;
+            }
+            for (auto& end : ends)
+            {
+                const int shared = take(1);
+                for (int& value : end)
+                {
+                    value |= shared;
+                }
+            }
+            for (int i = 0; i < 16; ++i)
+            {
+                const int weight = WEIGHTS[take(i ? 4 : 3)];
+                const int x = bx + (i & 3);
+                const int y = by + (i >> 2);
+                if (x < width && y < height)
+                {
+                    uint8_t* pixel = out + ((size_t)y * width + x) * components;
+                    for (int c = 0; c < components; ++c)
+                    {
+                        pixel[c] = known ? (uint8_t)(((64 - weight) * ends[0][c] + weight * ends[1][c] + 32) >> 6) : 0;
+                    }
+                }
+            }
+        }
+    }
+}
+
+std::shared_ptr<const LLBC7::Levels> LLBC7::encodeLevels(const uint8_t* pixels, int width, int height, int components)
+{
+    // Limits from a sample of 260 cached textures, see the design: 42 dB, and hardly any block far off
+    const float MAX_ERROR = 2.02f;
+    const float MAX_WORST_BLOCK = 8.f;
+    const int MIN_PIXELS = 128 * 128;
+
+    if (!pixels || (components != 3 && components != 4) || width < 4 || height < 4 || width * height < MIN_PIXELS
+        || (width & (width - 1)) || (height & (height - 1)))
+    {
+        return nullptr;
+    }
+
+    auto levels = std::make_shared<Levels>();
+    levels->mWidth = width;
+    levels->mHeight = height;
+    size_t total = 0;
+    for (int w = width, h = height;; w = std::max(1, w / 2), h = std::max(1, h / 2))
+    {
+        total += encodedSize(w, h);
+        if (w == 1 && h == 1) break;
+    }
+    levels->mData.resize(total);
+
+    uint8_t* out = levels->mData.data();
+    const Error error = encode(pixels, width, height, components, out);
+    if (error.mColor > MAX_ERROR || error.mAlpha > MAX_ERROR || error.mWorstColor > MAX_WORST_BLOCK || error.mWorstAlpha > MAX_WORST_BLOCK)
+    {
+        return nullptr;
+    }
+
+    std::vector<uint8_t> larger;
+    std::vector<uint8_t> smaller;
+    const uint8_t* source = pixels;
+    int w = width;
+    int h = height;
+    while (w > 1 || h > 1)
+    {
+        out += encodedSize(w, h);
+        const int half_w = std::max(1, w / 2);
+        const int half_h = std::max(1, h / 2);
+        smaller.resize((size_t)half_w * half_h * components);
+        for (int y = 0; y < half_h; ++y)
+        {
+            const uint8_t* row0 = source + (size_t)std::min(y * 2, h - 1) * w * components;
+            const uint8_t* row1 = source + (size_t)std::min(y * 2 + 1, h - 1) * w * components;
+            for (int x = 0; x < half_w; ++x)
+            {
+                const int x0 = std::min(x * 2, w - 1) * components;
+                const int x1 = std::min(x * 2 + 1, w - 1) * components;
+                for (int c = 0; c < components; ++c)
+                {
+                    smaller[((size_t)y * half_w + x) * components + c] =
+                        (uint8_t)((row0[x0 + c] + row0[x1 + c] + row1[x0 + c] + row1[x1 + c] + 2) >> 2);
+                }
+            }
+        }
+        larger.swap(smaller);
+        source = larger.data();
+        w = half_w;
+        h = half_h;
+        encode(source, w, h, components, out);
+    }
+    return levels;
+}
