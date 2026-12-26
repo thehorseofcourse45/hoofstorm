@@ -1,6 +1,6 @@
 # Design: compressed textures
 
-Status: draft, waiting for approval. No viewer code written.
+Status: approved 2026-12-26. Step 1 is written and passes its GPU test. Nothing in the viewer uses it yet.
 
 Goal: world textures take about a third of the graphics memory, with no visible loss, and later come back without being decoded again.
 
@@ -27,7 +27,7 @@ A test program encoded 260 complete textures from the user's own cache (242 mega
 
 Limits of the test:
 
-- It calculated the error and did not write real BC7 blocks. A decode on the graphics card is still needed.
+- It calculated the error and did not write real BC7 blocks. Step 1 has closed this gap: the graphics card decodes the blocks exactly as calculated.
 - 82 further textures could not be read by Pillow, so some kinds may be missing.
 - BC1 and BC3 were done with Pillow on a quarter of the textures. A better encoder would do somewhat better.
 - With `/fp:fast` the test program gave garbage, for a reason not found. The viewer is built with `/fp:precise`, which works. The encoder's own test must be built with the viewer's options.
@@ -48,7 +48,7 @@ Limits of the test:
 3. The uncompressed picture stays with it until the texture is made. Transparency analysis, click masks, sculpts and legacy bump maps work from it as before.
 4. `LLImageGL` uploads all levels with `compressedImage2D()`. That is a third of the data or less for the main thread and the upload ring.
 
-**Quality check:** keep the compressed version at 42 dB or better, if the worst 1% of blocks also stays within a limit, and if transparency passes on its own. The limit for blocks is set during step 1. For fully opaque blocks the encoder must return exactly 255, or solid surfaces could be treated as see-through.
+**Quality check:** keep the compressed version at 42 dB or better (an average error of 2.02 steps of 255), if 99% of the blocks are within 8 steps, and if transparency passes both on its own. With these limits 87.8% of the pixels in the sample stay compressed. For fully opaque blocks the encoder returns exactly 255, or solid surfaces could be treated as see-through. Flat colours are exact, except that opaque black becomes 1 of 255.
 
 Normal maps and the packed PBR maps react more strongly to small errors, and PSNR says little about them. The decoder does not know what a texture is used for, so shiny surfaces need a look in-world. If they suffer, textures used that way are left out.
 
