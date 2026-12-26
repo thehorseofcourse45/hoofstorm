@@ -16,7 +16,7 @@ out vec4 frag_color;
 
 in vec2 vary_fragcoord;
 
-uniform sampler2D diffuseMap;       // bounceSearchF.glsl output
+uniform sampler2D diffuseMap;       // bounceBlurF.glsl output
 uniform sampler2D diffuseRect;
 uniform sampler2D specularRect;
 uniform vec2 bounce_res;            // size of diffuseMap

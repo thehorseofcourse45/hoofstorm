@@ -54,18 +54,20 @@ int main()
                 check(shaders.link(program), name);
                 return program;
             };
-            const U32 prepare = build("bouncePrepareF.glsl"), search = build("bounceSearchF.glsl"), combine = build("bounceCombineF.glsl");
+            const U32 prepare = build("bouncePrepareF.glsl"), search = build("bounceSearchF.glsl"), temporal = build("bounceTemporalF.glsl"),
+                blur = build("bounceBlurF.glsl"), combine = build("bounceCombineF.glsl");
 
             // inverse of a symmetric perspective projection, column by column
             const float invProj[16] = {TAN_X, 0, 0, 0,  0, TAN_Y, 0, 0,  0, 0, 0, (NEAR_Z - FAR_Z) / (2 * FAR_Z * NEAR_Z),  0, 0, -1, (FAR_Z + NEAR_Z) / (2 * FAR_Z * NEAR_Z)};
-            enum { Lit, Albedo, Specular, Normal, Depth, Source, Light, Out, Count };
+            enum { Lit, Albedo, Specular, Normal, Depth, Source, Light, HistoryA, HistoryB, Out, Count };
             const char* samplers[] = {"", "diffuseRect", "specularRect", "normalMap", "depthMap"};
-            for (U32 program : {prepare, search, combine})
+            for (U32 program : {prepare, search, temporal, blur, combine})
             {
                 shaders.use(program);
                 shaders.uniform1i(program, shaders.getUniformLocation(program, "diffuseMap"), 0);
                 for (int i = 1; i < 5; ++i)
                     if (S32 l = shaders.getUniformLocation(program, samplers[i]); l >= 0) shaders.uniform1i(program, l, i);
+                if (S32 l = shaders.getUniformLocation(program, "bumpMap"); l >= 0) shaders.uniform1i(program, l, 5);
                 if (S32 l = shaders.getUniformLocation(program, "screen_res"); l >= 0) shaders.uniform2f(program, l, W, H);
                 if (S32 l = shaders.getUniformLocation(program, "bounce_res"); l >= 0) shaders.uniform2f(program, l, HW, HH);
                 if (S32 l = shaders.getUniformLocation(program, "inv_proj"); l >= 0) shaders.uniformMatrix4fv(program, l, 1, false, invProj);
@@ -77,7 +79,7 @@ int main()
             textures.generate(Count, tex);
             for (int i = 0; i < Count; ++i)
             {
-                const bool half = i == Source || i == Light;
+                const bool half = i >= Source && i < Out;
                 textures.activateUnit(0); textures.bind(glc::TEXTURE_2D, tex[i]);
                 textures.image2D(glc::TEXTURE_2D, 0, glc::RGBA32F, half ? HW : W, half ? HH : H, glc::RGBA, glc::FLOAT, nullptr);
                 textures.setFilter(glc::TEXTURE_2D, glc::NEAREST, glc::NEAREST);
@@ -93,8 +95,11 @@ int main()
             std::vector<float> image[Depth + 1], out(W * H * 4);
             std::vector<int> kind(W * H);               // 0 sky, 1 floor, 2 wall
             std::vector<float> floorX(W * H), viewZ(W * H);
+            enum Stage { Searched, Averaged, Full };     // after the search, after averaging over frames, after the blur
+            int historyIndex = 0; float lastCamera = 0.f, moveScale = 1.f;     // moveScale: 1 is right, anything else follows the camera wrongly
+            // frame: moves the noise, history: use the last frame, camera: metres to the right, slices: directions searched, stage: what is shown
             // wallNormal -1: the wall shows its unlit back, metal: the floor is bare metal
-            auto render = [&](float wallNormal, bool metal)
+            auto render = [&](float wallNormal, bool metal, int frame = 0, bool history = false, float camera = 0.f, int slices = 2, Stage stage = Full)
             {
                 for (auto& i : image) i.assign(W * H * 4, 0.f);
                 for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x)
@@ -103,9 +108,10 @@ int main()
                     const float dx = ((x + .5f) / W * 2 - 1) * TAN_X, dy = ((y + .5f) / H * 2 - 1) * TAN_Y;
                     float z = 1e9f; kind[p] = 0;
                     if (dy < 0 && FLOOR_Y / dy < END_Z) { z = FLOOR_Y / dy; kind[p] = 1; }
-                    if (dx < 0 && WALL_X / dx < std::min(z, END_Z) && dy * WALL_X / dx < WALL_TOP) { z = WALL_X / dx; kind[p] = 2; }
+                    const float wallX = WALL_X - camera;
+                    if (dx < 0 && wallX / dx < std::min(z, END_Z) && dy * wallX / dx < WALL_TOP) { z = wallX / dx; kind[p] = 2; }
                     float* px[Depth + 1]; for (int i = 0; i <= Depth; ++i) px[i] = &image[i][p * 4];
-                    px[Depth][0] = 1.f; floorX[p] = dx * z; viewZ[p] = z;
+                    px[Depth][0] = 1.f; floorX[p] = dx * z + camera; viewZ[p] = z;
                     if (!kind[p]) { px[Lit][0] = px[Lit][1] = px[Lit][2] = 5.f; continue; }
                     px[Depth][0] = .5f * ((FAR_Z + NEAR_Z) / (FAR_Z - NEAR_Z) - 2 * FAR_Z * NEAR_Z / ((FAR_Z - NEAR_Z) * z)) + .5f;
                     const float lit[3] = {kind[p] == 2 ? 1.f : .5f, kind[p] == 2 ? 0.f : .5f, kind[p] == 2 ? 0.f : .5f};
@@ -122,7 +128,17 @@ int main()
                     textures.activateUnit(i); textures.bind(glc::TEXTURE_2D, tex[i]);
                     textures.subImage2D(glc::TEXTURE_2D, 0, 0, 0, W, H, glc::RGBA, glc::FLOAT, image[i].data());
                 }
-                const struct { U32 program; int source, dest, w, h; } passes[] = {{prepare, Lit, Source, HW, HH}, {search, Source, Light, HW, HH}, {combine, Light, Out, W, H}};
+                const struct { U32 program; int source, dest, w, h; } passes[] = {{prepare, Lit, Source, HW, HH}, {search, Source, Light, HW, HH},
+                    {temporal, Light, HistoryA + historyIndex, HW, HH}, {blur, HistoryA + historyIndex, Source, HW, HH}, {combine, stage == Full ? Source : stage == Averaged ? HistoryA + historyIndex : Light, Out, W, H}};
+                // clip space of the last frame from the view space of this one: the camera moved right, so things were further right before
+                const float move = moveScale * (camera - lastCamera), a = -(FAR_Z + NEAR_Z) / (FAR_Z - NEAR_Z), b = -2 * FAR_Z * NEAR_Z / (FAR_Z - NEAR_Z);
+                const float prev[16] = {1 / TAN_X, 0, 0, 0,  0, 1 / TAN_Y, 0, 0,  0, 0, a, -1,  move / TAN_X, 0, b, 0};
+                shaders.use(search); shaders.uniform1i(search, shaders.getUniformLocation(search, "bounce_slices"), slices);
+                shaders.uniform1f(search, shaders.getUniformLocation(search, "bounce_noise"), 5.588238f * (frame % 64));
+                shaders.use(temporal); shaders.uniform1i(temporal, shaders.getUniformLocation(temporal, "bounce_history"), history);
+                shaders.uniformMatrix4fv(temporal, shaders.getUniformLocation(temporal, "bounce_prev"), 1, false, prev);
+                textures.activateUnit(5); textures.bind(glc::TEXTURE_2D, tex[HistoryA + 1 - historyIndex]);
+                historyIndex = 1 - historyIndex; lastCamera = camera;
                 for (const auto& pass : passes)
                 {
                     shaders.use(pass.program); textures.activateUnit(0); textures.bind(glc::TEXTURE_2D, tex[pass.source]);
@@ -162,8 +178,49 @@ int main()
             check(close.c[1] < .02, "a flat floor does not light itself");
             check(wall.c[1] > .02 && std::abs(wall.c[1] - wall.c[2]) < 1e-3, "the wall gets grey light from the floor");
 
+
+            // grain: average error of the floor near the wall against the same view searched in 32 directions, relative to its brightness
+            std::vector<float> exact;
+            auto reference = [&](float camera) { render(1.f, false, 0, false, camera, 32); exact = out; };
+            auto grain = [&]()
+            {
+                double sum = 0, diff = 0;
+                for (int p = 0; p < W * H; ++p)
+                    if (kind[p] == 1 && floorX[p] > -1.3f && floorX[p] < 0.f && viewZ[p] > 3 && viewZ[p] < 6) { sum += exact[p * 4]; diff += std::abs(out[p * 4] - exact[p * 4]); }
+                return diff / sum;
+            };
+            const Mean exactStill = (reference(0.f), mean(1, -1.3f, 0.f));
+            render(1.f, false, 5, false, 0.f, 2, Searched); const double rawGrain = grain(); const Mean raw = mean(1, -1.3f, 0.f);
+            render(1.f, false, 5, false, 0.f, 2, Averaged); const double firstAveraged = grain();
+            for (int i = 0; i < 40; ++i) render(1.f, false, i, i > 0, 0.f, 2, Averaged);
+            const double stillAveraged = grain();
+            render(1.f, false, 40, true); const double stillGrain = grain(); const Mean still = mean(1, -1.3f, 0.f); const std::vector<float> before = out;
+            render(1.f, false, 41, true);
+            double change = 0, bright = 0;
+            for (int p = 0; p < W * H; ++p) if (kind[p] == 1) { change += std::abs(out[p * 4] - before[p * 4]); bright += out[p * 4]; }
+            render(1.f, false, 0, false, 0.f, 8); const double snapshotGrain = grain(); const Mean snapshot = mean(1, -1.3f, 0.f);
+            const Mean exactMoved = (reference(.4f), mean(1, -1.3f, 0.f));
+            render(1.f, false, 5, false, .4f, 2, Averaged); const double firstMoved = grain();
+            auto walk = [&](float scale)
+            {
+                moveScale = scale;
+                for (int i = 0; i <= 40; ++i) render(1.f, false, i, i > 0, .4f + .03f * (i - 40), 2, Averaged);
+                return grain();
+            };
+            const double wrongWay = walk(-1.f), notFollowed = walk(0.f), movedAveraged = walk(1.f);
+            printf("  moving 3 cm a frame: first frame %.4f, followed %.4f, not followed %.4f, wrong way %.4f\n", firstMoved, movedAveraged, notFollowed, wrongWay);
+            render(1.f, false, 41, true, .4f); const double movedGrain = grain(); const Mean moved = mean(1, -1.3f, 0.f);
+            printf("  error: searched %.4f; averaged first %.4f, still %.4f, moving %.4f; full still %.4f, moving %.4f, snapshot %.4f; change per frame %.4f\n",
+                   rawGrain, firstAveraged, stillAveraged, movedAveraged, stillGrain, movedGrain, snapshotGrain, change / bright);
+            check(stillAveraged < firstAveraged * .7, "earlier frames remove grain in a still picture");
+            check(movedAveraged < firstMoved * .9 && movedAveraged < notFollowed * .25 && movedAveraged < wrongWay * .25, "earlier frames are found again while the camera moves");
+            check(stillGrain < .03 && movedGrain < .03 && snapshotGrain < .03, "the finished light is smooth, still, moving and in a snapshot");
+            check(change / bright < .03, "a still picture settles");
+            check(std::abs(still.c[0] / exactStill.c[0] - 1) < .1 && std::abs(raw.c[0] / exactStill.c[0] - 1) < .1 &&
+                  std::abs(snapshot.c[0] / exactStill.c[0] - 1) < .1 && std::abs(moved.c[0] / exactMoved.c[0] - 1) < .1, "smoothing keeps the brightness");
+
             render(-1.f, false);
-            check(mean(1, -1.45f, -1.1f).c[0] < .001, "the back of a lit wall gives no light");
+            const Mean back = mean(1, -1.45f, -1.1f); check(back.c[0] < .01 && back.c[0] - back.c[1] < .001, "the back of a lit wall gives no light");
             render(1.f, true);
             check(mean(1, -1.45f, -1.1f).c[0] < .001, "bare metal gets no diffuse light");
             check(ctx.validationErrors == 0 && ctx.validationWarnings == 0, "zero Vulkan validation messages");

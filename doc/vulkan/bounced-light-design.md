@@ -1,6 +1,6 @@
 # Design: bounced light
 
-Status: approved 2026-12-26. Step 1 is written: the shaders pass a GPU test and the changed viewer files compile. Not in a viewer build, not run in-world.
+Status: approved 2026-12-26. All three steps are written and the shaders pass a GPU test (`llvulkan_bounce_light_test`). Not run in-world; measuring and tuning are open.
 
 Goal: sunlit and lamp-lit surfaces tint what is near them. A red wall gives the floor beside it a red glow, a lit floor brightens the chin above it. Graphics card time only: no extra scene drawing, and about five full-screen draws of main-thread work.
 
@@ -44,7 +44,7 @@ Starting values, to be tuned in-world as constants in the shader:
 
 - Its noise pattern (`aoIGN`) never changes, so a still camera averages the same values. Ours shifts the pattern every frame.
 - It compares raw depth, which is too coarse far away in a 16-bit float. Ours stores the distance and compares relative to it.
-- It stores one value and a frame count. Ours stores colour and distance, which fills the texture, so it uses a fixed blend of about 1/8 and takes the new value alone where the old one does not match.
+- It stores one value and a frame count. Ours stores colour and distance, which fills the texture, so it uses a fixed blend of 1/10 and takes the average of the nearby new values where the old one does not match. Old light is limited to the range of the new light around it, which keeps trails short.
 - The history is dropped after a size change, a teleport, a camera cut and any frame in which the pass was skipped.
 
 ### Adding it to each kind of surface
@@ -73,7 +73,7 @@ The sky light and reflection probes already give every surface some indirect lig
 | `FSBouncedLight` | off | On or off |
 | `FSBouncedLightStrength` | 1.0 | 0 to 3 |
 
-Both go into Phototools next to contact shadows. A debug setting, `FSBouncedLightDebug`, shows only the added light. It is needed for tuning and does not get a control.
+Both go into Phototools, on the VFX tab, because the shadow tab next to contact shadows is full. A debug setting, `FSBouncedLightDebug`, shows only the added light. It is needed for tuning and does not get a control.
 
 ## Code
 
@@ -81,7 +81,7 @@ Both go into Phototools next to contact shadows. A debug setting, `FSBouncedLigh
 - New `LLPipeline::renderBouncedLight()`, built like `renderSunRays()`. Skipped for reflection probes, mirrors, avatar impostors and under water.
 - `mRT->screen` must be flushed before it is read. Vulkan replaces a texture that is also being drawn to.
 - Vulkan only at first. OpenGL cannot read the depth image while it is attached and would need a copy. The control says so.
-- Five half-size targets, about 20 MB of graphics memory at 1920 x 1017, allocated only while the effect is on.
+- Four half-size targets, about 16 MB of graphics memory at 1920 x 1017, allocated only while the effect is on.
 
 ## Limits
 
@@ -92,7 +92,7 @@ Both go into Phototools next to contact shadows. A debug setting, `FSBouncedLigh
 
 ## Cost
 
-First guess: 2-4 ms of graphics time at 1080p. Step 1 alone, at 1920 x 1016 in the simple test scene on the RX 6700 XT: about 0.6 ms (prepare 0.05, search 0.45, combine 0.09). A real scene has more depth edges and will cost more.
+First guess: 2-4 ms of graphics time at 1080p. Step 1 alone, at 1920 x 1016 in the simple test scene on the RX 6700 XT: about 0.6 ms (prepare 0.05, search 0.45, combine 0.09). A real scene has more depth edges and will cost more. The two smoothing passes were not timed.
 
 Measured from the `GPU avg` value in the `VulkanPacing` log, at one spot in one session, effect off and on, at least three blocks of 300 frames each, in two places:
 

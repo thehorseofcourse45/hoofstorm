@@ -21,6 +21,8 @@ uniform sampler2D diffuseMap;       // bouncePrepareF.glsl output
 uniform vec2 bounce_res;            // its size
 uniform vec2 screen_res;
 uniform mat4 inv_proj;
+uniform int bounce_slices;           // directions searched, more for snapshots
+uniform float bounce_noise;         // moves the noise pattern from frame to frame
 
 vec4 getNorm(vec2 pos_screen);
 
@@ -29,7 +31,6 @@ const float REACH = 4.0;            // meters
 const float MAX_REACH_UV = 0.25;    // share of the screen width
 const float FADE_START = 48.0;      // meters from the camera
 const float FADE_END = 64.0;
-const int SLICES = 2;
 const int STEPS = 8;
 
 float bounceIGN(vec2 px)
@@ -76,13 +77,13 @@ void main()
     vec2 reach_uv = 0.5 * REACH / (dist * vec2(abs(inv_proj[0][0]), abs(inv_proj[1][1])));
     reach_uv *= min(1.0, MAX_REACH_UV / reach_uv.x);
 
-    float phi = bounceIGN(gl_FragCoord.xy);
-    float jitter = bounceIGN(gl_FragCoord.xy + vec2(37.0, 17.0));
+    float phi = bounceIGN(gl_FragCoord.xy + bounce_noise);
+    float jitter = bounceIGN(gl_FragCoord.xy + vec2(37.0, 17.0) + bounce_noise);
     vec3 light = vec3(0.0);
 
-    for (int s = 0; s < SLICES; ++s)
+    for (int s = 0; s < bounce_slices; ++s)
     {
-        float angle = (float(s) + phi) * (2.0 * HALF_PI / float(SLICES));
+        float angle = (float(s) + phi) * (2.0 * HALF_PI / float(bounce_slices));
         vec2 dir = vec2(cos(angle), sin(angle));
 
         vec3 slice_dir = vec3(dir, 0.0);
@@ -142,6 +143,6 @@ void main()
         }
     }
 
-    light *= (1.0 - smoothstep(FADE_START, FADE_END, dist)) / float(SLICES);
+    light *= (1.0 - smoothstep(FADE_START, FADE_END, dist)) / float(bounce_slices);
     frag_color = vec4(light, dist);
 }
