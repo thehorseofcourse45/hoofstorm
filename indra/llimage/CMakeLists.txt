@@ -13,6 +13,7 @@ include(bugsplat)
 include(Tut)
 
 set(llimage_SOURCE_FILES
+    llbc7encoder.cpp
     llimagebmp.cpp
     llimage.cpp
     llimagedimensionsinfo.cpp
@@ -29,6 +30,7 @@ set(llimage_SOURCE_FILES
 set(llimage_HEADER_FILES
     CMakeLists.txt
 
+    llbc7encoder.h
     llimage.h
     llimagebmp.h
     llimagedimensionsinfo.h
