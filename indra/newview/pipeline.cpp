@@ -1700,6 +1700,23 @@ bool LLPipeline::allocateScreenBufferInternal(U32 resX, U32 resY)
         {
             mSunRays.release();
         }
+
+        // Vulkan only: the shaders read the depth image while it is attached to mRT->screen
+        if (isVulkanRenderBackendActive() && gSavedSettings.getBOOL("FSBouncedLight"))
+        {
+            mBounceSource.allocate(llmax(resX / 2, 1u), llmax(resY / 2, 1u), GL_RGBA16F);
+            mBounceLight.allocate(llmax(resX / 2, 1u), llmax(resY / 2, 1u), GL_RGBA16F);
+            mBounceHistory[0].allocate(llmax(resX / 2, 1u), llmax(resY / 2, 1u), GL_RGBA16F);
+            mBounceHistory[1].allocate(llmax(resX / 2, 1u), llmax(resY / 2, 1u), GL_RGBA16F);
+        }
+        else
+        {
+            mBounceSource.release();
+            mBounceLight.release();
+            mBounceHistory[0].release();
+            mBounceHistory[1].release();
+        }
+        mBounceHistoryValid = false;
     }
 
     // <FS:Beq> restore setSphere
@@ -2204,6 +2221,11 @@ void LLPipeline::releaseGLBuffers()
     mAOHistory[1].release();
     mAOHistoryValid = false;
     mSunRays.release();
+    mBounceSource.release();
+    mBounceLight.release();
+    mBounceHistory[0].release();
+    mBounceHistory[1].release();
+    mBounceHistoryValid = false;
 
     mPostPingMap.release();
     mPostPongMap.release();
@@ -11091,6 +11113,8 @@ void LLPipeline::renderDeferredLighting()
             }
         }
 
+        renderBouncedLight();
+
         gGL.setColorMask(true, true);
     }
 
@@ -11148,6 +11172,96 @@ void LLPipeline::renderDeferredLighting()
         }
     }
     gGL.setColorMask(true, true);
+}
+
+void LLPipeline::renderBouncedLight()
+{
+    static LLCachedControl<bool> enabled(gSavedSettings, "FSBouncedLight", false);
+    static LLCachedControl<F32> strength(gSavedSettings, "FSBouncedLightStrength", 1.f);
+    static LLCachedControl<bool> debug_view(gSavedSettings, "FSBouncedLightDebug", false);
+    if (!enabled || strength <= 0.f || gCubeSnapshot || sImpostorRender || gSnapshotNoPost || mRT != &mMainRT ||
+        !mBounceSource.isComplete() || !mBounceLight.isComplete() || !mBounceHistory[0].isComplete() || !mBounceHistory[1].isComplete() ||
+        !gBouncePrepareProgram.isComplete() || !gBounceSearchProgram.isComplete() ||
+        !gBounceTemporalProgram.isComplete() || !gBounceBlurProgram.isComplete() || !gBounceCombineProgram.isComplete() ||
+        LLViewerCamera::getInstance()->cameraUnderWater())
+    {
+        return;
+    }
+
+    LL_PROFILE_GPU_ZONE("bounced light");
+    static LLStaticHashedString sRes("bounce_res");
+    static LLStaticHashedString sStrength("bounce_strength");
+    static LLStaticHashedString sSlices("bounce_slices");
+    static LLStaticHashedString sNoise("bounce_noise");
+    static LLStaticHashedString sPrev("bounce_prev");
+    static LLStaticHashedString sHistory("bounce_history");
+
+    LLGLDepthTest depth(GL_FALSE);
+    gGL.setColorMask(true, true);
+    mRT->screen.flush();    // read by the first pass
+
+    auto draw_half_size = [&](LLGLSLShader& shader, LLRenderTarget& source, LLRenderTarget& target, auto&& set_uniforms)
+    {
+        LLGLDisable blend(GL_BLEND);
+        target.bindTarget();
+        bindDeferredShader(shader);
+        shader.bindTexture(LLShaderMgr::DIFFUSE_MAP, &source);
+        shader.uniform2f(sRes, (GLfloat)target.getWidth(), (GLfloat)target.getHeight());
+        set_uniforms(shader);
+        mScreenTriangleVB->setBuffer();
+        mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+        shader.disableTexture(LLShaderMgr::BUMP_MAP);
+        unbindDeferredShader(shader);
+        target.flush();
+    };
+    auto nothing = [](LLGLSLShader&) {};
+    draw_half_size(gBouncePrepareProgram, mRT->screen, mBounceSource, nothing);
+    // A snapshot can have another size or be drawn in tiles, so it uses no earlier frames and searches more directions instead.
+    draw_half_size(gBounceSearchProgram, mBounceSource, mBounceLight, [&](LLGLSLShader& shader)
+    {
+        shader.uniform1i(sSlices, gSnapshot ? 8 : 2);
+        shader.uniform1f(sNoise, gSnapshot ? 0.f : 5.588238f * (F32)(gFrameCount % 64));
+    });
+
+    LLRenderTarget* light = &mBounceLight;
+    if (!gSnapshot)
+    {
+        const LLVector3 origin = LLViewerCamera::getInstance()->getOrigin();
+        const U32 width = mBounceLight.getWidth(), height = mBounceLight.getHeight();   // a new size already dropped the history
+        const bool cut = fsr2HistoryCut(mBounceHistoryValid && gFrameCount - mBounceHistoryFrame <= 1, width, height, width, height,
+                                        gShiftFrame, dist_vec(origin, mBounceLastOrigin));
+        const glm::mat4 view = get_current_modelview();
+        const glm::mat4 prev_from_view = mBouncePrevVP * glm::inverse(view);
+        LLRenderTarget& old_light = mBounceHistory[mBounceHistoryIndex];
+        mBounceHistoryIndex = 1 - mBounceHistoryIndex;
+        light = &mBounceHistory[mBounceHistoryIndex];
+        draw_half_size(gBounceTemporalProgram, mBounceLight, *light, [&](LLGLSLShader& shader)
+        {
+            shader.bindTexture(LLShaderMgr::BUMP_MAP, &old_light);
+            shader.uniformMatrix4fv(sPrev, 1, GL_FALSE, glm::value_ptr(prev_from_view));
+            shader.uniform1i(sHistory, cut ? 0 : 1);
+        });
+        mBouncePrevVP = get_current_projection() * view;
+        mBounceLastOrigin = origin;
+        mBounceHistoryFrame = gFrameCount;
+        mBounceHistoryValid = true;
+    }
+    draw_half_size(gBounceBlurProgram, *light, mBounceSource, nothing);
+
+    {
+        LLGLEnable blend(GL_BLEND);
+        // alpha holds glow and stays as it is
+        gGL.blendFunc(LLRender::BF_ONE, debug_view ? LLRender::BF_ZERO : LLRender::BF_ONE, LLRender::BF_ZERO, LLRender::BF_ONE);
+        mRT->screen.bindTarget();
+        bindDeferredShader(gBounceCombineProgram);
+        gBounceCombineProgram.bindTexture(LLShaderMgr::DIFFUSE_MAP, &mBounceSource);
+        gBounceCombineProgram.uniform2f(sRes, (GLfloat)mBounceSource.getWidth(), (GLfloat)mBounceSource.getHeight());
+        gBounceCombineProgram.uniform1f(sStrength, llmin((F32)strength, 3.f));
+        mScreenTriangleVB->setBuffer();
+        mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+        unbindDeferredShader(gBounceCombineProgram);
+        gGL.setSceneBlendType(LLRender::BT_ADD);    // as the local lights leave it
+    }
 }
 
 void LLPipeline::renderSunRays()

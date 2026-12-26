@@ -167,6 +167,7 @@ public:
     // cof: scratch for the circle of confusion, the size of src (default mRT->deferredLight, sized like mRT->screen)
     void renderDoF(LLRenderTarget* src, LLRenderTarget* dst, LLRenderTarget* cof = nullptr);
     void renderSunRays();   // adds light shafts to mRT->screen
+    void renderBouncedLight();  // adds light from nearby lit surfaces to mRT->screen, which must be bound and stays bound
     void copyRenderTarget(LLRenderTarget* src, LLRenderTarget* dst);
     void combineGlow(LLRenderTarget* src, LLRenderTarget* dst);
     void visualizeBuffers(LLRenderTarget* src, LLRenderTarget* dst, U32 bufferIndex);
@@ -758,6 +759,14 @@ public:
     LLRenderTarget          mShadowTrans[2];
     LLRenderTarget          mAOHalfTarget;
     LLRenderTarget          mSunRays;   // half size, only while FSSunRays is on
+    LLRenderTarget          mBounceSource;  // half size, only while FSBouncedLight is on: lit colour and distance, later the blurred light
+    LLRenderTarget          mBounceLight;   // same: gathered light and distance
+    LLRenderTarget          mBounceHistory[2];  // same: light averaged over frames, this frame's and the last one's
+    U32                     mBounceHistoryIndex = 0;    // the one written last
+    U32                     mBounceHistoryFrame = 0;    // gFrameCount when it was written
+    bool                    mBounceHistoryValid = false;
+    LLVector3               mBounceLastOrigin;
+    glm::mat4               mBouncePrevVP = glm::mat4(1.f);
     LLRenderTarget          mAOHistory[2];
     U32                     mAOHistoryIndex = 0;
     bool                    mAOHistoryValid = false;

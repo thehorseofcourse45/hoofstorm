@@ -165,6 +165,11 @@ LLGLSLShader            gDeferredGTAOProgram;
 LLGLSLShader            gDeferredGTAOTemporalProgram;
 LLGLSLShader            gSunRaysProgram;
 LLGLSLShader            gSunRaysCombineProgram;
+LLGLSLShader            gBouncePrepareProgram;
+LLGLSLShader            gBounceSearchProgram;
+LLGLSLShader            gBounceTemporalProgram;
+LLGLSLShader            gBounceBlurProgram;
+LLGLSLShader            gBounceCombineProgram;
 LLGLSLShader            gHazeProgram;
 LLGLSLShader            gHazeWaterProgram;
 LLGLSLShader            gDeferredBlurLightProgram;
@@ -442,6 +447,11 @@ void LLViewerShaderMgr::finalizeShaderList()
     mShaderList.push_back(&gDeferredGTAOProgram);
     mShaderList.push_back(&gDeferredGTAOTemporalProgram);
     mShaderList.push_back(&gSunRaysProgram);
+    mShaderList.push_back(&gBouncePrepareProgram);
+    mShaderList.push_back(&gBounceSearchProgram);
+    mShaderList.push_back(&gBounceTemporalProgram);
+    mShaderList.push_back(&gBounceBlurProgram);
+    mShaderList.push_back(&gBounceCombineProgram);
     mShaderList.push_back(&gHazeProgram);
     mShaderList.push_back(&gHazeWaterProgram);
     mShaderList.push_back(&gDeferredSoftenProgram);
@@ -1154,6 +1164,11 @@ bool LLViewerShaderMgr::loadShadersDeferred()
         gDeferredGTAOTemporalProgram.unload();
         gSunRaysProgram.unload();
         gSunRaysCombineProgram.unload();
+        gBouncePrepareProgram.unload();
+        gBounceSearchProgram.unload();
+        gBounceTemporalProgram.unload();
+        gBounceBlurProgram.unload();
+        gBounceCombineProgram.unload();
         gDeferredBlurLightProgram.unload();
         gDeferredSoftenProgram.unload();
         gDeferredShadowProgram.unload();
@@ -2244,6 +2259,32 @@ bool LLViewerShaderMgr::loadShadersDeferred()
 
         success = gDeferredSoftenProgram.createShader();
         llassert(success);
+    }
+
+    if (success)
+    {
+        // Bounced light. A failure only switches the effect off.
+        const std::pair<LLGLSLShader*, const char*> bounce_shaders[] = {
+            { &gBouncePrepareProgram, "deferred/bouncePrepareF.glsl" },
+            { &gBounceSearchProgram, "deferred/bounceSearchF.glsl" },
+            { &gBounceTemporalProgram, "deferred/bounceTemporalF.glsl" },
+            { &gBounceBlurProgram, "deferred/bounceBlurF.glsl" },
+            { &gBounceCombineProgram, "deferred/bounceCombineF.glsl" } };
+        for (const auto& [shader, file] : bounce_shaders)
+        {
+            shader->unload();
+            shader->mName = std::string("Bounced Light Shader ") + file;
+            shader->mFeatures.isDeferred = true;
+            shader->mShaderFiles.clear();
+            shader->mShaderFiles.push_back(make_pair("deferred/postDeferredNoTCV.glsl", GL_VERTEX_SHADER));
+            shader->mShaderFiles.push_back(make_pair(file, GL_FRAGMENT_SHADER));
+            shader->mShaderLevel = mShaderLevel[SHADER_DEFERRED];
+            if (!shader->createShader())
+            {
+                LL_WARNS() << "Failed to create " << shader->mName << ", disabling bounced light" << LL_ENDL;
+                shader->unload();
+            }
+        }
     }
 
     if (success)
