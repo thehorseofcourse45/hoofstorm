@@ -9,9 +9,10 @@
 - Step 2: with `RenderCompressTextures` on (Preferences, needs a restart), the `ImageDecode` threads also make a BC7 version (`LLImageRaw::mBC7`), unless the quality check refuses it. `LLImageGL` uploads it and counts its real size. `LLViewerFetchedTexture::wantsCompression()` decides which textures take part.
 - The log line `#TextureMemory# compressed since startup` shows how many were kept or left, and the time it took on all decoding threads together.
 - `viewer_vulkan_activation_test` has 8 new checks for this in the viewer's texture class, 56 in total, render thread on and off.
-- **Off by default. Not in a viewer build yet, not run in-world.** The changed libraries, `llviewertexture.cpp` and `lltexturefetch.cpp` compile. `llimage.h` changed, so the next build compiles most of the viewer.
-- When installing, copy `app_settings/settings.xml` (only a description changed).
-- **Next:** a build when the user asks, then off against on at the same spot, each after a restart (limits in the design). Decide then about stage 2, the disk cache.
+- **Off by default.** Built 2026-12-26 12:08 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.bc7.exe` with `settings.xml`. Suites as before: only `llvulkan_frame_pacing_test` fails. Rollback: `Hoofstorm.bounce.exe`.
+- In-world 2026-12-26, off and on in the same region: the user saw no major difference and accepted it as it is. Texture memory 1326 MB with it on, after two minutes. Off: about 3700 MB for most of the last four minutes, 2842 MB at the very end. 290 textures compressed, 115 left, 83% of the pixels kept.
+- Not a like-for-like measurement: off had started in the neighbouring region and ran 11 minutes. So the limits for memory (45%), `Display:UpdateImages` (0.33 ms still loading, against 0.15 ms settled) and loading time are not confirmed. Saving a texture is not confirmed either.
+- **Next:** the user decides about push and PR, and about stage 2, the disk cache.
 
 ## Current status: bounced light, 2026-12-26
 
