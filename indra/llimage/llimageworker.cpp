@@ -27,6 +27,8 @@
 #include "linden_common.h"
 
 #include "llimageworker.h"
+#include "llbc7encoder.h"
+#include "lltimer.h"
 #include "llimagedxt.h"
 #include "threadpool.h"
 
@@ -38,7 +40,8 @@ public:
                  S32 discard,
                  bool needs_aux,
                  const LLPointer<LLImageDecodeThread::Responder>& responder,
-                 U32 request_id);
+                 U32 request_id,
+                 bool compress);
     virtual ~ImageRequest();
 
     /*virtual*/ bool processRequest();
@@ -52,6 +55,7 @@ private:
     S32 mDiscardLevel;
     U32 mRequestId;
     bool mNeedsAux;
+    bool mCompress;
     // output
     LLPointer<LLImageRaw> mDecodedImageRaw;
     LLPointer<LLImageRaw> mDecodedImageAux;
@@ -62,6 +66,8 @@ private:
 
 
 //----------------------------------------------------------------------------
+
+LLImageDecodeThread::CompressionStats LLImageDecodeThread::sCompressionStats;
 
 // MAIN THREAD
 LLImageDecodeThread::LLImageDecodeThread(bool /*threaded*/)
@@ -92,7 +98,8 @@ LLImageDecodeThread::handle_t LLImageDecodeThread::decodeImage(
     const LLPointer<LLImageFormatted>& image,
     S32 discard,
     bool needs_aux,
-    const LLPointer<LLImageDecodeThread::Responder>& responder)
+    const LLPointer<LLImageDecodeThread::Responder>& responder,
+    bool compress)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_TEXTURE;
 
@@ -102,7 +109,7 @@ LLImageDecodeThread::handle_t LLImageDecodeThread::decodeImage(
 
     // Instantiate the ImageRequest right in the lambda, why not?
     bool posted = mThreadPool->getQueue().post(
-        [req = ImageRequest(image, discard, needs_aux, responder, decode_id)]
+        [req = ImageRequest(image, discard, needs_aux, responder, decode_id, compress)]
         () mutable
         {
             auto done = req.processRequest();
@@ -132,10 +139,12 @@ ImageRequest::ImageRequest(const LLPointer<LLImageFormatted>& image,
                            S32 discard,
                            bool needs_aux,
                            const LLPointer<LLImageDecodeThread::Responder>& responder,
-                           U32 request_id)
+                           U32 request_id,
+                           bool compress)
     : mFormattedImage(image),
       mDiscardLevel(discard),
       mNeedsAux(needs_aux),
+      mCompress(compress),
       mDecodedRaw(false),
       mDecodedAux(false),
       mResponder(responder),
@@ -208,6 +217,19 @@ bool ImageRequest::processRequest()
 
         // Pick up errors from decoding
         mErrorString = LLImage::getLastThreadError();
+
+        if (mDecodedRaw && mCompress)
+        {
+            LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("compress");
+            LLTimer timer;
+            LLImageRaw& raw = *mDecodedImageRaw;
+            raw.mBC7 = LLBC7::encodeLevels(raw.getData(), raw.getWidth(), raw.getHeight(), raw.getComponents());
+            LLImageDecodeThread::CompressionStats& stats = LLImageDecodeThread::sCompressionStats;
+            const U64 pixels = (U64)raw.getWidth() * raw.getHeight();
+            ++(raw.mBC7 ? stats.mKept : stats.mLeft);
+            (raw.mBC7 ? stats.mKeptPixels : stats.mLeftPixels) += pixels;
+            stats.mMicroseconds += (U64)(timer.getElapsedTimeF64() * 1000000.0);
+        }
     }
     if (done && mNeedsAux && !mDecodedAux && mFormattedImage.notNull())
     {

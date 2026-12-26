@@ -121,6 +121,8 @@ public:
     bool setSize(S32 width, S32 height, S32 ncomponents, S32 discard_level = -1);
     void setComponents(S32 ncomponents) { mComponents = (S8)ncomponents ;}
     void setAllowCompression(bool allow) { mAllowCompression = allow; }
+    bool getAllowCompression() const { return mAllowCompression; }
+    bool isBC7() const { return mIsBC7; }
 
     static void setManualImage(U32 target, S32 miplevel, S32 intformat, S32 width, S32 height, U32 pixformat, U32 pixtype, const void *pixels, bool allow_compression = true);
 
@@ -233,7 +235,9 @@ public:
 private:
     U32 createPickMask(S32 pWidth, S32 pHeight);
     void freePickMask();
-    bool isCompressed();
+    bool isCompressed() const;
+    LLGLenum storedFormat() const;  // what a pixel of the texture takes up in memory, for the size calculations
+    void uploadBC7(const LLBC7::Levels& levels);
 
     LLPointer<LLImageRaw> mSaveData; // used for destroyGL/restoreGL
     LL::WorkQueue::weak_t mMainQueue;
@@ -257,6 +261,10 @@ private:
     S8       mCurrentDiscardLevel;
 
     bool mAllowCompression;
+
+    // Holds BC7 blocks. mFormatPrimary stays GL_RGB or GL_RGBA, because the build tools and the renderer ask it whether there is alpha.
+    bool mIsBC7 = false;
+    std::shared_ptr<const LLBC7::Levels> mUploadBC7;    // only during createGLTexture(), for setImage()
 
 protected:
     LLGLenum mTarget;       // Normally GL_TEXTURE2D, sometimes something else (ex. cube maps)

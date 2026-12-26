@@ -11459,7 +11459,7 @@ Change of this parameter will affect the layout of buttons in notification toast
   <key>RenderCompressTextures</key>
   <map>
     <key>Comment</key>
-    <string>Enable texture compression on OpenGL 3.0 and later implementations (EXPERIMENTAL, requires restart)</string>
+    <string>Keep world textures compressed in graphics memory (requires restart). On Vulkan as BC7, except those that would look different; on OpenGL the driver decides.</string>
     <key>Persist</key>
     <integer>1</integer>
     <key>Type</key>

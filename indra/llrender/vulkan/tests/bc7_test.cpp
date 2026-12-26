@@ -126,6 +126,37 @@ int main(int argc, char** argv)
             encoded.push_back(blocks); decoded.push_back(back);
         }
 
+        // ---- all levels in one go, with the quality check
+        auto photo = [&](int x, int y, uint8_t* p) { const double v = 60 * std::sin(x * .05) + 50 * std::cos(y * .07); set(p, int(128 + v), int(110 + v * .8), int(90 + v * .5), 255); };
+        const Pixels scene = paint(256, 128, photo);
+        const auto levels = LLBC7::encodeLevels(scene.data(), 256, 128, 4);
+        check(levels && levels->mWidth == 256 && levels->mHeight == 128, "a normal picture is kept");
+        {
+            size_t offset = 0; Pixels expected = scene; int w = 256, h = 128, count = 0; bool close = true, same = true;
+            for (;; ++count)
+            {
+                const size_t bytes = LLBC7::encodedSize(w, h); check(offset + bytes <= levels->mData.size(), "level is inside the data");
+                const Pixels blocks(levels->mData.begin() + offset, levels->mData.begin() + offset + bytes), back = decode(blocks, w, h);
+                Pixels own(size_t(w) * h * 4); LLBC7::decode(blocks.data(), w, h, 4, own.data()); same &= own == back;
+                for (size_t i = 0; i < back.size(); ++i) close &= std::abs(int(back[i]) - expected[i]) <= 12;
+                offset += bytes; if (w == 1 && h == 1) break;
+                const int nw = std::max(1, w / 2), nh = std::max(1, h / 2); Pixels half(size_t(nw) * nh * 4);
+                for (int y = 0; y < nh; ++y) for (int x = 0; x < nw; ++x) for (int c = 0; c < 4; ++c)
+                {
+                    auto at = [&](int px, int py) { return int(expected[(size_t(std::min(py, h - 1)) * w + std::min(px, w - 1)) * 4 + c]); };
+                    half[(size_t(y) * nw + x) * 4 + c] = uint8_t((at(x * 2, y * 2) + at(x * 2 + 1, y * 2) + at(x * 2, y * 2 + 1) + at(x * 2 + 1, y * 2 + 1) + 2) / 4);
+                }
+                expected.swap(half); w = nw; h = nh;
+            }
+            check(count == 8 && offset == levels->mData.size(), "nine levels fill the data exactly");
+            check(close, "every level shows the averaged picture"); check(same, "decode() agrees with this test's own decoder");
+        }
+        const Pixels rough = paint(256, 256, [&](int x, int y, uint8_t* p) { set(p, noise(x, y, 0), noise(x, y, 1), noise(x, y, 2), 255); });
+        check(!LLBC7::encodeLevels(rough.data(), 256, 256, 4), "a picture that would suffer is left alone");
+        Pixels spot = paint(256, 256, photo); for (int y = 0; y < 256; ++y) for (int x = 0; x < 32; ++x) set(&spot[(y * 256 + x) * 4], noise(x, y, 0), noise(x, y, 1), noise(x, y, 2), 255);
+        check(!LLBC7::encodeLevels(spot.data(), 256, 256, 4), "and one with a bad part");
+        check(!LLBC7::encodeLevels(scene.data(), 64, 64, 4) && !LLBC7::encodeLevels(scene.data(), 200, 128, 4), "small and odd sizes are left alone");
+
         // ---- the same blocks on the graphics card
         check(ctx.init(GetModuleHandle(nullptr), nullptr, true) && ctx.validation, "validated GPU initialized");
         {

@@ -15,6 +15,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <vector>
 
 namespace LLBC7
 {
@@ -33,6 +35,21 @@ namespace LLBC7
     // Encodes one picture (one mip level). components is 3 or 4; three mean fully opaque. Rows are packed, out holds encodedSize() bytes.
     // Blocks that are fully opaque decode to an alpha of exactly 255. Thread safe.
     Error encode(const uint8_t* pixels, int width, int height, int components, uint8_t* out);
+
+    // Back to pixels. Reads mode 6 only, which is all that encode() writes; other blocks become transparent black.
+    void decode(const uint8_t* blocks, int width, int height, int components, uint8_t* out);
+
+    // A picture with all its mip levels, the largest first, down to 1x1
+    struct Levels
+    {
+        int mWidth = 0;
+        int mHeight = 0;
+        std::vector<uint8_t> mData;
+    };
+
+    // Encodes a picture and its smaller levels. Null if the picture is too small to be worth it, has sides that are no power of two,
+    // or would lose too much. Thread safe.
+    std::shared_ptr<const Levels> encodeLevels(const uint8_t* pixels, int width, int height, int components);
 }
 
 #endif // LL_LLBC7ENCODER_H
