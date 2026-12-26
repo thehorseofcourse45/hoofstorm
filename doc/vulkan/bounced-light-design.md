@@ -1,6 +1,6 @@
 # Design: bounced light
 
-Status: draft, waiting for approval. No code written.
+Status: approved 2026-12-26. Step 1 is written: the shaders pass a GPU test and the changed viewer files compile. Not in a viewer build, not run in-world.
 
 Goal: sunlit and lamp-lit surfaces tint what is near them. A red wall gives the floor beside it a red glow, a lit floor brightens the chin above it. Graphics card time only: no extra scene drawing, and about five full-screen draws of main-thread work.
 
@@ -92,7 +92,7 @@ Both go into Phototools next to contact shadows. A debug setting, `FSBouncedLigh
 
 ## Cost
 
-A guess until measured: 2-4 ms of graphics time at 1080p.
+First guess: 2-4 ms of graphics time at 1080p. Step 1 alone, at 1920 x 1016 in the simple test scene on the RX 6700 XT: about 0.6 ms (prepare 0.05, search 0.45, combine 0.09). A real scene has more depth edges and will cost more.
 
 Measured from the `GPU avg` value in the `VulkanPacing` log, at one spot in one session, effect off and on, at least three blocks of 300 frames each, in two places:
 

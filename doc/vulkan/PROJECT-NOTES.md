@@ -1,5 +1,13 @@
 # Vulkan project notes
 
+## Current status: bounced light, step 1, 2026-12-26
+
+- Branch `bounced-light` from `master`. Design: `bounced-light-design.md`. Settings `FSBouncedLight` (off), `FSBouncedLightStrength`, `FSBouncedLightDebug` (shows only the added light). No controls yet: use Debug Settings.
+- `LLPipeline::renderBouncedLight()` runs after the local lights: prepare and search at half size, then add at full size. No smoothing over time yet, so grain is expected.
+- New test `llvulkan_bounce_light_test`, 19 checks pass with no validation messages. `pipeline.cpp`, `llviewershadermgr.cpp` and `llviewercontrol.cpp` compile. **Not in a viewer build yet, not run in-world.**
+- When installing, copy `app_settings` too: three new shaders and three settings.
+- **Next:** a build when the user asks, then the user judges the look before step 2 (smoothing, snapshots).
+
 ## Current status: Hoofstorm skin, 2026-12-23
 
 - Branch `hoofstorm-skin`, local, from the end of `slipstream-batch-3`. Design: `hoofstorm-skin-design.md`.
