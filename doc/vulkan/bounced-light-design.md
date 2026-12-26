@@ -1,6 +1,6 @@
 # Design: bounced light
 
-Status: approved 2026-12-26. All three steps are written and the shaders pass a GPU test (`llvulkan_bounce_light_test`). Not run in-world; measuring and tuning are open.
+Status: approved 2026-12-26. All three steps are written and the shaders pass a GPU test (`llvulkan_bounce_light_test`). Run in-world 2026-12-26: the user keeps the look as it is (strength 1.0, off by default). About 0.5 ms of GPU time in a quiet place; no firm number for a busy place.
 
 Goal: sunlit and lamp-lit surfaces tint what is near them. A red wall gives the floor beside it a red glow, a lit floor brightens the chin above it. Graphics card time only: no extra scene drawing, and about five full-screen draws of main-thread work.
 
