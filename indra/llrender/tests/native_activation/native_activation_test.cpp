@@ -1,4 +1,7 @@
 #include "linden_common.h"
+#include "llbc7encoder.h"
+#include "llimage.h"
+#include "llimagegl.h"
 #include "llrenderbackend.h"
 #include "llgl.h"
 #include "llwindow.h"
@@ -312,6 +315,55 @@ int main(int argc, char** argv)
             biased=frame() && biased;
             waitRenderBackendIdle();
             expect("texture LOD bias set and restored through the global entry; drawing and presentation go on",biased);
+        }
+        {
+            // compressed textures through the viewer's texture class, as a decoded picture arrives there
+            LLPointer<LLImageRaw> raw=new LLImageRaw(256,128,3);
+            U8* px=raw->getData();
+            for(int y=0;y<128;++y) for(int x=0;x<256;++x,px+=3) { px[0]=U8(40+x/2);px[1]=U8(60+x/3);px[2]=U8(200-x/2); }
+            LLPointer<LLImageGL> image=new LLImageGL(true);
+            const U64 bytesBefore=LLImageGL::getTextureBytesAllocated();
+            bool ok=image->createGLTexture(0,raw) && !image->isBC7();
+            const S64 plainMips=image->getMipBytes();
+            const U64 plainBytes=LLImageGL::getTextureBytesAllocated()-bytesBefore;
+            expect("a picture without a compressed version is stored as before",ok && plainBytes==256*128*3);
+
+            raw->mBC7=LLBC7::encodeLevels(raw->getData(),256,128,3);
+            ok=raw->mBC7 && image->createGLTexture(0,raw) && image->isBC7() && frame();
+            expect("a compressed version is used when there is one",ok);
+            expect("the build tools still see a texture without alpha",image->getPrimaryFormat()==GL_RGB && image->getComponents()==3);
+            expect("size calculations count the compressed size",LLImageGL::getTextureBytesAllocated()-bytesBefore==256*128 && image->getMipBytes()*2<plainMips);
+            auto shows=[&](S32 discard)
+            {
+                LLPointer<LLImageRaw> back=new LLImageRaw();
+                if(!image->readBackRaw(discard,back,false) || back->getWidth()!=256>>discard || back->getHeight()!=128>>discard || back->getComponents()!=3) return false;
+                const U8* p=back->getData();
+                for(int y=0;y<back->getHeight();++y) for(int x=0;x<back->getWidth();++x,p+=3)
+                {
+                    const int fx=((2*x+1)<<discard)/2;
+                    if(std::abs(p[0]-(40+fx/2))>4 || std::abs(p[1]-(60+fx/3))>4 || std::abs(p[2]-(200-fx/2))>4) return false;
+                }
+                return true;
+            };
+            expect("reading it back gives the picture",shows(0) && shows(2));
+            // the viewer deletes a replaced texture some frames later
+            auto bytes=[&]() { for(int i=0;i<8;++i) LLImageGL::updateClass(); return LLImageGL::getTextureBytesAllocated()-bytesBefore; };
+            ok=true;
+            for(U32 method : {0u,1u})
+            {
+                gGLManager.mDownScaleMethod=method;
+                ok=ok && image->createGLTexture(0,raw) && image->scaleDown(1) && image->getDiscardLevel()==1 && shows(1) && image->scaleDown(3) && shows(3) && image->isBC7() && frame();
+                ok=ok && bytes()==32*16;
+            }
+            expect("it shrinks with either method and stays right",ok);
+
+            LLPointer<LLImageRaw> other=new LLImageRaw(256,128,3);
+            memcpy(other->getData(),raw->getData(),raw->getDataSize());
+            ok=image->createGLTexture(0,other) && !image->isBC7() && shows(0) && frame() && bytes()==plainBytes;
+            expect("a later plain picture replaces it completely",ok);
+            raw->scale(128,64);
+            expect("changing the size of a picture drops its compressed version",!raw->mBC7);
+            image=nullptr;
         }
         if(argc>1 && !strcmp(argv[1],"--pacing"))
         {

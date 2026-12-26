@@ -27,6 +27,8 @@
 #ifndef LL_LLIMAGE_H
 #define LL_LLIMAGE_H
 
+#include <memory>
+
 #include "llmutex.h"
 #include "llpointer.h"
 #include "llstring.h"
@@ -84,6 +86,7 @@ constexpr S32 HTTP_PACKET_SIZE = 1496;
 
 class LLImageFormatted;
 class LLImageRaw;
+namespace LLBC7 { struct Levels; }
 class LLColor4U;
 class LLColor3;
 
@@ -351,6 +354,10 @@ public:
     // <FS:Techwolf Lupindo> texture comment metadata reader
     std::string mComment;
     // </FS:Techwolf Lupindo>
+
+    // The same picture compressed for the graphics card, if the decoder made one. Whoever changes the pixels in place must drop it;
+    // new buffers and other sizes drop it by themselves.
+    std::shared_ptr<const LLBC7::Levels> mBC7;
 
 private:
     static bool validateSrcAndDst(std::string func, const LLImageRaw* src, const LLImageRaw* dst);

@@ -13,6 +13,7 @@ include(bugsplat)
 include(Tut)
 
 set(llimage_SOURCE_FILES
+    llbc7encoder.cpp
     llimagebmp.cpp
     llimage.cpp
     llimagedimensionsinfo.cpp
@@ -29,6 +30,7 @@ set(llimage_SOURCE_FILES
 set(llimage_HEADER_FILES
     CMakeLists.txt
 
+    llbc7encoder.h
     llimage.h
     llimagebmp.h
     llimagedimensionsinfo.h
@@ -72,6 +74,7 @@ if (LL_TESTS)
   SET(llimage_TEST_SOURCE_FILES
     llimageworker.cpp
     )
+  set_property(SOURCE llimageworker.cpp PROPERTY LL_TEST_ADDITIONAL_SOURCE_FILES llbc7encoder.cpp)
   LL_ADD_PROJECT_UNIT_TESTS(llimage "${llimage_TEST_SOURCE_FILES}")
 endif (LL_TESTS)
 

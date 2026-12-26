@@ -37,6 +37,7 @@
 #include "llglheaders.h"
 #include "llhost.h"
 #include "llimage.h"
+#include "llimageworker.h"
 #include "llimagebmp.h"
 #include "llimagej2c.h"
 #include "llimagetga.h"
@@ -609,6 +610,14 @@ void LLViewerTexture::updateClass()
             << " sys_low=" << is_sys_low << " estimate used/target MB=" << used << "/" << target << " real used/budget MB="
             << real_used_mb << "/" << real_budget_mb << " downscale queue=" << gTextureList.mDownScaleQueue.size()
             << " downscaled total=" << LLImageGL::sScaleDownCount << LL_ENDL;
+        const LLImageDecodeThread::CompressionStats& packed = LLImageDecodeThread::sCompressionStats;
+        if (packed.mKept + packed.mLeft > 0)
+        {
+            const F64 megapixels = (packed.mKeptPixels + packed.mLeftPixels) / 1000000.0;
+            LL_INFOS("TextureMemory") << "compressed since startup: kept=" << packed.mKept << " left=" << packed.mLeft << " kept % of pixels="
+                << 100.0 * packed.mKeptPixels / llmax((U64)1, packed.mKeptPixels + packed.mLeftPixels) << " megapixels=" << megapixels
+                << " thread seconds=" << packed.mMicroseconds / 1000000.0 << LL_ENDL;
+        }
     }
 
     if (is_low)
@@ -1739,11 +1748,43 @@ bool LLViewerFetchedTexture::preCreateTexture(S32 usename/*= 0*/)
     return res;
 }
 
+// World textures from the grid, on Vulkan. The decoder still leaves out small ones and those that would look too different.
+bool LLViewerFetchedTexture::wantsCompression() const
+{
+    static const bool enabled = gSavedSettings.getBOOL("RenderCompressTextures");   // needs a restart
+    if (!enabled || !isVulkanRenderBackendActive() || !mUseMipMaps || mNeedsAux || mForSculpt || mGLTexturep.isNull()
+        || !mGLTexturep->getAllowCompression() || mGLTexturep->getHasExplicitFormat()
+        || (mFTType != FTT_DEFAULT && mFTType != FTT_SERVER_BAKE && mFTType != FTT_HOST_BAKE))
+    {
+        return false;
+    }
+    switch (mBoostLevel)
+    {
+    case LLGLTexture::BOOST_SCULPTED:
+    case LLGLTexture::BOOST_BUMP:
+    case LLGLTexture::BOOST_ICON:
+    case LLGLTexture::BOOST_THUMBNAIL:
+    case LLGLTexture::BOOST_UI:
+    case LLGLTexture::BOOST_PREVIEW:
+    case LLGLTexture::BOOST_MAP:
+    case LLGLTexture::BOOST_MAP_VISIBLE:
+        return false;
+    default:
+        return true;
+    }
+}
+
 bool LLViewerFetchedTexture::createTexture(S32 usename/*= 0*/)
 {
     if (!mNeedsCreateTexture)
     {
         return false;
+    }
+
+    if (mRawImage->mBC7 && !wantsCompression())
+    {
+        // became a sculpt or a preview while it was loading
+        mRawImage->mBC7.reset();
     }
 
     bool res = mGLTexturep->createGLTexture(mRawDiscardLevel, mRawImage, usename, true, mBoostLevel);
@@ -2354,7 +2395,7 @@ bool LLViewerFetchedTexture::updateFetch()
         S32 fetch_request_response = -1;
         S32 worker_discard = -1;
         fetch_request_response = LLAppViewer::getTextureFetch()->createRequest(mFTType, mUrl, getID(), getTargetHost(), decode_priority,
-            w, h, c, desired_discard, needsAux(), mCanUseHTTP);
+            w, h, c, desired_discard, needsAux(), mCanUseHTTP, wantsCompression());
 
         if (fetch_request_response >= 0) // positive values and 0 are discard values
         {
@@ -2852,7 +2893,20 @@ bool LLViewerFetchedTexture::doLoadedCallbacks()
         }
     }
 
-    if (need_readback)
+    if (need_readback && mGLTexturep.notNull() && mGLTexturep->isBC7())
+    {
+        // The graphics card only has a slightly different version. Load the original again; the callbacks run when it is there.
+        S32 wanted = MAX_DISCARD_LEVEL;
+        for (const LLLoadedCallbackEntry* entryp : mLoadedCallbackList)
+        {
+            if (entryp->mNeedsImageRaw)
+            {
+                wanted = llmin(wanted, entryp->mDesiredDiscard);
+            }
+        }
+        forceToSaveRawImage(wanted, mKeptSavedRawImageTime);
+    }
+    else if (need_readback)
     {
         readbackRawImage();
         if (mIsRawImageValid)
