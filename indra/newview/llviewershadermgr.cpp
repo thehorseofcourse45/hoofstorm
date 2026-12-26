@@ -167,6 +167,8 @@ LLGLSLShader            gSunRaysProgram;
 LLGLSLShader            gSunRaysCombineProgram;
 LLGLSLShader            gBouncePrepareProgram;
 LLGLSLShader            gBounceSearchProgram;
+LLGLSLShader            gBounceTemporalProgram;
+LLGLSLShader            gBounceBlurProgram;
 LLGLSLShader            gBounceCombineProgram;
 LLGLSLShader            gHazeProgram;
 LLGLSLShader            gHazeWaterProgram;
@@ -447,6 +449,8 @@ void LLViewerShaderMgr::finalizeShaderList()
     mShaderList.push_back(&gSunRaysProgram);
     mShaderList.push_back(&gBouncePrepareProgram);
     mShaderList.push_back(&gBounceSearchProgram);
+    mShaderList.push_back(&gBounceTemporalProgram);
+    mShaderList.push_back(&gBounceBlurProgram);
     mShaderList.push_back(&gBounceCombineProgram);
     mShaderList.push_back(&gHazeProgram);
     mShaderList.push_back(&gHazeWaterProgram);
@@ -1162,6 +1166,8 @@ bool LLViewerShaderMgr::loadShadersDeferred()
         gSunRaysCombineProgram.unload();
         gBouncePrepareProgram.unload();
         gBounceSearchProgram.unload();
+        gBounceTemporalProgram.unload();
+        gBounceBlurProgram.unload();
         gBounceCombineProgram.unload();
         gDeferredBlurLightProgram.unload();
         gDeferredSoftenProgram.unload();
@@ -2261,6 +2267,8 @@ bool LLViewerShaderMgr::loadShadersDeferred()
         const std::pair<LLGLSLShader*, const char*> bounce_shaders[] = {
             { &gBouncePrepareProgram, "deferred/bouncePrepareF.glsl" },
             { &gBounceSearchProgram, "deferred/bounceSearchF.glsl" },
+            { &gBounceTemporalProgram, "deferred/bounceTemporalF.glsl" },
+            { &gBounceBlurProgram, "deferred/bounceBlurF.glsl" },
             { &gBounceCombineProgram, "deferred/bounceCombineF.glsl" } };
         for (const auto& [shader, file] : bounce_shaders)
         {

@@ -1,12 +1,12 @@
 # Vulkan project notes
 
-## Current status: bounced light, step 1, 2026-12-26
+## Current status: bounced light, 2026-12-26
 
-- Branch `bounced-light` from `master`. Design: `bounced-light-design.md`. Settings `FSBouncedLight` (off), `FSBouncedLightStrength`, `FSBouncedLightDebug` (shows only the added light). No controls yet: use Debug Settings.
-- `LLPipeline::renderBouncedLight()` runs after the local lights: prepare and search at half size, then add at full size. No smoothing over time yet, so grain is expected.
-- New test `llvulkan_bounce_light_test`, 19 checks pass with no validation messages. `pipeline.cpp`, `llviewershadermgr.cpp` and `llviewercontrol.cpp` compile. **Not in a viewer build yet, not run in-world.**
-- When installing, copy `app_settings` too: three new shaders and three settings.
-- **Next:** a build when the user asks, then the user judges the look before step 2 (smoothing, snapshots).
+- Branch `bounced-light` from `master`. Design: `bounced-light-design.md`. Settings `FSBouncedLight` (off), `FSBouncedLightStrength`, `FSBouncedLightDebug` (shows only the added light, Debug Settings only). Controls: Phototools, VFX tab.
+- `LLPipeline::renderBouncedLight()` runs after the local lights: prepare, search, average over frames and blur at half size, then add at full size. Snapshots use no earlier frames and search 8 directions instead of 2.
+- New test `llvulkan_bounce_light_test`, all checks pass with no validation messages. It also shows that earlier frames follow the camera (2% error, 23% when not followed). **Not run in-world.**
+- When installing, copy `app_settings` too: five new shaders and three settings, and `floater_phototools.xml` in `skins`.
+- **Next, by the user:** judge the look, then compare `GPU avg` with the effect off and on in a busy and a quiet place (limits in the design).
 
 ## Current status: Hoofstorm skin, 2026-12-23
 
