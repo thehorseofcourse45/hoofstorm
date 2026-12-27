@@ -34,6 +34,8 @@
 #include "llviewerprecompiledheaders.h"
 
 #include "llfloaterpreference.h"
+
+#include "fsfloaterinterfacecolors.h"
 #include "llchatservicehistory.h"
 
 #include "message.h"
@@ -5496,6 +5498,8 @@ bool LLPanelPreferenceSkins::postBuild()
     m_pSkinPreview = getChild<LLButton>("skin_preview");
     refreshPreviewImage();
     // </FS:PP>
+
+    getChild<LLUICtrl>("interface_colors_button")->setEnabled(FSInterfaceColors::isAvailable());
 
     return LLPanelPreference::postBuild();
 }

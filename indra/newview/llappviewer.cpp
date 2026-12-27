@@ -307,6 +307,7 @@ using namespace LL;
 #include "llappviewerlistener.h"
 
 #include "aoengine.h"
+#include "fsfloaterinterfacecolors.h"
 #include "fsradar.h"
 #include "fsassetblacklist.h"
 #include "bugsplatattributes.h"
@@ -3134,6 +3135,7 @@ std::string LLAppViewer::getSettingsFilename(const std::string& location_key,
 void LLAppViewer::loadColorSettings()
 {
     LLUIColorTable::instance().loadFromSettings();
+    FSInterfaceColors::load();
 }
 
 namespace

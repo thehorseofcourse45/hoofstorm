@@ -149,6 +149,7 @@ set(viewer_SOURCE_FILES
     fsfloatersplashscreensettings.cpp
     fsfloaterstatistics.cpp
     fsfloaterstreamtitle.cpp
+    fsfloaterinterfacecolors.cpp
     fsfloaterteleporthistory.cpp
     fsfloatervoicecontrols.cpp
     fsfloatervolumecontrols.cpp
@@ -1033,6 +1034,7 @@ set(viewer_HEADER_FILES
     fsfloatersplashscreensettings.h
     fsfloaterstatistics.h
     fsfloaterstreamtitle.h
+    fsfloaterinterfacecolors.h
     fsfloaterteleporthistory.h
     fsfloatervoicecontrols.h
     fsfloatervolumecontrols.h

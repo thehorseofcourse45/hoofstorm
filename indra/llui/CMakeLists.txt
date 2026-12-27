@@ -100,6 +100,7 @@ set(llui_SOURCE_FILES
     lltooltip.cpp
     llui.cpp
     lluicolor.cpp
+    llskinpalette.cpp
     lluicolortable.cpp
     lluictrl.cpp
     lluictrlfactory.cpp
@@ -222,6 +223,7 @@ set(llui_HEADER_FILES
     lltooltip.h
     lltrans.h
     lltransutil.h
+    llskinpalette.h
     lluicolortable.h
     lluiconstants.h
     lluictrlfactory.h
@@ -281,6 +283,9 @@ target_link_libraries(llui
 if (USE_PRECOMPILED_HEADERS)
   target_precompile_headers(llui REUSE_FROM llprecompiled)
 endif ()
+
+# The colour rule of the Hoofstorm skin. No viewer libraries needed.
+add_executable(skin_palette_test EXCLUDE_FROM_ALL tests/skin_palette_test.cpp llskinpalette.cpp)
 
 # Add tests
 if(LL_TESTS)

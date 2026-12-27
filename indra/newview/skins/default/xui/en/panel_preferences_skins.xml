@@ -148,6 +148,21 @@
         (Requires restart)
     </text>
 
+    <button
+     follows="left|top"
+     height="23"
+     label="Interface colors..."
+     layout="topleft"
+     left="30"
+     name="interface_colors_button"
+     tool_tip="Change the colors of the Hoofstorm skin. Only available while that skin is running."
+     top_pad="10"
+     width="155">
+        <button.commit_callback
+         function="Floater.Show"
+         parameter="interface_colors" />
+    </button>
+
 
 
 

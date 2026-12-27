@@ -365,6 +365,23 @@ int main(int argc, char** argv)
             expect("changing the size of a picture drops its compressed version",!raw->mBC7);
             image=nullptr;
         }
+        {
+            // adjustable interface colours: an image that is in use gets new pixels and stays the same texture
+            LLPointer<LLImageRaw> raw=new LLImageRaw(32,16,4);
+            auto fill=[&](U8 v) { for(S32 i=0;i<raw->getDataSize();++i) raw->getData()[i]=U8(v+i%7); };
+            LLPointer<LLImageGL> image=new LLImageGL(false);
+            fill(10);
+            bool ok=image->createGLTexture(0,raw) && frame();
+            const U32 name=image->getTexName();
+            for(U8 v : {U8(60),U8(200),U8(10)})
+            {
+                fill(v);
+                ok=ok && image->setSubImage(raw,0,0,32,16) && image->getTexName()==name;
+                LLPointer<LLImageRaw> back=new LLImageRaw();
+                ok=ok && image->readBackRaw(0,back,false) && back->getDataSize()==raw->getDataSize() && !memcmp(back->getData(),raw->getData(),raw->getDataSize()) && frame();
+            }
+            expect("an image in use can be replaced again and again, in the same texture",ok);
+        }
         if(argc>1 && !strcmp(argv[1],"--pacing"))
         {
             int frames=0;

@@ -23299,6 +23299,17 @@ Change of this parameter will affect the layout of buttons in notification toast
     <key>Value</key>
     <integer>0</integer>
   </map>
+  <key>HoofstormInterfaceColors</key>
+  <map>
+    <key>Comment</key>
+    <string>Colors of the Hoofstorm skin changed by the user, red, green and blue from 0 to 255 for each part. Empty means the original colors.</string>
+    <key>Persist</key>
+    <integer>1</integer>
+    <key>Type</key>
+    <string>LLSD</string>
+    <key>Value</key>
+    <map />
+  </map>
   <key>ColorSettingsHideDefault</key>
   <map>
     <key>Comment</key>

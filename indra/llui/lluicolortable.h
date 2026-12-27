@@ -27,6 +27,7 @@
 #ifndef LL_LLUICOLORTABLE_H_
 #define LL_LLUICOLORTABLE_H_
 
+#include <functional>
 #include <unordered_map>
 
 #include "llinitparam.h"
@@ -90,6 +91,10 @@ public:
     // loads colors from settings files
     bool loadFromSettings();
 
+    // Changes colors of the skin itself, for adjustable interface colors. change() gets each name and
+    // its color as loaded, and returns the new one. Colors the user has set by hand stay.
+    void changeSkinColors(const std::function<LLColor4(const std::string&, const LLColor4&)>& change);
+
     // saves colors specified by the user to the users skin directory
     void saveUserSettings() const;
     void saveUserSettingsPaletteOnly() const; // AO, saves the user pallete, excluding skips skin-related files
@@ -107,6 +112,7 @@ private:
 
     string_color_map_t mLoadedColors;
     string_color_map_t mUserSetColors;
+    std::unordered_map<std::string, LLColor4> mSkinColors;  // as loaded, before changeSkinColors()
 };
 
 #endif // LL_LLUICOLORTABLE_H

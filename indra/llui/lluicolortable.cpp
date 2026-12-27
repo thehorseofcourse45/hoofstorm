@@ -255,6 +255,27 @@ void LLUIColorTable::resetToDefault(std::string_view name)
     }
 }
 
+void LLUIColorTable::changeSkinColors(const std::function<LLColor4(const std::string&, const LLColor4&)>& change)
+{
+    for (const auto& [name, original] : mSkinColors)
+    {
+        auto loaded = mLoadedColors.find(name);
+        if (loaded == mLoadedColors.end())
+        {
+            continue;
+        }
+        const LLColor4 old_color = loaded->second.get();
+        const LLColor4 new_color = change(name, original);
+        // An entry stays in the user's table after a reset to default. Controls point to it, so it has to follow.
+        auto user = mUserSetColors.find(name);
+        if (user != mUserSetColors.end() && user->second.get() == old_color)
+        {
+            user->second = new_color;
+        }
+        loaded->second = new_color;
+    }
+}
+
 bool LLUIColorTable::loadFromSettings()
 {
     bool result = false;
@@ -265,6 +286,10 @@ bool LLUIColorTable::loadFromSettings()
                   gDirUtilp->findSkinnedFilenames(LLDir::SKINBASE, "colors.xml", LLDir::ALL_SKINS))
     {
         result |= loadFromFilename(colors_path, mLoadedColors);
+    }
+    for (const auto& [name, color] : mLoadedColors)
+    {
+        mSkinColors[name] = color.get();
     }
 
     std::string user_filename = gDirUtilp->getExpandedFilename(LL_PATH_USER_SETTINGS, "colors.xml");
