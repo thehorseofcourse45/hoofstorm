@@ -265,6 +265,9 @@ public:
 
     bool initFromFile();
 
+    // The user changed the interface colors: update the images of the skin.
+    void updateSkinColors();
+
     LLPointer<LLUIImage> preloadUIImage(const std::string& name, const std::string& filename, bool use_mips, const LLRect& scale_rect, const LLRect& clip_rect, LLUIImage::EScaleStyle stype);
 
     static void onUIImageLoaded( bool success, LLViewerFetchedTexture *src_vi, LLImageRaw* src, LLImageRaw* src_aux, S32 discard_level, bool final, void* userdata );

@@ -1,5 +1,16 @@
 # Vulkan project notes
 
+## Current status: adjustable interface colours, 2026-12-26
+
+- Branch `interface-colors` from `master`. Design: `interface-colors-design.md`. Preferences, Skins page, button "Interface colors": sliders for nine parts of the Hoofstorm skin. Changes show live.
+- `llui/llskinpalette.*`: the skin's base colours and the rule that turns an old colour into the new one. No viewer headers; test `skin_palette_test`, 27 checks. With arguments it recolours raw pictures.
+- `newview/fsfloaterinterfacecolors.*`: the window, the setting `HoofstormInterfaceColors`, and recolouring of the images in `skins/hoofstorm/textures`. Named colours go through `LLUIColorTable::changeSkinColors()`.
+- Base colours are in `scripts/hoofstorm_skin.py` and in `llskinpalette.cpp`. `python scripts/hoofstorm_skin.py check` compares them.
+- Measured against the script drawing the images in the new colours: 99.9% of the visible pixels match. The small arrows of drop-down lists stay light.
+- `viewer_vulkan_activation_test`: 57 checks, one new for replacing an image in use.
+- Built 2026-12-26 22:08 as 0.1.11.83779 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.colors.exe` with `settings.xml` and two window files. Suites as before: only `llvulkan_frame_pacing_test` fails. Rollback: `Hoofstorm.bc7.exe`.
+- Tried in-world by the user 2026-12-26: works. Released as pre-release `v0.1.11` from this build, together with PR 50 and PR 51.
+
 ## Current status: compressed textures, steps 1 and 2, 2026-12-26
 
 - Branch `compressed-textures` from `master`. Design: `compressed-textures-design.md`.
@@ -12,7 +23,7 @@
 - **Off by default.** Built 2026-12-26 12:08 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.bc7.exe` with `settings.xml`. Suites as before: only `llvulkan_frame_pacing_test` fails. Rollback: `Hoofstorm.bounce.exe`.
 - In-world 2026-12-26, off and on in the same region: the user saw no major difference and accepted it as it is. Texture memory 1326 MB with it on, after two minutes. Off: about 3700 MB for most of the last four minutes, 2842 MB at the very end. 290 textures compressed, 115 left, 83% of the pixels kept.
 - Not a like-for-like measurement: off had started in the neighbouring region and ran 11 minutes. So the limits for memory (45%), `Display:UpdateImages` (0.33 ms still loading, against 0.15 ms settled) and loading time are not confirmed. Saving a texture is not confirmed either.
-- **Next:** the user decides about push and PR, and about stage 2, the disk cache.
+- Merged into `master` as PR 51. Stage 2, the disk cache, is not started; the user has not decided.
 
 ## Current status: bounced light, 2026-12-26
 
