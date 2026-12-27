@@ -31,6 +31,8 @@
 
 #include "llviewertexturelist.h"
 
+#include "fsfloaterinterfacecolors.h"
+
 #include "llagent.h"
 #include "llgl.h" // fot gathering stats from GL
 #include "llimagegl.h"
@@ -1965,6 +1967,23 @@ void LLUIImageList::onUIImageLoaded( bool success, LLViewerFetchedTexture *src_v
             }
 
             imagep->onImageLoaded();
+
+            if (FSInterfaceColors::isChanged())
+            {
+                FSInterfaceColors::updateImage(src_vi);
+            }
+        }
+    }
+}
+
+void LLUIImageList::updateSkinColors()
+{
+    std::set<LLViewerFetchedTexture*> done;    // several names can share a file
+    for (const LLPointer<LLViewerFetchedTexture>& texture : mUITextureList)
+    {
+        if (done.insert(texture.get()).second)
+        {
+            FSInterfaceColors::updateImage(texture.get());
         }
     }
 }

@@ -11,6 +11,7 @@ Edit the colours here, not in the generated files.
 import colorsys
 import fnmatch
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -39,6 +40,7 @@ FLASH = '7250DB'
 SELECTED = '4A3486'
 SELECTED_DIM = '2A2246'
 INK = '0B0D10'
+THUMB = '4D5561'
 
 
 def rgb(h):
@@ -186,7 +188,7 @@ DRAW = [
     ('widgets/Checkbox_*', 'check', {}), ('widgets/RadioButton_*', 'radio', {}),
     ('widgets/SliderThumb_*', 'dot', {}), ('widgets/SliderTrack_*', 'track', {}),
     ('widgets/ScrollArrow_*', 'arrow', {}),
-    ('widgets/ScrollThumb_*', 'box', dict(fill='4D5561', radius=0)), ('widgets/ScrollTrack_*', 'full', dict(fill='FFFFFF')),
+    ('widgets/ScrollThumb_*', 'box', dict(fill=THUMB, radius=0)), ('widgets/ScrollTrack_*', 'full', dict(fill='FFFFFF')),
     ('widgets/TextField_Transparent', None),
     ('widgets/TextField_*Highlight', 'box', dict(fill=SELECTED_DIM, edge=PURPLE)),
     ('widgets/TextField_*Active', 'box', dict(fill=FIELD, edge=PURPLE)),
@@ -435,6 +437,11 @@ def check():
             h, s, _ = colorsys.rgb_to_hsv(*c[:3])
             if s > .3 and .02 < h < .13:
                 print('  still orange or brown: %s' % n)
+    # the viewer recolours the skin and needs the same base colours
+    with open(os.path.join(ROOT, '..', 'llui', 'llskinpalette.cpp'), encoding='utf-8') as f:
+        bases = dict(re.findall(r'\{ "(\w+)", 0x(\w{6}),', f.read()))
+    if not bases or any(globals().get(n) != c for n, c in bases.items()):
+        bad.append('base colours differ from llskinpalette.cpp')
     known = {}
     for skin in ('default', 'hoofstorm'):
         for t in ET.parse(os.path.join(SKINS, skin, 'textures', 'textures.xml')).getroot():

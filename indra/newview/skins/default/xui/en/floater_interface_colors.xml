@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<floater
+ legacy_header_height="18"
+ can_minimize="false"
+ can_resize="false"
+ height="282"
+ layout="topleft"
+ name="interface_colors"
+ single_instance="true"
+ save_rect="true"
+ title="Interface colors"
+ width="490">
+    <floater.string name="hard_to_read">Text is hard to read with these colors.</floater.string>
+    <floater.string name="not_saved">Text is almost invisible with these colors. They are not saved: a restart brings back the last readable ones.</floater.string>
+    <radio_group
+     follows="left|top"
+     height="216"
+     layout="topleft"
+     left="36"
+     name="parts"
+     top="28"
+     width="165">
+        <radio_item
+         height="16"
+         label="Windows"
+         layout="topleft"
+         left="0"
+         name="part_0"
+         top="4"
+         value="0"
+         width="165" />
+        <radio_item
+         height="16"
+         label="Title bars and menus"
+         layout="topleft"
+         left="0"
+         name="part_1"
+         top="28"
+         value="1"
+         width="165" />
+        <radio_item
+         height="16"
+         label="Buttons and tabs"
+         layout="topleft"
+         left="0"
+         name="part_2"
+         top="52"
+         value="2"
+         width="165" />
+        <radio_item
+         height="16"
+         label="Text fields and lists"
+         layout="topleft"
+         left="0"
+         name="part_3"
+         top="76"
+         value="3"
+         width="165" />
+        <radio_item
+         height="16"
+         label="Borders"
+         layout="topleft"
+         left="0"
+         name="part_4"
+         top="100"
+         value="4"
+         width="165" />
+        <radio_item
+         height="16"
+         label="Main text"
+         layout="topleft"
+         left="0"
+         name="part_5"
+         top="124"
+         value="5"
+         width="165" />
+        <radio_item
+         height="16"
+         label="Quieter text"
+         layout="topleft"
+         left="0"
+         name="part_6"
+         top="148"
+         value="6"
+         width="165" />
+        <radio_item
+         height="16"
+         label="Accent"
+         layout="topleft"
+         left="0"
+         name="part_7"
+         top="172"
+         value="7"
+         width="165" />
+        <radio_item
+         height="16"
+         label="Selected rows"
+         layout="topleft"
+         left="0"
+         name="part_8"
+         top="196"
+         value="8"
+         width="165" />
+    </radio_group>
+    <panel
+     background_opaque="true"
+     background_visible="true"
+     bevel_style="in"
+     border="true"
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left="12"
+     name="patch_0"
+     top="32"
+     width="16" />
+    <panel
+     background_opaque="true"
+     background_visible="true"
+     bevel_style="in"
+     border="true"
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left="12"
+     name="patch_1"
+     top="56"
+     width="16" />
+    <panel
+     background_opaque="true"
+     background_visible="true"
+     bevel_style="in"
+     border="true"
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left="12"
+     name="patch_2"
+     top="80"
+     width="16" />
+    <panel
+     background_opaque="true"
+     background_visible="true"
+     bevel_style="in"
+     border="true"
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left="12"
+     name="patch_3"
+     top="104"
+     width="16" />
+    <panel
+     background_opaque="true"
+     background_visible="true"
+     bevel_style="in"
+     border="true"
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left="12"
+     name="patch_4"
+     top="128"
+     width="16" />
+    <panel
+     background_opaque="true"
+     background_visible="true"
+     bevel_style="in"
+     border="true"
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left="12"
+     name="patch_5"
+     top="152"
+     width="16" />
+    <panel
+     background_opaque="true"
+     background_visible="true"
+     bevel_style="in"
+     border="true"
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left="12"
+     name="patch_6"
+     top="176"
+     width="16" />
+    <panel
+     background_opaque="true"
+     background_visible="true"
+     bevel_style="in"
+     border="true"
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left="12"
+     name="patch_7"
+     top="200"
+     width="16" />
+    <panel
+     background_opaque="true"
+     background_visible="true"
+     bevel_style="in"
+     border="true"
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left="12"
+     name="patch_8"
+     top="224"
+     width="16" />
+    <slider
+     decimal_digits="0"
+     follows="left|top"
+     height="18"
+     increment="1"
+     initial_value="0"
+     label="Red"
+     label_width="45"
+     layout="topleft"
+     left="215"
+     max_val="255"
+     min_val="0"
+     name="red"
+     show_text="true"
+     top="32"
+     width="262" />
+    <slider
+     decimal_digits="0"
+     follows="left|top"
+     height="18"
+     increment="1"
+     initial_value="0"
+     label="Green"
+     label_width="45"
+     layout="topleft"
+     left="215"
+     max_val="255"
+     min_val="0"
+     name="green"
+     show_text="true"
+     top="58"
+     width="262" />
+    <slider
+     decimal_digits="0"
+     follows="left|top"
+     height="18"
+     increment="1"
+     initial_value="0"
+     label="Blue"
+     label_width="45"
+     layout="topleft"
+     left="215"
+     max_val="255"
+     min_val="0"
+     name="blue"
+     show_text="true"
+     top="84"
+     width="262" />
+    <color_swatch
+     can_apply_immediately="true"
+     follows="left|top"
+     height="60"
+     layout="topleft"
+     left="215"
+     name="swatch"
+     tool_tip="Click to open the color picker"
+     top="114"
+     width="60" />
+    <button
+     follows="left|top"
+     height="23"
+     label="Reset this part"
+     layout="topleft"
+     left="290"
+     name="reset_part"
+     top="114"
+     width="187" />
+    <button
+     follows="left|top"
+     height="23"
+     label="Reset all"
+     layout="topleft"
+     left="290"
+     name="reset_all"
+     top="142"
+     width="187" />
+    <text
+     follows="left|top"
+     height="62"
+     layout="topleft"
+     left="215"
+     name="warning"
+     text_color="AlertCautionTextColor"
+     top="184"
+     type="string"
+     width="262"
+     word_wrap="true" />
+    <text
+     follows="left|top"
+     height="30"
+     layout="topleft"
+     left="12"
+     name="hint"
+     text_color="TextFgReadOnlyColor"
+     top="252"
+     type="string"
+     width="465"
+     word_wrap="true">
+Some controls change when their window is opened again. Light backgrounds are not fully supported.
+    </text>
+</floater>
