@@ -9,7 +9,7 @@
 - Measured against the script drawing the images in the new colours: 99.9% of the visible pixels match. The small arrows of drop-down lists stay light.
 - `viewer_vulkan_activation_test`: 57 checks, one new for replacing an image in use.
 - Built 2026-12-26 22:08 as 0.1.11.83779 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.colors.exe` with `settings.xml` and two window files. Suites as before: only `llvulkan_frame_pacing_test` fails. Rollback: `Hoofstorm.bc7.exe`.
-- **Not run in-world yet.** Next: the user tries it, then release 0.1.11 from this build.
+- Tried in-world by the user 2026-12-26: works. Released as pre-release `v0.1.11` from this build, together with PR 50 and PR 51.
 
 ## Current status: compressed textures, steps 1 and 2, 2026-12-26
 
