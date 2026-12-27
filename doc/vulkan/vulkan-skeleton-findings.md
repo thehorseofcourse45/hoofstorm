@@ -176,7 +176,7 @@ Not covered: the shadow sampler (`sampler2DShadow` / `setCompare`; needs a depth
 
 ## Current continuation: 2026-10-12 framebuffer layer
 
-Work is **uncommitted on local branch `vulkan-framebuffer`**, based on `8a8d32790f`.
+Work is **uncommitted on local branch `vulkan-framebuffer`**, based on `454524c6d3`.
 Master and the remote have not been changed. The existing `.gitignore` and `.ignore` changes were preserved.
 
 ### Implemented
