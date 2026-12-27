@@ -433,10 +433,7 @@ void LLLoginInstance::handleLoginFailure(const LLSD& event)
         std::string relnotes = LLVersionInfo::instance().getReleaseNotes();
         if (relnotes.empty() || relnotes.find("://") == std::string::npos)
         {
-            relnotes = LLTrans::getString("RELEASE_NOTES_BASE_URL");
-            if (!LLStringUtil::endsWith(relnotes, "/"))
-                relnotes += "/";
-            relnotes += LLURI::escape(login_version) + ".html";
+            relnotes = LLTrans::getString("DOWNLOAD_URL");
         }
 
         if (gViewerWindow)

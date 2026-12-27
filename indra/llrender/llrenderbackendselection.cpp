@@ -30,6 +30,9 @@
 #include <cstring>
 #include <fstream>
 #include <string>
+// last: indra_constants.h needs the ones before it
+#include "llpreprocessor.h"
+#include "indra_constants.h"
 
 LLRenderBackendSelection chooseRenderBackend(const char* request, bool vulkanRuntimeBuilt)
 {
@@ -62,7 +65,7 @@ const char* getRenderBackendFailureMarkerPath()
 #else
         if (const char* value = std::getenv("APPDATA")) appdata = value;
 #endif
-        return appdata + "/Firestorm_x64/logs/vulkan_failed.flag";
+        return appdata + "/" + APP_NAME + "_x64/logs/vulkan_failed.flag";
     }();
     return path.c_str();
 }

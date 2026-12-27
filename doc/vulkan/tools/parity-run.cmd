@@ -28,7 +28,7 @@ echo focused for at least 5 minutes. Do NOT switch focus to another window.
 echo When you are done, close the viewer normally (this saves the driver cache).
 echo.
 echo Then: copy the last "VulkanPacing" 300-frame block from
-echo   %APPDATA%\Firestorm_x64\logs\Firestorm.log
+echo   %APPDATA%\Hoofstorm_x64\logs\Hoofstorm.log
 echo into  %OUTDIR%\%STAMP%_%LABEL%.log
 echo and write the FPS shown in the status bar into  %OUTDIR%\%STAMP%_%LABEL%.txt
 echo (one line per run: backend, FPS, region, camera spot, notes).

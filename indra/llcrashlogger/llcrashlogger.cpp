@@ -686,7 +686,7 @@ bool LLCrashLogger::init()
 
     // We assume that all the logs we're looking for reside on the current drive
 #if ADDRESS_SIZE == 64
-    gDirUtilp->initAppDirs( "Firestorm_x64" );
+    gDirUtilp->initAppDirs( "Hoofstorm_x64" );
 #else
     gDirUtilp->initAppDirs("Firestorm");
 #endif

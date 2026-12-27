@@ -11,6 +11,7 @@ set(llfilesystem_SOURCE_FILES
     lllfsthread.cpp
     lldiskcache.cpp
     llfilesystem.cpp
+    llprofileimport.cpp
     )
 
 set(llfilesystem_HEADER_FILES
@@ -21,6 +22,7 @@ set(llfilesystem_HEADER_FILES
     lllfsthread.h
     lldiskcache.h
     llfilesystem.h
+    llprofileimport.h
     )
 
 # Per-platform source/header lists, kept separate so that files belonging to
@@ -144,6 +146,11 @@ endif ()
 if (USE_PRECOMPILED_HEADERS)
     target_precompile_headers(llfilesystem REUSE_FROM llprecompiled)
 endif ()
+
+if (WINDOWS)
+  # No viewer libraries needed.
+  add_executable(profile_import_test EXCLUDE_FROM_ALL tests/profile_import_test.cpp llprofileimport.cpp)
+endif (WINDOWS)
 
 # Add tests
 if (LL_TESTS)

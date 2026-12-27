@@ -82,7 +82,7 @@ Detalhes do erro: a notificação chamada &apos;[_NAME]&apos; não foi encontrad
 		<usetemplate name="okbutton" yestext="OK"/>
 	</notification>
 	<notification name="BadInstallation">
-		A instalação de [APP_NAME] está com defeito. Por favor [https://www.firestormviewer.org/downloads baixe uma nova cópia do viewer] e reinstale.
+		A instalação de [APP_NAME] está com defeito. Por favor [https://github.com/thehorseofcourse45/hoofstorm/releases baixe uma nova cópia do viewer] e reinstale.
 		<usetemplate name="okbutton" yestext="OK"/>
 	</notification>
 	<notification name="LoginFailedNoNetwork">
@@ -1626,7 +1626,7 @@ Se esta for a primeira vez que você usa [CURRENT_GRID], você deve primeiro cri
 
 Verifique sua conexão com a Internet e tente novamente ou clique em Ajuda para ir para [SUPPORT_SITE] ou clique em Teletransportar para se teletransportar para casa.
 		<url name="url">
-			https://www.firestormviewer.org/support/
+			https://github.com/thehorseofcourse45/hoofstorm/issues/new?template=bug_report.yml
 		</url>
 		<form name="form">
 			<button name="OK" text="OK"/>
@@ -1639,7 +1639,7 @@ Verifique sua conexão com a Internet e tente novamente ou clique em Ajuda para 
 
 Verifique sua conexão com a Internet e tente novamente ou clique em Ajuda para acessar [SUPPORT_SITE].
 		<url name="url">
-			https://www.firestormviewer.org/support/
+			https://github.com/thehorseofcourse45/hoofstorm/issues/new?template=bug_report.yml
 		</url>
 		<form name="form">
 			<button name="OK" text="OK"/>
@@ -3863,12 +3863,12 @@ O botão aparecerá se houver espaço suficiente.
 	<notification name="MeshUploadErrorDetails">
 		[LABEL] não foi possível fazer upload: [MESSAGE]
 
-[DETAILS] Consulte Firestorm.log para obter detalhes.
+[DETAILS] Consulte Hoofstorm.log para obter detalhes.
 	</notification>
 	<notification name="MeshUploadError">
 		[LABEL] não foi possível fazer upload: [MESSAGE]
 
-Consulte Firestorm.log para obter detalhes.
+Consulte Hoofstorm.log para obter detalhes.
 	</notification>
 	<notification name="MeshUploadPermError">
 		Falha ao solicitar permissões de upload na rede
@@ -5950,8 +5950,8 @@ Esta configuração deve ser usada quando a detecção de VRAM produz resultados
 	</notification>
 	<notification name="CurrencyURIOverrideReceived">
 Esta região optou por usar um portal monetário de terceiros.
-Observe que as compras de moeda no Firestorm Viewer são transações entre você (o usuário) e os fornecedores ou vendedores da moeda.
-Nem Firestorm Viewer, Phoenix Firestorm Viewer Project Inc. nem sua equipe serão responsáveis ​​por quaisquer custos ou danos decorrentes direta ou indiretamente de tais transações.
+Observe que as compras de moeda no Hoofstorm Viewer são transações entre você (o usuário) e os fornecedores ou vendedores da moeda.
+Nem Hoofstorm Viewer, Phoenix Firestorm Viewer Project Inc. nem sua equipe serão responsáveis ​​por quaisquer custos ou danos decorrentes direta ou indiretamente de tais transações.
 Se você não concordar com estes Termos de Uso, nenhuma transação financeira deverá ser realizada usando este visualizador.
 		<usetemplate ignoretext="Alerta quando uma região altera o URL do portal de moeda" name="okignore" yestext="OK"/>
 	</notification>
@@ -6280,8 +6280,8 @@ Gostaria de salvá-las primeiro?
 		<usetemplate name="okcancelbuttons" notext="Não" yestext="Sim"/>
 	</notification>
 	<notification name="FSAOScriptedNotification">
-		Firestorm Animation Overrider: [AO_MESSAGE]
-		<usetemplate ignoretext="Avisar quando o Firestorm Animation Overrider for acessado por um objeto com script" name="notifyignore"/>
+		Hoofstorm Animation Overrider: [AO_MESSAGE]
+		<usetemplate ignoretext="Avisar quando o Hoofstorm Animation Overrider for acessado por um objeto com script" name="notifyignore"/>
 	</notification>
 	<notification name="OmniFilterNewRuleSet">
 		Digite um nome para o novo conjunto de regras:

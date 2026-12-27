@@ -21,7 +21,7 @@ static int markerMode(bool retry)
     // own directory per process so parallel ctest runs do not share the marker
     const std::string appdata = "marker_test_appdata_" + std::to_string(_getpid());
     _putenv_s("APPDATA", appdata.c_str());
-    _mkdir(appdata.c_str()); _mkdir((appdata + "/Firestorm_x64").c_str()); _mkdir((appdata + "/Firestorm_x64/logs").c_str());
+    _mkdir(appdata.c_str()); _mkdir((appdata + "/Hoofstorm_x64").c_str()); _mkdir((appdata + "/Hoofstorm_x64/logs").c_str());
     { std::ofstream(getRenderBackendFailureMarkerPath()) << "test"; }
     check(std::ifstream(getRenderBackendFailureMarkerPath()).good());
     _putenv_s("FS_RENDER_BACKEND", retry ? "vulkan" : "");
@@ -38,7 +38,7 @@ static int markerMode(bool retry)
     check(std::strcmp(sel.selected, "opengl") == 0);
 #endif
     std::remove(getRenderBackendFailureMarkerPath());
-    _rmdir((appdata + "/Firestorm_x64/logs").c_str()); _rmdir((appdata + "/Firestorm_x64").c_str()); _rmdir(appdata.c_str());
+    _rmdir((appdata + "/Hoofstorm_x64/logs").c_str()); _rmdir((appdata + "/Hoofstorm_x64").c_str()); _rmdir(appdata.c_str());
     std::printf("PASS: %d marker checks\n", checks);
     return 0;
 }

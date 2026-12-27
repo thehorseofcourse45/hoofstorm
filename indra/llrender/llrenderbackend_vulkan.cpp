@@ -27,6 +27,7 @@
 #include "linden_common.h"
 #include "llrenderbackend.h"
 #include "llerrorcontrol.h"
+#include "indra_constants.h"
 #include "llrenderbackendselection.h"
 #include <csignal>
 #include <io.h>
@@ -362,8 +363,8 @@ bool activateVulkanRenderBackend(void* instance, void* window, bool validation, 
     if (_fileno(stderr) < 0)
     {
         const char* appdata = std::getenv("APPDATA");
-        std::string path = std::string(appdata ? appdata : ".") + "/Firestorm_x64/logs/vulkan_fatal.log";
-        if (freopen(path.c_str(), "w", stderr)) LLError::stopLoggingToStderr();     // Firestorm.log already has the viewer log
+        std::string path = std::string(appdata ? appdata : ".") + "/" + APP_NAME + "_x64/logs/vulkan_fatal.log";
+        if (freopen(path.c_str(), "w", stderr)) LLError::stopLoggingToStderr();     // the log file already has the viewer log
     }
     try
     {

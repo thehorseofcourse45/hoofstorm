@@ -56,6 +56,6 @@ body:
     attributes:
       label: Log lines (optional, useful for crashes)
       description: |
-        The log is `%APPDATA%\Firestorm_x64\logs\Firestorm.log`. If you have started the viewer again since the problem, use `Firestorm.old`.
+        The log is `%APPDATA%\Hoofstorm_x64\logs\Hoofstorm.log`. If you have started the viewer again since the problem, use `Hoofstorm.old`. Up to version 0.1.11 it was `%APPDATA%\Firestorm_x64\logs\Firestorm.log`.
         Paste the last 50 lines or so. Logs can contain your avatar name and Windows user name, so read them before you post.
       render: text

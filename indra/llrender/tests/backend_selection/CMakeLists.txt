@@ -11,7 +11,7 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/factory_bodies.cpp"
 
 foreach(variant runtime_on runtime_off)
     add_executable(${variant} selection_test.cpp ../../llrenderbackendselection.cpp)
-    target_include_directories(${variant} PRIVATE ../..)
+    target_include_directories(${variant} PRIVATE ../.. ../../../llcommon)
     target_compile_features(${variant} PRIVATE cxx_std_17)
     if(variant STREQUAL "runtime_on")
         target_compile_definitions(${variant} PRIVATE LL_VULKAN_RUNTIME_AVAILABLE=1)
@@ -26,7 +26,7 @@ endforeach()
 foreach(variant runtime_on runtime_off)
     add_executable(factory_${variant} factory_test.cpp
         "${CMAKE_CURRENT_BINARY_DIR}/factory_bodies.cpp" ../../llrenderbackendselection.cpp)
-    target_include_directories(factory_${variant} PRIVATE ../.. "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_include_directories(factory_${variant} PRIVATE ../.. ../../../llcommon "${CMAKE_CURRENT_SOURCE_DIR}")
     target_compile_features(factory_${variant} PRIVATE cxx_std_17)
     if(variant STREQUAL "runtime_on")
         target_compile_definitions(factory_${variant} PRIVATE LL_VULKAN_RUNTIME_AVAILABLE=1)
