@@ -1,5 +1,14 @@
 # Vulkan project notes
 
+## Current status: Hoofstorm's own identity, 2026-12-27
+
+- Branch `own-identity` from `master`. Design: `own-identity-design.md`. `APP_NAME` is now `Hoofstorm`: own folders `%APPDATA%\Hoofstorm_x64` and `%LOCALAPPDATA%\Hoofstorm_x64`, log `Hoofstorm.log`.
+- `llfilesystem/llprofileimport.*`: the first start copies the settings from `Firestorm_x64`, which is never changed. Called in the constructor of `LLAppViewer`, before any log or settings file is opened. Test `profile_import_test`, 14 checks.
+- Interface texts and links in all languages say Hoofstorm. Credits, the Firestorm wiki and the inventory folder `#Firestorm` stay. "Report Problem" opens the GitHub form. When merging from Firestorm, check new texts and links for the name.
+- `tests/backend_selection`: the six `runtime` tests pass with the new folder. The `factory` tests have not compiled since `e1c0b235fb` (October), not fixed.
+- Built 2026-12-27 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.identity.exe` with `app_settings` and `skins`. Suites as before: only `llvulkan_frame_pacing_test` fails. Rollback: `Hoofstorm.colors.exe`, which uses Firestorm's folder again.
+- **Not run in-world yet.** Next: the user tries the import and the menus, then release 0.1.12 from this build.
+
 ## Current status: adjustable interface colours, 2026-12-26
 
 - Branch `interface-colors` from `master`. Design: `interface-colors-design.md`. Preferences, Skins page, button "Interface colors": sliders for nine parts of the Hoofstorm skin. Changes show live.
