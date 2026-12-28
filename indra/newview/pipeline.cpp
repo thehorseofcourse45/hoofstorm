@@ -3863,6 +3863,8 @@ void LLPipeline::clearRebuildDrawables()
 
 // postSort stage timing for the world camera (see postSort): 0 drawable rebuildGeom, 1 notifyLoadedMeshes, 2 priority rebuildGeom,
 // 3 render map, 4 delayed rebuildMesh, 5 alpha sort, 6 beacons and highlights, 7 LLVertexBuffer::flushBuffers.
+// Only with FS_STAGE_TIMING=1 in the environment: reading the clock for every group costs time itself.
+static const bool sStageTiming = getenv("FS_STAGE_TIMING") && *getenv("FS_STAGE_TIMING") != '0';
 static bool sPostSortTimed = false;
 static F64 sPostSortMs[8] = {};
 
@@ -4203,7 +4205,7 @@ void LLPipeline::stateSort(LLCamera& camera, LLCullResult &result)
     // Stage timing for the world camera, 300-frame averages in #FrameSpike#, to split the "to Display:Sky" phase.
     // Slot 0-3 are the sun shadow cascades (renderShadow), slot 4 the world camera.
     const S32 slot = gCubeSnapshot ? -1 : (sShadowRender ? sShadowCascade : (LLViewerCamera::sCurCameraID == LLViewerCamera::CAMERA_WORLD ? 4 : -1));
-    const bool timed = slot >= 0 && slot < 5;
+    const bool timed = sStageTiming && slot >= 0 && slot < 5;
     static F64 stage_ms_all[5][7] = {};
     static U32 stage_frames_all[5] = {}, rebuild_calls_all[5] = {};
     F64 (&stage_ms)[7] = stage_ms_all[timed ? slot : 0];
@@ -4700,7 +4702,7 @@ void LLPipeline::postSort(LLCamera &camera)
     assertInitialized();
     sVolumeSAFrame = 0.f; //ZK LBG
 
-    sPostSortTimed = LLViewerCamera::sCurCameraID == LLViewerCamera::CAMERA_WORLD && !gCubeSnapshot;
+    sPostSortTimed = sStageTiming && LLViewerCamera::sCurCameraID == LLViewerCamera::CAMERA_WORLD && !gCubeSnapshot;
     static U32 timed_frames = 0;
     LLTimer stage_timer;
     auto mark = [&](int i) { if (sPostSortTimed) sPostSortMs[i] += stage_timer.getElapsedTimeAndResetF64() * 1000.0; };
@@ -7267,6 +7269,13 @@ void LLPipeline::calcNearbyLights(LLCamera& camera)
     assertInitialized();
 
     if (LLPipeline::sReflectionRender || gCubeSnapshot || LLPipeline::sRenderingHUDs || LLApp::isExiting())
+    {
+        return;
+    }
+
+    // An avatar impostor is drawn from the same place as the world, so the world's list from the last frame fits
+    static LLCachedControl<bool> skip_redundant(gSavedSettings, "FSSkipRedundantWork", true);
+    if (sImpostorRender && skip_redundant)
     {
         return;
     }

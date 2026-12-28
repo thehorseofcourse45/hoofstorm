@@ -257,6 +257,17 @@
     <real>10.0</real>
   </map>
 
+  <key>FSSkipRedundantWork</key>
+  <map>
+    <key>Comment</key>
+    <string>Skip work whose result cannot have changed: searching the object under a resting pointer in every frame, and a second light list for avatar impostors. Off only for comparing frame rates.</string>
+    <key>Persist</key>
+    <integer>1</integer>
+    <key>Type</key>
+    <string>Boolean</string>
+    <key>Value</key>
+    <integer>1</integer>
+  </map>
   <key>FSHalfResGTAO</key>
   <map>
     <key>Comment</key>
@@ -281,6 +292,17 @@
     <integer>1</integer>
   </map>
 
+  <key>FSProbeLowFpsRefresh</key>
+  <map>
+    <key>Comment</key>
+    <string>Refresh reflections half as often while the frame rate is below 50. Off: always at full rate unless FSProbeIdleRefresh applies.</string>
+    <key>Persist</key>
+    <integer>1</integer>
+    <key>Type</key>
+    <string>Boolean</string>
+    <key>Value</key>
+    <integer>1</integer>
+  </map>
   <key>FSProbeIdleRefresh</key>
   <map>
     <key>Comment</key>

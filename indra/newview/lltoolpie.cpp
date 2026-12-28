@@ -878,7 +878,24 @@ bool LLToolPie::handleHover(S32 x, S32 y, MASK mask)
         }
     }
     // <FS:minerjr> [FIRE-35019]
-    mHoverPick = gViewerWindow->pickImmediate(x, y, false, pick_rigged);
+    // Searching the scene costs about 0.4 ms in a busy place. While neither the pointer nor the camera moves, only things that
+    // move under the pointer can change the result, so then every fourth frame is enough. Clicks search on their own.
+    static LLCachedControl<bool> skip_redundant(gSavedSettings, "FSSkipRedundantWork", true);
+    static S32 last_x = -1, last_y = -1;
+    static U32 last_frame = 0;
+    static LLVector3 last_origin, last_axis;
+    const LLVector3 origin = LLViewerCamera::getInstance()->getOrigin();
+    const LLVector3 axis = LLViewerCamera::getInstance()->getAtAxis();
+    if (!skip_redundant || !mHoverPick.isValid() || x != last_x || y != last_y || origin != last_origin || axis != last_axis
+        || gFrameCount - last_frame >= 4)
+    {
+        mHoverPick = gViewerWindow->pickImmediate(x, y, false, pick_rigged);
+        last_x = x;
+        last_y = y;
+        last_origin = origin;
+        last_axis = axis;
+        last_frame = gFrameCount;
+    }
     LLViewerObject *parent = NULL;
     LLViewerObject *object = mHoverPick.getObject();
 // [RLVa:KB] - Checked: RLVa-1.1.0
