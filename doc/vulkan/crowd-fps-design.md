@@ -1,6 +1,6 @@
 # Design: more FPS in busy places
 
-Status: approved 2026-12-28. Steps 1 and 2 are written and compile, not in a viewer build. Step 0 waits for the user.
+Status: approved 2026-12-28. Steps 1 and 2 are built, not tried in-world. Step 0 waits for the user.
 
 Goal: fewer milliseconds on the main thread in busy places, with no visible loss. In the measured spot: from 36 to about 42 FPS (28 to about 23.5 ms). That is an estimate, not a promise.
 

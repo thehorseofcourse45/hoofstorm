@@ -3,12 +3,13 @@
 ## Current status: three approved projects, 2026-12-28
 
 - Chosen by the user: more FPS in busy places (`crowd-fps-design.md`), frame generation (`docs/superpowers/specs/2026-10-19-fsr3-frame-generation-design.md`, rewritten) and sounds that never play (`sound-design.md`). All approved by the user 2026-12-28.
-- Written, each file compiles, **no viewer build yet**: crowd steps 1 and 2 (`lltoolpie.cpp`, `pipeline.cpp`, `fsprobeschedule.h`, `llreflectionmapmanager.cpp`, two settings) and all sound repairs (`llaudio/llsoundtransfers.h`, `llaudioengine.*`, `llaudiodecodemgr.cpp`). Tests: `sound_transfers_test` 28 checks, `fsprobeschedule_test` passes.
+- Written: crowd steps 1 and 2 (`lltoolpie.cpp`, `pipeline.cpp`, `fsprobeschedule.h`, `llreflectionmapmanager.cpp`, two settings) and all sound repairs (`llaudio/llsoundtransfers.h`, `llaudioengine.*`, `llaudiodecodemgr.cpp`). Tests: `sound_transfers_test` 28 checks, `fsprobeschedule_test` passes.
 - The log line `#Sound#` counts played and dropped sounds every 5 minutes.
 - Next: crowd step 0 (the user in a busy club), before steps 3 and 4 are written. Frame generation waits for the user's try with Fluid Motion Frames.
 - Measured in a shop with about 6 other avatars and 5 to 6 animesh: main thread 28 ms and always busy, render thread about 20.5 ms, GPU 17 ms. Finding and sorting visible objects takes 8.3 ms, updating avatars 3.5 ms (without drawing what they wear). A real crowd is not measured yet.
 - New tool `tools/proftree.py`: prints the stacks saved by `mainprof.py` (`MAINPROF_OUT`) as a tree.
-- Written, not built, not committed: the shader cache fix (`llviewershadermgr.cpp`) and the fix for black boxes (`globalF.glsl`, already copied into the installed viewer) with its test. The user said "not now" to a build.
+- Built 2026-12-28 18:12 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors) with the shader cache fix and the black box fix, installed as `Hoofstorm.exe` and `Hoofstorm.crowd1.exe` with `settings.xml` and `globalF.glsl`. Rollback: `Hoofstorm.avatarsnap.exe`. **Not run in-world yet.**
+- **Tests incomplete:** `llvulkan_query_test` and `viewer_vulkan_activation_test` (render thread on and off) could not open a Vulkan window: `vkGetPhysicalDeviceSurfaceCapabilitiesKHR` returned -13. `vulkaninfo` failed in the same call, also when started from Explorer and without layers, after working at 17:33, so it is the state of the driver. Run them again after a driver or PC restart. All others pass, except `llvulkan_frame_pacing_test` as before.
 
 ## Current status: running out of graphics memory, 2026-12-28
 
@@ -32,7 +33,7 @@
 - Tests: new `alpha_average_test` (7 checks), 3 new checks in `llvulkan_frames_test` (181). All suites run 2026-12-28, before the last change (filters off, snapshot window only): only `llvulkan_frame_pacing_test` fails. The GPU test does not cover a nearer surface in front.
 - Built 2026-12-28 15:42 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.avatarsnap.exe` with both avatar shaders, `floater_snapshot.xml`, `notifications.xml` and `strings.xml`. Rollback: `Hoofstorm.avatarmask.exe`.
 - In-world by the user 2026-12-28: background transparent, smooth edges, brightness within 1-2% of a normal snapshot, a door frame cuts the avatar out. Not tried: see-through hair or lace, 3840 x 2160.
-- **Shader cache trap:** the first try gave a black background, because the cache kept the old `avatarCutoutF.glsl`. It knew shaders by name and viewer version only. `shader_files_state()` in `llviewershadermgr.cpp` now adds name, size and time of every shader file. Not in a viewer build yet; until then use Developer, Rendering, Clear Shader Cache after installing shaders.
+- **Shader cache trap:** the first try gave a black background, because the cache kept the old `avatarCutoutF.glsl`. It knew shaders by name and viewer version only. `shader_files_state()` in `llviewershadermgr.cpp` now adds name, size and time of every shader file. In the build of 18:12.
 - **Black 6 x 6 boxes in grass, bounced light on:** `decodeNormal()` in `globalF.glsl` took the root of a negative number for pixels without a valid direction, and the half-size blur of bounced light turned each into a box. Reproduced and fixed in `llvulkan_bounce_light_test` (201 checks). Confirmed in-world by the user 2026-12-28.
 
 ## Current status: Hoofstorm's own identity, 2026-12-27

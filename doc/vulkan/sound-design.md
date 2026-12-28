@@ -1,6 +1,6 @@
 # Design: sounds that never play
 
-Status: approved 2026-12-28. Steps 1 to 5 are written and compile, `sound_transfers_test` passes (28 checks). Not in a viewer build.
+Status: approved 2026-12-28. Steps 1 to 5 are built, `sound_transfers_test` passes (28 checks). Not tried in-world.
 
 Goal: a sound that the viewer is asked to play is heard, or the log says why not.
 
