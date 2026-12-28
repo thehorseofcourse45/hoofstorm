@@ -18,9 +18,9 @@
 - Built 2026-12-28 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.avatarmask.exe` with `settings.xml` and the new shader. It includes the graphics memory fixes. Rollback: `Hoofstorm.memfix.exe`.
 - The user checked the mask in-world 2026-12-28: works well. Known gap: the GLTF preview scene is not in the mask or the snapshot.
 - Steps 2 to 4, the snapshot: `LLViewerWindow::avatarSnapshot()` draws the frame 8 times with sub-pixel shifts (the preview once) and averages them with `llimage/llalphaaverage.h`. While `LLPipeline::sAvatarSnapshot` is set, water, glow, sun rays and debug displays are skipped, and `finishAvatarSnapshot()` replaces the rest of `renderFinalize`. `avatarResolveF.glsl` turns alpha into coverage before tone mapping.
-- Snapshot window: Capture, "My avatar, transparent background". PNG only. After a refusal the list goes back to Colors. New texts are English only.
-- Tests: new `alpha_average_test` (7 checks), 3 new checks in `llvulkan_frames_test` (181). All suites run 2026-12-28 after the build: only `llvulkan_frame_pacing_test` fails. The GPU test does not cover a nearer surface in front.
-- Built 2026-12-28 15:32 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.avatarsnap.exe` with both avatar shaders, `floater_snapshot.xml`, `notifications.xml` and `strings.xml`. Rollback: `Hoofstorm.avatarmask.exe`.
+- Snapshot window: Capture, "My avatar, transparent background". PNG only, no image filters. After a refusal the list goes back to Colors. New texts are English only.
+- Tests: new `alpha_average_test` (7 checks), 3 new checks in `llvulkan_frames_test` (181). All suites run 2026-12-28, before the last change (filters off, snapshot window only): only `llvulkan_frame_pacing_test` fails. The GPU test does not cover a nearer surface in front.
+- Built 2026-12-28 15:42 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.avatarsnap.exe` with both avatar shaders, `floater_snapshot.xml`, `notifications.xml` and `strings.xml`. Rollback: `Hoofstorm.avatarmask.exe`.
 - **Snapshot not run in-world yet.** Next: the user goes through the in-world list in the design ("Tests"): hair edges on white, black and a strong colour, brightness against a normal snapshot, behind a wall, 3840 x 2160, and a normal snapshot afterwards.
 
 ## Current status: Hoofstorm's own identity, 2026-12-27

@@ -18,7 +18,7 @@ The **Capture** list in the snapshot window gets a fourth entry, last in the lis
 
 - It works with Save to Disk only. The other destinations already switch the list back to Colors.
 - The format is PNG. JPEG and BMP are greyed out, and the previous choice comes back afterwards.
-- Interface and HUDs are greyed out and left out of the picture.
+- Interface and HUDs are greyed out and left out of the picture. Image filters are greyed out and not applied.
 - The preview shows the avatar on a grey checkerboard, which is not saved.
 
 What is in the picture: your avatar and everything it wears. What stands in front of you cuts you out, as the camera sees it: walls, furniture, other avatars.
@@ -74,7 +74,7 @@ The first step of the work is a test version that shows only the mask from step 
 | `rawSnapshot` | Draws in tiles when large buffers do not fit | Refuse with a message. The shifted drawing does not work with tiles |
 | Sub-pixel shift | Exists only for the FSR 2 upscaler, and is off in snapshots | A small separate hook in the camera setup |
 | `onCommitLayerTypes` | Turns the position in the list into the type | Add the new entry last in both the list and the enum |
-| Snapshot filters | Not checked with 4 channels | Test that they leave alpha alone, otherwise grey them out |
+| Snapshot filters | They leave alpha alone, but most measure the whole picture or mix neighbouring pixels, so the black empty pixels would change the avatar and its outline | Greyed out and not applied; the choice comes back afterwards |
 
 ## Limits
 

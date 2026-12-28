@@ -492,6 +492,7 @@ void LLFloaterSnapshot::Impl::updateControls(LLFloaterSnapshotBase* floater)
     }
     floater->getChildView("ui_check")->setEnabled(!transparent);
     floater->getChildView("hud_check")->setEnabled(!transparent);
+    floater->getChildView("filters_combobox")->setEnabled(!transparent);
 
     if (previewp)
     {
