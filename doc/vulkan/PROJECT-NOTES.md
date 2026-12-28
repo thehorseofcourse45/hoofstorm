@@ -1,8 +1,11 @@
 # Vulkan project notes
 
-## Current status: three designs waiting for approval, 2026-12-28
+## Current status: three approved projects, 2026-12-28
 
-- Chosen by the user: more FPS in busy places (`crowd-fps-design.md`), frame generation (`docs/superpowers/specs/2026-10-19-fsr3-frame-generation-design.md`, rewritten) and sounds that never play (`sound-design.md`). No code is written for them.
+- Chosen by the user: more FPS in busy places (`crowd-fps-design.md`), frame generation (`docs/superpowers/specs/2026-10-19-fsr3-frame-generation-design.md`, rewritten) and sounds that never play (`sound-design.md`). All approved by the user 2026-12-28.
+- Written, each file compiles, **no viewer build yet**: crowd steps 1 and 2 (`lltoolpie.cpp`, `pipeline.cpp`, `fsprobeschedule.h`, `llreflectionmapmanager.cpp`, two settings) and all sound repairs (`llaudio/llsoundtransfers.h`, `llaudioengine.*`, `llaudiodecodemgr.cpp`). Tests: `sound_transfers_test` 28 checks, `fsprobeschedule_test` passes.
+- The log line `#Sound#` counts played and dropped sounds every 5 minutes.
+- Next: crowd step 0 (the user in a busy club), before steps 3 and 4 are written. Frame generation waits for the user's try with Fluid Motion Frames.
 - Measured in a shop with about 6 other avatars and 5 to 6 animesh: main thread 28 ms and always busy, render thread about 20.5 ms, GPU 17 ms. Finding and sorting visible objects takes 8.3 ms, updating avatars 3.5 ms (without drawing what they wear). A real crowd is not measured yet.
 - New tool `tools/proftree.py`: prints the stacks saved by `mainprof.py` (`MAINPROF_OUT`) as a tree.
 - Written, not built, not committed: the shader cache fix (`llviewershadermgr.cpp`) and the fix for black boxes (`globalF.glsl`, already copied into the installed viewer) with its test. The user said "not now" to a build.

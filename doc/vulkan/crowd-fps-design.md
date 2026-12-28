@@ -1,6 +1,6 @@
 # Design: more FPS in busy places
 
-Status: proposed 2026-12-28, waiting for approval. Nothing is built.
+Status: approved 2026-12-28. Steps 1 and 2 are written and compile, not in a viewer build. Step 0 waits for the user.
 
 Goal: fewer milliseconds on the main thread in busy places, with no visible loss. In the measured spot: from 36 to about 42 FPS (28 to about 23.5 ms). That is an estimate, not a promise.
 
@@ -51,7 +51,11 @@ Each step is its own commit after a full build, with a debug setting that switch
 
 ### 2. Reflections
 
-A probe that refreshes draws one side of its cube every second frame. `fsProbeIdleInterval` already slows this down when nothing changes. New: below 50 FPS, one side every fourth frame. A probe without a picture still runs at full speed. Visible effect: reflections follow changes half as fast.
+A probe that refreshes draws one side of its cube every second frame. `fsProbeIdleInterval` already slows this down when nothing changes. New: below 50 FPS, one side every fourth frame. A probe without a picture still runs at full speed. Visible effect: reflections follow changes half as fast. It ends above 60 FPS, not 50, so it does not switch back and forth.
+
+Found while writing it: the existing saver never worked in the measured session, because the graphics preset had Reflection Detail on "Realtime" (`realtime=300` in every `reflection probes` log line). The session before did not. The new rule works with that setting too.
+
+Settings: `FSSkipRedundantWork` switches step 1 off (pointer and lights), `FSProbeLowFpsRefresh` step 2. The stage timings need `FS_STAGE_TIMING=1` in the environment now.
 
 ### 3. Particles
 

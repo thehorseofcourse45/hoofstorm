@@ -1,6 +1,6 @@
 # Design: sounds that never play
 
-Status: proposed 2026-12-28, waiting for approval. Nothing is built.
+Status: approved 2026-12-28. Steps 1 to 5 are written and compile, `sound_transfers_test` passes (28 checks). Not in a viewer build.
 
 Goal: a sound that the viewer is asked to play is heard, or the log says why not.
 
@@ -48,7 +48,7 @@ Details:
 ## Tests
 
 - The download list becomes a small class without viewer libraries, like `llalphaaverage.h`. Test: never more than 6, the order by priority, giving up after 30 seconds, late answers, the waiting times after failures.
-- A test decodes a cut-off `.dsf` and expects it to be rebuilt.
+- Not covered by a test, because it needs the whole sound engine: rebuilding a cut-off `.dsf`, and the retry without a free buffer.
 - In-world, by the user: a new place with many sounds, gestures, a door or button, a looped sound, a scripted music player. Then the log line from step 1.
 
 ## Order

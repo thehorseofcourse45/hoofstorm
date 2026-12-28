@@ -1,6 +1,6 @@
 # FSR 3 frame generation (Vulkan)
 
-Date: 2026-10-19, rewritten 2026-12-28. Status: proposed, waiting for approval. Steps 1 and 2 can each end the project. Nothing is built.
+Date: 2026-10-19, rewritten 2026-12-28. Status: approved 2026-12-28. Steps 1 and 2 can each end the project. Nothing is built.
 
 ## Goal
 
