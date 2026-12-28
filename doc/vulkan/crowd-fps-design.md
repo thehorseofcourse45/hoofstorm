@@ -6,7 +6,7 @@ Goal: fewer milliseconds on the main thread in busy places, with no visible loss
 
 ## What was measured
 
-2026-12-28, `Hoofstorm.avatarsnap` build, running viewer, a shop with about 12 other avatars and 5 animesh, 1920 x 998. 4000 samples of the main thread and 3000 of the render thread (`mainprof.py`, tree with `proftree.py`), and the viewer's own log. The PC is a Ryzen 7 2700 with a Radeon RX 6700 XT.
+2026-12-28, `Hoofstorm.avatarsnap` build, running viewer, a shop with about 6 other avatars and 5 to 6 animesh, 1920 x 998. 4000 samples of the main thread and 3000 of the render thread (`mainprof.py`, tree with `proftree.py`), and the viewer's own log. The PC is a Ryzen 7 2700 with a Radeon RX 6700 XT.
 
 | Part | Time per frame | Meaning |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Main thread, share of samples times 28 ms. The rows overlap in places and do not
 | --- | --- |
 | Sorting the visible scene (`stateSort`), all passes | 4.5 |
 | Finding what is visible (`updateCull`), all passes | 3.8 |
-| Avatars, everything together | 3.5 |
+| Updating avatars and animesh: animation, skeleton, position. Their drawing and sorting is inside the rows above | 3.5 |
 | Particles: moving them, rebuilding their geometry | 2.2 |
 | Reflection probes | 2.2 |
 | Rebuilding changed object geometry | 1.4 |
@@ -28,7 +28,7 @@ Main thread, share of samples times 28 ms. The rows overlap in places and do not
 | Local light lists | 0.6 |
 | Finding the object under the mouse pointer | 0.4 |
 
-**This changes the idea behind the project.** With 12 avatars in view, avatars are an eighth of the frame. Sorting the scene again for the view, two shadow layers and the reflections costs more than twice as much. A club with 40 avatars may look different, so step 0 measures one.
+Here, finding and sorting the visible objects for the view, two shadow layers and the reflections takes 8.3 ms, more than updating avatars. **This was not a crowd**, so it does not show what limits a club with 40 avatars: what they wear also has to be found, sorted and drawn. Step 0 measures that before steps 3 and 4 are built, and may change their order.
 
 ## Steps
 

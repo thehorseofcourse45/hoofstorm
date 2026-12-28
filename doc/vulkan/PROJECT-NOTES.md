@@ -3,7 +3,7 @@
 ## Current status: three designs waiting for approval, 2026-12-28
 
 - Chosen by the user: more FPS in busy places (`crowd-fps-design.md`), frame generation (`docs/superpowers/specs/2026-10-19-fsr3-frame-generation-design.md`, rewritten) and sounds that never play (`sound-design.md`). No code is written for them.
-- Measured in a shop with about 12 avatars: main thread 28 ms and always busy, render thread about 20.5 ms, GPU 17 ms. Sorting and finding visible objects cost more than twice as much as avatars. A real crowd is not measured yet.
+- Measured in a shop with about 6 other avatars and 5 to 6 animesh: main thread 28 ms and always busy, render thread about 20.5 ms, GPU 17 ms. Finding and sorting visible objects takes 8.3 ms, updating avatars 3.5 ms (without drawing what they wear). A real crowd is not measured yet.
 - New tool `tools/proftree.py`: prints the stacks saved by `mainprof.py` (`MAINPROF_OUT`) as a tree.
 - Written, not built, not committed: the shader cache fix (`llviewershadermgr.cpp`) and the fix for black boxes (`globalF.glsl`, already copied into the installed viewer) with its test. The user said "not now" to a build.
 

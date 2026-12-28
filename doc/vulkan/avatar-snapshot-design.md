@@ -1,6 +1,6 @@
 # Design: snapshot of your avatar on a transparent background
 
-Status: approved 2026-12-28. Step 1 (the mask) is built and checked in-world by the user. Steps 2 to 4 are built, not tried in-world.
+Status: approved 2026-12-28. Step 1 (the mask) is built and checked in-world by the user. Steps 2 to 4 are built and work in-world (user, 2026-12-28). Not tried: see-through hair or lace, 3840 x 2160.
 
 Idea source: [Slipstream pull request 1341](https://git.slipstreamviewer.org/sky_line/Slipstream/pulls/1341), LGPL 2.1, like Hoofstorm. Its description and parts of its diff were read, nothing was run. Our method is different, because Slipstream has its own renderer. Any code we do reuse keeps its notices and a credit.
 

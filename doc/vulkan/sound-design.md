@@ -16,7 +16,7 @@ From reading `llaudioengine.cpp` and `llaudiodecodemgr.cpp`. None of these fault
 | D | A damaged decoded file (`.dsf`) stays in the cache and is tried again and again. It is only rebuilt when it is missing | One particular sound stays silent, even after a restart |
 | E | "No free buffer" is remembered as a failure of the sound itself (there is a TODO about it) | A looped sound can stay silent |
 
-**What the logs say:** four logs, with more than 130,000 lines together, contain no failed sound download and no decoding error. The sound cache holds 2,013 files, none of them suspiciously small. So C, D and E are not happening on this PC at the moment. A and B leave no trace in the log, so they may or may not happen.
+**What the logs say:** four logs, with more than 130,000 lines together, contain no failed sound download and no decoding error. The sound cache holds 2,031 files, and in every one the length matches its header. So C, D and E are not happening on this PC at the moment. A and B leave no trace in the log, so they may or may not happen.
 
 That is why this is a set of small repairs, not a rewrite. The user has not reported a particular missing sound.
 
@@ -28,7 +28,7 @@ Each is a small commit after a full build.
 | --- | --- | --- |
 | 1 | Count and log every 5 minutes: requested, played, dropped after waiting, failed, longest wait. One line, only when there were sounds | Shows whether A and B happen |
 | 2 | Up to 6 downloads at once, nearest and loudest first as today. A download without an answer for 30 seconds is given up and frees its place | A, B |
-| 3 | After a failed download, try again after 10 seconds, then 1 minute, then 5 minutes. "Not found" and "forbidden" are final, so they are not repeated | C |
+| 3 | After a failed download, try again after 10 seconds, then 1 minute, then 5 minutes. "Not found" and "forbidden" are final, so they are not repeated. A failed download no longer counts as a damaged sound: today `LLAudioSource::update` calls `markSoundCorrupt` for it, and 25 of those block the sound for the session | C |
 | 4 | A decoded file that cannot be loaded is deleted and decoded again, once per session. Decoded files are written under a temporary name first | D |
 | 5 | "No free buffer" is tried again in the next second | E |
 

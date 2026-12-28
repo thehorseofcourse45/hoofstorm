@@ -1,6 +1,6 @@
 # FSR 3 frame generation (Vulkan)
 
-Date: 2026-10-19, rewritten 2026-12-28. Status: proposed, waiting for approval. It starts with a trial that can end the project. Nothing is built.
+Date: 2026-10-19, rewritten 2026-12-28. Status: proposed, waiting for approval. Steps 1 and 2 can each end the project. Nothing is built.
 
 ## Goal
 
@@ -14,17 +14,29 @@ Show one computed frame between every two drawn frames, so motion looks smoother
 | Needs the upscaler | Not since FSR 3.1: a "prepare" step replaces it. The user runs without the upscaler | AMD, combined integration guide |
 | Extra queues: unknown | Answered: the RX 6700 XT offers 8 graphics and 4 compute queues, all able to present | `vulkaninfo`, 2026-12-28 |
 | Present mode: decided later | The user's card offers FIFO and IMMEDIATE, no MAILBOX | `vulkaninfo` |
+| SDK 1.1.4 is the last one with Vulkan | Outdated: AMD's SDK 2.4 supports Vulkan again, with the older, non-learning method for cards like the RX 6700 XT. It comes as ready-made, signed DLLs instead of source | [AMD FSR Frame Generation](https://gpuopen.com/amd-fsr-framegeneration/) |
 | No rule for the frame rate | At least 60 drawn FPS recommended, below 30 avoided. Drawn frames must stay a little below half the refresh rate: under 72 at 144 Hz | AMD, GPUOpen |
 
 ## The honest limits
 
-- **Below 60 drawn FPS, errors are easier to see.** The busy places where this is wanted most run at 30-45. So the crowd project comes first: it raises the number this one builds on.
+- **The recommended range is very small here: about 60 to 65 drawn FPS.** AMD advises against less than 60, and on a 144 Hz screen it has to stop a little below 72.
+- **Busy places will not reach that range.** The measured one runs at 36 FPS, the crowd project aims for about 42, and the GPU alone allows about 58 there. Frame generation would run at 30-60 drawn FPS, where AMD says errors are easier to see. It works there, but whether it looks good enough is a matter of taste. That is why the user tries the effect before any code is written.
 - Above 72 drawn FPS it is useless on a 144 Hz screen and has to switch itself off.
 - Input feels slower. A drawn frame is held back while the computed one is shown.
 - It does not make the viewer faster. Turning the camera looks smoother but does not react sooner.
 - Errors to expect: halos around moving avatars, see-through hair (it has no motion data of its own here, only the camera's), particles, half-transparent windows.
 
-## Step 1: trial
+## Step 1: try the effect without code
+
+AMD's driver has its own version, Fluid Motion Frames. According to AMD it supports Vulkan, but on RX 6000 cards only in exclusive fullscreen, with VSync off (from a search summary; AMD's page could not be opened to check).
+
+The user switches Hoofstorm to fullscreen, switches Fluid Motion Frames on in AMD's software and walks around a busy place. AMD's overlay shows whether it is active.
+
+- Active, and the user likes it: go on with step 2. Our version should look better, because it knows how things move.
+- Active, and the user does not like it at 30-45 drawn FPS: the project ends here.
+- Not active: this says nothing. Our Vulkan code never asks for exclusive fullscreen, so the driver may not accept it. Then the user decides whether step 2 is worth it.
+
+## Step 2: trial
 
 Throwaway code on its own branch, behind an environment variable. About these questions:
 
@@ -37,13 +49,9 @@ Throwaway code on its own branch, behind an environment variable. About these qu
 
 Any clear no ends the project, with a short note of the findings. Question 6 decides on its own.
 
-The trial needs more source files from AMD's FidelityFX SDK 1.1.4 (frame interpolation, optical flow, swapchain; MIT licence), from the same GitHub version as the upscaler files already in the project. Approving this design includes that download.
+The trial starts by choosing between two AMD packages: SDK 1.1.4 (source, MIT licence, same version as the upscaler files already in the project) and SDK 2.4 (signed DLLs, maintained). To check for 2.4: whether its licence allows shipping the DLLs in our release, and whether it works next to our 1.1.4 upscaler. AMD warns that programs which hook into the swapchain can disturb the timing, so question 3 matters. The user is asked again before either one is downloaded.
 
-### A cheaper way to try the effect
-
-AMD's driver has its own version, Fluid Motion Frames. According to AMD's requirements page it supports Vulkan, but on RX 6000 cards only in exclusive fullscreen, with VSync off. Our Vulkan code never asks for exclusive fullscreen, so whether the driver treats the viewer's fullscreen mode as such is unknown. The user can try it without any code: fullscreen in the viewer, Fluid Motion Frames on in AMD's software. If the overlay shows it as active, question 6 is answered in minutes. The driver version knows nothing about our motion data, so ours should look better, not worse.
-
-## Step 2: if the trial passes
+## Step 3: if the trial passes
 
 - **Swapchain:** creating, acquiring, presenting and destroying in `VkContext` go through one place that uses either our code or AMD's. AMD's swapchain can stay in place while the feature is off; it then costs one extra copy per frame. Whether that is acceptable or a restart is better is decided from the trial.
 - **Motion data:** `generateFsr2Motion` and `renderFsr2AvatarVelocity` run only with the upscaler today. They have to run without it, and without its camera jitter.
