@@ -2311,7 +2311,9 @@ LLViewerWindow::LLViewerWindow(const Params& p)
 
     if (LLFeatureManager::getInstance()->isSafe()
         || (gSavedSettings.getS32("LastFeatureVersion") != LLFeatureManager::getInstance()->getVersion())
-        || (gSavedSettings.getString("LastGPUString") != LLFeatureManager::getInstance()->getGPUString())
+        // OpenGL gives the same card another name. A start on it after a Vulkan failure must not reset the graphics settings.
+        || (!getRenderBackendSelection().fallbackReason
+            && gSavedSettings.getString("LastGPUString") != LLFeatureManager::getInstance()->getGPUString())
         || (gSavedSettings.getBOOL("ProbeHardwareOnStartup")))
     {
         LLFeatureManager::getInstance()->applyRecommendedSettings();

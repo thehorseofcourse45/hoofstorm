@@ -36,6 +36,8 @@ public:
     void endRendering();
     bool isRendering() const { return mRendering; }
     bool drawable();     // false when an attached texture has no image (out of memory): draws and clears are skipped
+    // Counts attached textures without an image. When it grows, targets are missing and the viewer should build them again later.
+    U32 targetsWithoutMemory() const { return mWithoutMemory; }
     VkExtent2D extent();
     std::array<VkFormat, 4> colorFormats();
     VkFormat depthFormat();
@@ -97,6 +99,7 @@ private:
     };
     void ensureDrawCache(Framebuffer& f);
     bool hasStorage(const Attachment& a) const;
+    bool readable(bool depth);     // false when the image to read got no memory
     Image imageOf(const Attachment& a);
     Image colorImage(U32 framebuffer, U32 attachment);
     Image depthImage(U32 framebuffer);
@@ -121,6 +124,7 @@ private:
     uint32_t mFsr2Sizes[4]{};           // display w/h, render w/h of mFsr2
     uint64_t mFsr2Serial = ~0ull;       // VkContext::cmdSerial of the recording that holds the last dispatch
     int mFsr2Failures = 0;              // in a row
+    std::atomic<U32> mWithoutMemory{0};       // same thread rule as below
     std::atomic<bool> mFsr2Failed{false};     // read from the viewer thread while the render thread runs
     std::atomic<bool> mFsr2LastOk{false};     // same
     std::atomic<bool> mFsr2LastFailed{false}; // same

@@ -557,7 +557,7 @@ void VulkanTextureBackend::ensureImage(Tex& t, uint32_t w, uint32_t h, uint32_t 
 
     const ImagePoolKey poolKey{w, h, layers, t.levels, fi.format, ici.flags, ici.usage};
     auto pooledIt = mImagePool.find(poolKey);
-    if (pooledIt != mImagePool.end())
+    if (pooledIt != mImagePool.end() && !mCtx->failTextureMemory)
     {
         const PooledImage pooled = pooledIt->second;
         mImagePoolBytes -= pooled.memBytes;
@@ -599,7 +599,7 @@ void VulkanTextureBackend::ensureImage(Tex& t, uint32_t w, uint32_t h, uint32_t 
                 VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
                 mai.allocationSize = ImageSlabs::kBlock;
                 mai.memoryTypeIndex = memoryType;
-                if (vkAllocateMemory(mCtx->device, &mai, nullptr, &block.memory) == VK_SUCCESS)
+                if (!mCtx->failTextureMemory && vkAllocateMemory(mCtx->device, &mai, nullptr, &block.memory) == VK_SUCCESS)
                 {
                     for (uint32_t slot = (uint32_t) (ImageSlabs::kBlock / slotSize); slot-- > 0;) block.free.push_back(slot);
                     if (released < blocks.size()) { blocks[released] = std::move(block); index = released; }
@@ -628,6 +628,7 @@ void VulkanTextureBackend::ensureImage(Tex& t, uint32_t w, uint32_t h, uint32_t 
             mai.memoryTypeIndex = memoryType;
             // VRAM full: spill to any other allowed memory type, as GL drivers do, before giving up
             auto attempt = [&]() {
+                if (mCtx->failTextureMemory) return VK_ERROR_OUT_OF_DEVICE_MEMORY;
                 VkResult result = vkAllocateMemory(mCtx->device, &mai, nullptr, &t.memory);
                 for (uint32_t i = 0; result != VK_SUCCESS && i < mCtx->memProps.memoryTypeCount; ++i)
                 {
@@ -706,7 +707,9 @@ void VulkanTextureBackend::upload(Tex& t, uint32_t level, uint32_t layer, uint32
     const bool useBatch = !mCtx->recording;
     if (useBatch)
     {
-        memcpy(mCtx->batchStage(byteCount, staging, stagingOffset), texels, byteCount);
+        uint8_t* stage = mCtx->batchStage(byteCount, staging, stagingOffset);
+        if (!stage) return;     // out of memory: the texture keeps its old content
+        memcpy(stage, texels, byteCount);
     }
     else if (useRing)
     {
@@ -1677,6 +1680,7 @@ void VulkanTextureBackend::unitDescriptor(uint32_t unit, int kind, const std::st
 
 void VulkanTextureBackend::transition(Tex& t, VkCommandBuffer cmd, VkImageLayout layout)
 {
+    if (!t.image) return;     // out of memory
     if (t.layout == layout && (layout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL ||
         layout == VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL)) return;
     VkImageMemoryBarrier b = makeBarrier(t.image, aspectOf(t.info.format), t.layout, layout,

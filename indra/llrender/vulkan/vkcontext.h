@@ -318,6 +318,7 @@ struct VkContext
     std::atomic<int64_t> textureMemBytes{0}, targetMemBytes{0}, hostBufferMemBytes{0}, stagingMemBytes{0};
     std::atomic<int64_t> upscalerMemBytes{0};   // VulkanFsrUpscaler: SDK history, internal targets and pipelines
     uint32_t failMemoryTypes = 0;           // test hook: bit i makes slab-block allocation from memory type i fail
+    bool failTextureMemory = false;         // test hook: no texture gets memory, not even in system memory
     bool failFsr2Create = false;            // test hook: VulkanFsrUpscaler::create/resize fail as if the SDK had refused
     bool failFsr2Dispatch = false;          // test hook: VulkanFsrUpscaler::dispatch records its barriers, the SDK call fails
     uint64_t fsr2CreateCalls = 0, fsr2DispatchCalls = 0;    // VulkanFsrUpscaler::create/resize and SDK dispatch attempts
@@ -331,6 +332,8 @@ struct VkContext
     bool init(HINSTANCE hinst, HWND hwnd, bool wantValidation, bool wantDepthClipControl = true);
     void shutdown();
     uint32_t findMemoryType(uint32_t typeBits, VkMemoryPropertyFlags props) const;
+    // Tries every memory type with these properties, not only the first: another program can take all graphics memory at any time.
+    VkResult allocateAnyMemory(const VkMemoryRequirements& req, VkMemoryPropertyFlags props, VkDeviceMemory& memory) const;
     VkShaderModule loadShader(const char* path) const;
     VkShaderModule createShaderModule(const uint32_t* code, size_t bytes) const;
     uint32_t uploadRingAlloc(const void* data, uint32_t bytes, Stall reason = Stall::UniformRing, VkDeviceSize alignment = 0); // copy into the ring, returns the offset

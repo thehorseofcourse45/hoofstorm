@@ -22,6 +22,7 @@ foreach(variant runtime_on runtime_off)
     add_test(NAME ${variant} COMMAND ${variant})
     add_test(NAME ${variant}_marker COMMAND ${variant} marker)
     add_test(NAME ${variant}_marker_retry COMMAND ${variant} retry)
+    add_test(NAME ${variant}_marker_start COMMAND ${variant} start)
 endforeach()
 foreach(variant runtime_on runtime_off)
     add_executable(factory_${variant} factory_test.cpp

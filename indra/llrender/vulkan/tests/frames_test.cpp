@@ -1067,6 +1067,52 @@ int main(int argc, char** argv)
                 textures.destroy(6, names);
                 VK_CHECK(vkDeviceWaitIdle(ctx.device));
             }
+            {   // out of memory while the viewer rebuilds its targets (another program took it): some images of a target are missing
+                enum { COLOR = 0x8CE0, DEPTH_AT = 0x8D00 };
+                auto image = [&](U32 name, bool depth) {
+                    textures.bind(glc::TEXTURE_2D, name);
+                    if (depth) textures.image2D(glc::TEXTURE_2D, 0, glc::DEPTH_COMPONENT24, 1920, 998, glc::DEPTH_COMPONENT, glc::UNSIGNED_INT, nullptr);
+                    else textures.image2D(glc::TEXTURE_2D, 0, glc::RGBA8, 1920, 998, glc::RGBA, glc::UNSIGNED_BYTE, nullptr);
+                };
+                const U32 before = fb.targetsWithoutMemory();
+                // bit 0 to 2: colour images, bit 3: depth. Every combination of missing ones.
+                for (int missing = 1; missing < 16; ++missing)
+                {
+                    U32 names[4]; textures.generate(4, names);
+                    for (int i = 0; i < 4; ++i) { ctx.failTextureMemory = (missing >> i) & 1; image(names[i], i == 3); }
+                    ctx.failTextureMemory = false;
+                    if (!ctx.beginFrame(clear)) throw std::runtime_error("no frame");
+                    U32 object = fb.createFramebuffer(); fb.bind(object);
+                    fb.attach(object, DEPTH_AT, glc::TEXTURE_2D, names[3], 0);
+                    for (int i = 0; i < 3; ++i) { fb.attach(object, COLOR + i, glc::TEXTURE_2D, names[i], 0); fb.checkStatus(); }
+                    for (U32 count : {0u, 1u, 3u})      // shadows draw to depth only, others to some or all
+                    {
+                        fb.setDrawBuffers(count); fb.checkStatus();
+                        fb.setClearColor(0, 0, 0, 1); fb.clear(count ? 0x4100 : 0x100);
+                        state.setCapability(0x0C11, true); state.setScissor(0, 0, 8, 8); fb.clear(count ? 0x4100 : 0x100); state.setCapability(0x0C11, false);
+                        shaders.use(program); textures.activateUnit(0); textures.bind(glc::TEXTURE_2D, source);
+                        if (count || (missing & 8)) vb.drawArrays(0, 6, 3);     // this shader writes colour: validation warns about a complete depth-only target
+                    }
+                    uint8_t px[4] = {9, 9, 9, 9}; float z = 9.f;
+                    fb.setReadBuffer(COLOR); fb.readPixels(1, 1, 1, 1, glc::RGBA, glc::UNSIGNED_BYTE, px);
+                    if ((missing & 1) && (px[0] || px[1] || px[2] || px[3])) throw std::runtime_error("reading a missing image gives zeros");
+                    fb.readPixels(1, 1, 1, 1, glc::DEPTH_COMPONENT, glc::FLOAT, &z);
+                    if ((missing & 8) && z != 0.f) throw std::runtime_error("reading missing depth gives zeros");
+                    textures.bind(glc::TEXTURE_2D, scratchTexture); fb.copyToTexture(glc::TEXTURE_2D, 0, 0, 0, 0, 0, 0, 16, 16);
+                    fb.bind(0); ctx.endFrame(false);
+                    // memory is back: the same names get images and drawing works again
+                    for (int i = 0; i < 4; ++i) image(names[i], i == 3);
+                    if (!ctx.beginFrame(clear)) throw std::runtime_error("no frame");
+                    fb.bind(object); fb.setDrawBuffers(1); fb.setClearColor(0, 1, 0, 1); fb.clear(0x4100);
+                    if (fb.checkStatus() != 0x8CD5 || !fb.drawable()) throw std::runtime_error("the target is usable again");
+                    fb.setReadBuffer(COLOR); fb.readPixels(1, 1, 1, 1, glc::RGBA, glc::UNSIGNED_BYTE, px);
+                    if (px[0] || px[1] != 255 || px[2] || px[3] != 255) throw std::runtime_error("the target can be drawn again");
+                    fb.bind(0); ctx.endFrame(false);
+                    fb.destroyFramebuffer(object); textures.destroy(4, names);
+                }
+                check(true, "a target with any of its images missing never aborts, and works once there is memory");
+                check(fb.targetsWithoutMemory() > before, "missing images are counted, so the viewer can build its targets again");
+            }
             check(ctx.validationErrors == 0 && ctx.validationWarnings == 0, "zero Vulkan validation messages");
         }
         printf("FRAMES_CHECKS=%u PASS\n", checks);
