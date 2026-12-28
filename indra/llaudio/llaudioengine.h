@@ -45,6 +45,7 @@
 // </FS:minerjr> [FIRE-36022]
 
 #include "lllistener.h"
+#include "llsoundtransfers.h"
 
 #include <boost/signals2.hpp> // <FS:Ansariel> Output device selection
 
@@ -246,8 +247,31 @@ protected:
 
     bool mEnableWind;
 
-    LLUUID mCurrentTransfer; // Audio file currently being transferred by the system
-    LLFrameTimer mCurrentTransferTimer;
+    LLSoundTransfers<LLUUID> mTransfers;    // sounds being downloaded
+    bool mStartingTransfers = false;        // a sound found in the cache answers at once, inside startNextTransfer()
+
+    LLUUID findNextTransfer(F64 now);
+    bool needsTransfer(LLAudioData* adp, F64 now) const;
+    void downloadFailed(const LLUUID& uuid);
+
+public:
+    // Since the last #Sound# log line
+    struct SoundStats
+    {
+        U32 mPlayed = 0;
+        U32 mNoData = 0;        // dropped while still waiting for the download or the decoder
+        U32 mNoChannel = 0;     // ready, but louder or nearer sounds took all channels
+        U32 mDamaged = 0;
+        U32 mDownloads = 0;
+        U32 mFailedDownloads = 0;
+        size_t mGivenUp = 0;    // downloads without an answer
+        F32 mLongestWait = 0.f; // seconds from the request to the first tone
+    };
+    SoundStats mStats;
+
+protected:
+    void logStats();
+    LLFrameTimer mStatsTimer;
 
     // A list of all audio sources that are known to the viewer at this time.
     // This is most likely a superset of the ones that we actually have audio
@@ -330,7 +354,7 @@ public:
     void setQueueSounds(const bool queue)                   { mQueueSounds = queue; }
     bool isQueueSounds() const                              { return mQueueSounds; }
 
-    void setPlayedOnce(const bool played_once)              { mPlayedOnce = played_once; }
+    void setPlayedOnce(const bool played_once);
 
     void setType(S32 type)                                  { mType = type; }
     S32 getType()                                           { return mType; }
@@ -409,6 +433,8 @@ protected:
     data_map mPreloadMap;
 
     LLFrameTimer mAgeTimer;
+    LLFrameTimer mWaitTimer;    // since a sound was first requested
+    bool mRequested = false;
 };
 
 
@@ -451,6 +477,8 @@ class LLAudioData
     bool           mHasDecodedData;      // Set true if the decoded sound file is available on disk
     bool           mHasCompletedDecode;  // Set true when the sound is decoded
     bool           mHasDecodeFailed;     // Set true if decoding failed, meaning the sound asset is bad
+    bool mTriedRebuild = false;     // a damaged decoded file is rebuilt once per session
+    LLFrameTimer mBufferRetryTimer; // no buffer was free, try again when it expires
     bool mHasWAVLoadFailed;  // Set true if loading the decoded WAV file failed, meaning the sound asset should be decoded instead if
                              // possible
 };
