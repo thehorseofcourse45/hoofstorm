@@ -1,5 +1,12 @@
 # Vulkan project notes
 
+## Current status: three designs waiting for approval, 2026-12-28
+
+- Chosen by the user: more FPS in busy places (`crowd-fps-design.md`), frame generation (`docs/superpowers/specs/2026-10-19-fsr3-frame-generation-design.md`, rewritten) and sounds that never play (`sound-design.md`). No code is written for them.
+- Measured in a shop with about 12 avatars: main thread 28 ms and always busy, render thread about 20.5 ms, GPU 17 ms. Sorting and finding visible objects cost more than twice as much as avatars. A real crowd is not measured yet.
+- New tool `tools/proftree.py`: prints the stacks saved by `mainprof.py` (`MAINPROF_OUT`) as a tree.
+- Written, not built, not committed: the shader cache fix (`llviewershadermgr.cpp`) and the fix for black boxes (`globalF.glsl`, already copied into the installed viewer) with its test. The user said "not now" to a build.
+
 ## Current status: running out of graphics memory, 2026-12-28
 
 - Cause, from the logs: a graphics preset was loaded while another program (Project Zomboid) took the memory. A render target got only some of its images, and `checkStatus()` aborted. The OpenGL start afterwards saw another card name and reset the graphics settings to Lowest.
@@ -21,7 +28,9 @@
 - Snapshot window: Capture, "My avatar, transparent background". PNG only, no image filters. After a refusal the list goes back to Colors. New texts are English only.
 - Tests: new `alpha_average_test` (7 checks), 3 new checks in `llvulkan_frames_test` (181). All suites run 2026-12-28, before the last change (filters off, snapshot window only): only `llvulkan_frame_pacing_test` fails. The GPU test does not cover a nearer surface in front.
 - Built 2026-12-28 15:42 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.avatarsnap.exe` with both avatar shaders, `floater_snapshot.xml`, `notifications.xml` and `strings.xml`. Rollback: `Hoofstorm.avatarmask.exe`.
-- **Snapshot not run in-world yet.** Next: the user goes through the in-world list in the design ("Tests"): hair edges on white, black and a strong colour, brightness against a normal snapshot, behind a wall, 3840 x 2160, and a normal snapshot afterwards.
+- In-world by the user 2026-12-28: background transparent, smooth edges, brightness within 1-2% of a normal snapshot, a door frame cuts the avatar out. Not tried: see-through hair or lace, 3840 x 2160.
+- **Shader cache trap:** the first try gave a black background, because the cache kept the old `avatarCutoutF.glsl`. It knew shaders by name and viewer version only. `shader_files_state()` in `llviewershadermgr.cpp` now adds name, size and time of every shader file. Not in a viewer build yet; until then use Developer, Rendering, Clear Shader Cache after installing shaders.
+- **Black 6 x 6 boxes in grass, bounced light on:** `decodeNormal()` in `globalF.glsl` took the root of a negative number for pixels without a valid direction, and the half-size blur of bounced light turned each into a box. Reproduced and fixed in `llvulkan_bounce_light_test` (201 checks). Confirmed in-world by the user 2026-12-28.
 
 ## Current status: Hoofstorm's own identity, 2026-12-27
 

@@ -1,5 +1,6 @@
 # Sampling profiler for the viewer's main thread: suspend, walk the stack with dbghelp, resume, repeat.
 # usage: python mainprof.py <pid> <samples> <interval_ms> [thread_id]
+# MAINPROF_OUT=<file.json> also saves every stack; proftree.py prints them as a tree.
 # MAINPROF_ANY=1 samples even while the viewer is not the foreground window (shutdown hangs, minimized).
 import ctypes, ctypes.wintypes as wt, os, sys, time, collections
 
@@ -114,6 +115,9 @@ def main():
         for f in set(fs): inclusive[f] += 1
         own = next((f for f in fs if "::" in f), fs[0] if fs else "?")   # first named viewer frame
         leaf[own] += 1
+    if os.environ.get("MAINPROF_OUT"):                    # all stacks, for proftree.py
+        import json
+        json.dump([[name(pc) for pc in pcs][::-1] for pcs in stacks], open(os.environ["MAINPROF_OUT"], "w"))
     n = len(stacks)
     print("main thread %d: %d samples, %d in a wait/sleep (%.0f%%)" % (tid, n, waiting, 100.0 * waiting / max(n, 1)))
     print("\n== inclusive (share of samples containing the function)")
