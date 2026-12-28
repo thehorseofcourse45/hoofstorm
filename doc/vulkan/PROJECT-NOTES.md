@@ -1,5 +1,20 @@
 # Vulkan project notes
 
+## Current status: running out of graphics memory, 2026-12-28
+
+- Cause, from the logs: a graphics preset was loaded while another program (Project Zomboid) took the memory. A render target got only some of its images, and `checkStatus()` aborted. The OpenGL start afterwards saw another card name and reset the graphics settings to Lowest.
+- `VulkanFramebufferBackend`, `VulkanTextureBackend`, `VkContext`: missing images and upload buffers are skipped, not fatal. `targetsWithoutMemory()` counts them.
+- `rebuildTargetsWithoutMemory()` in `llviewerdisplay.cpp` builds the targets again after 2 s, then at longer intervals up to 30 s.
+- After a crash OpenGL is used for one start only, unless Vulkan failed in its first 60 s. Such a start no longer resets the graphics settings.
+- Tests: every combination of missing images in `llvulkan_frames_test` (178 checks), new mode `start` in `tests/backend_selection` (8 `runtime` tests pass). Suites as before: only `llvulkan_frame_pacing_test` fails.
+- Built 2026-12-28 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.memfix.exe`. No `app_settings` or `skins` changes. Rollback: `Hoofstorm.identity.exe`.
+- **Not run in-world yet.** Next: the user starts Project Zomboid while Hoofstorm runs and loads a graphics preset. The viewer must stay open, the picture must come back, and the graphics settings must survive.
+
+## Current status: transparent avatar snapshot, design approved, 2026-12-28
+
+- Design: `avatar-snapshot-design.md`, approved by the user 2026-12-28: only the own avatar, Save to Disk, PNG, Vulkan only. No code yet.
+- Next: prove the avatar mask on its own; if that fails, revise the design.
+
 ## Current status: Hoofstorm's own identity, 2026-12-27
 
 - Branch `own-identity` from `master`. Design: `own-identity-design.md`. `APP_NAME` is now `Hoofstorm`: own folders `%APPDATA%\Hoofstorm_x64` and `%LOCALAPPDATA%\Hoofstorm_x64`, log `Hoofstorm.log`.
