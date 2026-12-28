@@ -12343,6 +12343,17 @@ Change of this parameter will affect the layout of buttons in notification toast
     <key>Value</key>
     <real>1.0</real>
   </map>
+  <key>FSAvatarCutoutDebug</key>
+  <map>
+    <key>Comment</key>
+    <string>Test for snapshots of your avatar alone (Vulkan only). 0: off, 1: show the mask (white: avatar, red: hidden behind something), 2: show only your avatar.</string>
+    <key>Persist</key>
+    <integer>0</integer>
+    <key>Type</key>
+    <string>S32</string>
+    <key>Value</key>
+    <integer>0</integer>
+  </map>
   <key>FSBouncedLightDebug</key>
   <map>
     <key>Comment</key>

@@ -236,6 +236,7 @@ extern LLGLSLShader         gDeferredGTAOProgram;
 extern LLGLSLShader         gDeferredGTAOTemporalProgram;
 extern LLGLSLShader         gSunRaysProgram;
 extern LLGLSLShader         gSunRaysCombineProgram;
+extern LLGLSLShader         gAvatarCutoutProgram;
 extern LLGLSLShader         gBouncePrepareProgram;
 extern LLGLSLShader         gBounceSearchProgram;
 extern LLGLSLShader         gBounceTemporalProgram;

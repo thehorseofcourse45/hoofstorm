@@ -12,8 +12,11 @@
 
 ## Current status: transparent avatar snapshot, design approved, 2026-12-28
 
-- Design: `avatar-snapshot-design.md`, approved by the user 2026-12-28: only the own avatar, Save to Disk, PNG, Vulkan only. No code yet.
-- Next: prove the avatar mask on its own; if that fails, revise the design.
+- Design: `avatar-snapshot-design.md`, approved by the user 2026-12-28: only the own avatar, Save to Disk, PNG, Vulkan only. Branch `avatar-snapshot`.
+- Step 1, the mask: `LLPipeline::cutOutAvatar()` runs after the haze. It filters this frame's own draw list (`sCull`) down to the avatar, so no second list is built and nothing is sorted again. The solid parts are drawn alone into `mAvatarMask`, and `avatarCutoutF.glsl` compares their depth with the scene.
+- Debug setting `FSAvatarCutoutDebug` (not saved): 1 shows the mask (white: avatar, red: hidden), 2 shows only the avatar on black, see-through parts included.
+- Built 2026-12-28 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.avatarmask.exe` with `settings.xml` and the new shader. It includes the graphics memory fixes. Rollback: `Hoofstorm.memfix.exe`.
+- **Not run in-world yet.** Next: the user looks at the mask with rigged and unrigged attachments, masked textures, fullbright faces, worn animesh, and half behind a wall. If it fails, revise the design. Known gap: the GLTF preview scene is not filtered.
 
 ## Current status: Hoofstorm's own identity, 2026-12-27
 

@@ -1,6 +1,6 @@
 # Design: snapshot of your avatar on a transparent background
 
-Status: approved 2026-12-28. No code written, nothing built.
+Status: approved 2026-12-28. Step 1 (the mask) is built, not checked in-world.
 
 Idea source: [Slipstream pull request 1341](https://git.slipstreamviewer.org/sky_line/Slipstream/pulls/1341), LGPL 2.1, like Hoofstorm. Its description and parts of its diff were read, nothing was run. Our method is different, because Slipstream has its own renderer. Any code we do reuse keeps its notices and a credit.
 
@@ -55,7 +55,7 @@ Drawing 8 times takes roughly 8 times as long as a normal snapshot. Not measured
 
 Steps 2 and 4 need your avatar's parts on their own, in the middle of a frame. `generateImpostor` already collects one avatar and its attachments this way, with a separate list (`LLCullResult`), but it runs before the main scene is drawn. Not proven yet:
 
-- that a second list can be built and used between haze and the see-through pools without disturbing the rest of the frame
+- that the frame's own list, filtered down to the avatar, can be used between haze and the see-through pools without disturbing the rest of the frame. Building a second list there, as `generateImpostor` does, would reset the lists still in use
 - that the second drawing gives nearly the same depth as the first, for rigged and unrigged attachments, masked textures and fullbright faces
 - that worn animesh can be collected too; `generateImpostor` leaves it out
 
@@ -88,7 +88,7 @@ The first step of the work is a test version that shows only the mask from step 
 ## Cost
 
 - Nothing when not used: no new buffers, and one check per snapshot.
-- While taking the picture: one extra image with depth, about 8 bytes per pixel. That is about 66 MB at 3840 x 2160, on top of what a normal snapshot of that size needs. It is freed afterwards.
+- While taking the picture: one extra set of images with depth, about 20 to 28 bytes per pixel. That is about 170 to 230 MB at 3840 x 2160. It has the same formats as the scene's, so nothing has to be compiled for the first picture. It comes on top of what a normal snapshot of that size needs. It is freed afterwards.
 
 ## Not in this version
 

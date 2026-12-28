@@ -165,6 +165,7 @@ LLGLSLShader            gDeferredGTAOProgram;
 LLGLSLShader            gDeferredGTAOTemporalProgram;
 LLGLSLShader            gSunRaysProgram;
 LLGLSLShader            gSunRaysCombineProgram;
+LLGLSLShader            gAvatarCutoutProgram;
 LLGLSLShader            gBouncePrepareProgram;
 LLGLSLShader            gBounceSearchProgram;
 LLGLSLShader            gBounceTemporalProgram;
@@ -1164,6 +1165,7 @@ bool LLViewerShaderMgr::loadShadersDeferred()
         gDeferredGTAOTemporalProgram.unload();
         gSunRaysProgram.unload();
         gSunRaysCombineProgram.unload();
+        gAvatarCutoutProgram.unload();
         gBouncePrepareProgram.unload();
         gBounceSearchProgram.unload();
         gBounceTemporalProgram.unload();
@@ -2284,6 +2286,23 @@ bool LLViewerShaderMgr::loadShadersDeferred()
                 LL_WARNS() << "Failed to create " << shader->mName << ", disabling bounced light" << LL_ENDL;
                 shader->unload();
             }
+        }
+    }
+
+    if (success)
+    {
+        // Snapshots of the own avatar alone. A failure only switches them off.
+        gAvatarCutoutProgram.unload();
+        gAvatarCutoutProgram.mName = "Avatar Cutout Shader";
+        gAvatarCutoutProgram.mFeatures.isDeferred = true;
+        gAvatarCutoutProgram.mShaderFiles.clear();
+        gAvatarCutoutProgram.mShaderFiles.push_back(make_pair("deferred/postDeferredNoTCV.glsl", GL_VERTEX_SHADER));
+        gAvatarCutoutProgram.mShaderFiles.push_back(make_pair("deferred/avatarCutoutF.glsl", GL_FRAGMENT_SHADER));
+        gAvatarCutoutProgram.mShaderLevel = mShaderLevel[SHADER_DEFERRED];
+        if (!gAvatarCutoutProgram.createShader())
+        {
+            LL_WARNS() << "Failed to create the avatar cutout shader" << LL_ENDL;
+            gAvatarCutoutProgram.unload();
         }
     }
 

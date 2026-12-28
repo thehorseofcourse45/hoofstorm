@@ -397,6 +397,7 @@ bool    LLPipeline::sReflectionRender = false;
 bool    LLPipeline::sDistortionRender = false;
 bool    LLPipeline::sImpostorRender = false;
 bool    LLPipeline::sImpostorRenderAlphaDepthPass = false;
+LLVOAvatar* LLPipeline::sOnlyAvatar = nullptr;
 bool    LLPipeline::sShowJellyDollAsImpostor = true;
 bool    LLPipeline::sUnderWaterRender = false;
 bool    LLPipeline::sTextureBindTest = false;
@@ -2290,6 +2291,7 @@ void LLPipeline::releaseScreenBuffers()
     mRT->screen.release();
     mRT->deferredScreen.release();
     mRT->deferredLight.release();
+    mAvatarMask.release();
 
     mAuxillaryRT.screen.release();
     mAuxillaryRT.deferredScreen.release();
@@ -5467,6 +5469,15 @@ void LLPipeline::renderGeomPostDeferred(LLCamera& camera)
     done_atmospherics = done_atmospherics || low_detail_probe;
     done_water_haze   = done_water_haze || low_detail_probe;
 
+    // 1: the mask of the own avatar, 2: the own avatar on black (avatar-snapshot-design.md)
+    static LLCachedControl<S32> avatar_cutout(gSavedSettings, "FSAvatarCutoutDebug", 0);
+    bool done_cutout = avatar_cutout <= 0 || gCubeSnapshot || sImpostorRender || sRenderingHUDs || mRT != &mMainRT;
+    LLCullResult* const world_cull = sCull;
+    if (avatar_cutout <= 0 && mAvatarMask.isComplete())
+    {
+        mAvatarMask.release();
+    }
+
 
     while ( iter1 != mPools.end() )
     {
@@ -5490,6 +5501,12 @@ void LLPipeline::renderGeomPostDeferred(LLCamera& camera)
         { // do water haze against depth buffer before rendering alpha
             doWaterHaze();
             done_water_haze = true;
+        }
+
+        if (cur_type >= LLDrawPool::POOL_ALPHA_POST_WATER && !done_cutout)
+        { // after the haze, which would add colour to the black background
+            cutOutAvatar(camera, avatar_cutout);
+            done_cutout = true;
         }
 
         pool_set_t::iterator iter2 = iter1;
@@ -5538,6 +5555,8 @@ void LLPipeline::renderGeomPostDeferred(LLCamera& camera)
         iter1 = iter2;
         stop_glerror();
     }
+
+    sCull = world_cull;
 
     gGLLastMatrix = NULL;
     gGL.matrixMode(LLRender::MM_MODELVIEW);
@@ -11262,6 +11281,130 @@ void LLPipeline::renderBouncedLight()
         unbindDeferredShader(gBounceCombineProgram);
         gGL.setSceneBlendType(LLRender::BT_ADD);    // as the local lights leave it
     }
+}
+
+bool LLPipeline::cutOutAvatar(LLCamera& camera, S32 mode)
+{
+    if (!isVulkanRenderBackendActive() || !isAgentAvatarValid() || !gAvatarCutoutProgram.isComplete() || sUnderWaterRender || gUseWireframe)
+    {
+        return false;
+    }
+    LL_PROFILE_GPU_ZONE("cut out avatar");
+
+    // The own avatar's part of the draw lists that this frame already uses, in the same order
+    static LLCullResult result;
+    result.clear();
+    auto is_own = [](LLSpatialGroup* group)
+    {
+        if (group->isDead())
+        {
+            return false;
+        }
+        if (group->mAvatarp == gAgentAvatarp.get())
+        {
+            return true;
+        }
+        LLSpatialBridge* bridge = group->getSpatialPartition()->asBridge();
+        LLViewerObject* object = bridge && bridge->mDrawable ? bridge->mDrawable->getVObj().get() : nullptr;
+        return object && object->getAvatarAncestor() == gAgentAvatarp.get();
+    };
+    for (LLCullResult::sg_iterator i = sCull->beginVisibleGroups(); i != sCull->endVisibleGroups(); ++i)
+    {
+        if (is_own(*i))
+        {
+            result.pushVisibleGroup(*i);
+            for (auto& batches : (*i)->mDrawMap)
+            {
+                for (auto& info : batches.second)
+                {
+                    result.pushDrawInfo(batches.first, info);
+                }
+            }
+        }
+    }
+    for (LLCullResult::sg_iterator i = sCull->beginAlphaGroups(); i != sCull->endAlphaGroups(); ++i)
+    {
+        if (is_own(*i)) result.pushAlphaGroup(*i);
+    }
+    for (LLCullResult::sg_iterator i = sCull->beginRiggedAlphaGroups(); i != sCull->endRiggedAlphaGroups(); ++i)
+    {
+        if (is_own(*i)) result.pushRiggedAlphaGroup(*i);
+    }
+
+    // Same formats as mRT->deferredScreen, so the pipelines of the world pass are used again
+    const U32 width = mRT->screen.getWidth();
+    const U32 height = mRT->screen.getHeight();
+    if (!mAvatarMask.isComplete() || mAvatarMask.getWidth() != width || mAvatarMask.getHeight() != height)
+    {
+        mAvatarMask.release();
+        if (!mAvatarMask.allocate(width, height, GL_RGBA, true) || !addDeferredAttachments(mAvatarMask))
+        {
+            LL_WARNS_ONCE() << "No memory for the avatar mask" << LL_ENDL;
+            mAvatarMask.release();
+            return false;
+        }
+    }
+
+    // The solid parts alone, for their depth
+    sCull = &result;
+    sOnlyAvatar = gAgentAvatarp.get();
+    pushRenderTypeMask();
+    setAllRenderTypes();
+    clearRenderTypeMask(RENDER_TYPE_SKY, RENDER_TYPE_WL_SKY, RENDER_TYPE_TERRAIN, RENDER_TYPE_GRASS, RENDER_TYPE_TREE, RENDER_TYPE_VOIDWATER,
+        RENDER_TYPE_WATER, RENDER_TYPE_PASS_GRASS, RENDER_TYPE_HUD, RENDER_TYPE_PARTICLES, RENDER_TYPE_CLOUDS, RENDER_TYPE_HUD_PARTICLES,
+        END_RENDER_TYPES);
+
+    mAvatarMask.bindTarget();
+    getFramebufferBackend().setClearColor(0, 0, 0, 0);
+    gGL.setColorMask(true, true);
+    mAvatarMask.clear();
+    renderGeomDeferred(camera);
+    for (LLDrawPool* pool : mPools)
+    {
+        const U32 type = pool->getType();
+        if (type == LLDrawPool::POOL_FULLBRIGHT || type == LLDrawPool::POOL_BUMP || type == LLDrawPool::POOL_FULLBRIGHT_ALPHA_MASK)
+        {
+            gGLLastMatrix = NULL;
+            gGL.loadMatrix(gGLModelView);
+            for (S32 pass = 0; pass < pool->getNumPostDeferredPasses(); ++pass)
+            {
+                LLVertexBuffer::unbind();
+                pool->beginPostDeferredPass(pass);
+                pool->renderPostDeferred(pass);
+                pool->endPostDeferredPass(pass);
+            }
+        }
+    }
+    LLVertexBuffer::unbind();
+    mAvatarMask.flush();    // binds mRT->screen again
+
+    popRenderTypeMask();
+    sOnlyAvatar = nullptr;
+
+    {
+        LLGLDepthTest depth(GL_FALSE);
+        LLGLState blend(GL_BLEND, mode != 1);
+        static LLStaticHashedString sDebug("avatar_cutout_debug");
+        gGL.setColorMask(true, true);
+        gGL.blendFunc(LLRender::BF_ZERO, LLRender::BF_SOURCE_COLOR, LLRender::BF_ONE, LLRender::BF_ZERO);
+        gAvatarCutoutProgram.bind();
+        gAvatarCutoutProgram.bindTexture(LLShaderMgr::DEFERRED_DIFFUSE, &mAvatarMask, true, LLTexUnit::TFO_POINT);
+        gAvatarCutoutProgram.bindTexture(LLShaderMgr::DEFERRED_DEPTH, &mRT->deferredScreen, true);  // see doAtmospherics
+        gAvatarCutoutProgram.uniform1i(sDebug, mode == 1 ? 1 : 0);
+        mScreenTriangleVB->setBuffer();
+        mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+        gAvatarCutoutProgram.unbind();
+        gGL.setSceneBlendType(LLRender::BT_ALPHA);
+        gGL.setColorMask(true, false);
+    }
+
+    if (mode == 1)
+    {
+        result.clear();     // only the mask, no see-through parts over it
+    }
+    gGLLastMatrix = NULL;
+    gGL.loadMatrix(gGLModelView);
+    return true;
 }
 
 void LLPipeline::renderSunRays()

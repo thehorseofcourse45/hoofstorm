@@ -153,6 +153,8 @@ public:
 
     void bindScreenToTexture();
     void renderFinalize();
+    // Blacks out everything but the own avatar in mRT->screen and leaves its parts in sCull. False: nothing was changed.
+    bool cutOutAvatar(LLCamera& camera, S32 mode);
     void copyScreenSpaceReflections(LLRenderTarget* src, LLRenderTarget* dst);
     void generateLuminance(LLRenderTarget* src, LLRenderTarget* dst);
     void generateExposure(LLRenderTarget* src, LLRenderTarget* dst, bool use_history = true);
@@ -695,6 +697,7 @@ public:
     static bool             sDistortionRender;
     static bool             sImpostorRender;
     static bool             sImpostorRenderAlphaDepthPass;
+    static LLVOAvatar*      sOnlyAvatar;        // while set, the avatar pools draw only this avatar's body
     static bool             sShowJellyDollAsImpostor;
     static bool             sUnderWaterRender;
     static bool             sRenderGlow;
@@ -758,6 +761,7 @@ public:
     LLRenderTarget          mWaterExclusionMask;
     LLRenderTarget          mShadowTrans[2];
     LLRenderTarget          mAOHalfTarget;
+    LLRenderTarget          mAvatarMask;    // the own avatar drawn alone, only while it is cut out
     LLRenderTarget          mSunRays;   // half size, only while FSSunRays is on
     LLRenderTarget          mBounceSource;  // half size, only while FSBouncedLight is on: lit colour and distance, later the blurred light
     LLRenderTarget          mBounceLight;   // same: gathered light and distance
