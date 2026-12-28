@@ -52,7 +52,7 @@ vec4 encodeNormal(vec3 n, float env, float gbuffer_flag)
 vec4 decodeNormal(vec4 norm)
 {
     vec2 fenc = norm.xy*4-2;
-    float f = dot(fenc,fenc);
+    float f = min(dot(fenc,fenc), 4.0); // more is not a direction (degenerate normals, rounding) and would make the root below NaN
     float g = sqrt(1-f/4);
     vec4 n;
     n.xy = fenc*g;

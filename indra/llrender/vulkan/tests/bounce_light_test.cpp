@@ -96,6 +96,7 @@ int main()
             std::vector<int> kind(W * H);               // 0 sky, 1 floor, 2 wall
             std::vector<float> floorX(W * H), viewZ(W * H);
             enum Stage { Searched, Averaged, Full };     // after the search, after averaging over frames, after the blur
+            int brokenNormal = -1;      // half size pixel whose surface direction is not valid
             int historyIndex = 0; float lastCamera = 0.f, moveScale = 1.f;     // moveScale: 1 is right, anything else follows the camera wrongly
             // frame: moves the noise, history: use the last frame, camera: metres to the right, slices: directions searched, stage: what is shown
             // wallNormal -1: the wall shows its unlit back, metal: the floor is bare metal
@@ -120,6 +121,8 @@ int main()
                     px[Specular][2] = (metal && kind[p] == 1) ? 1.f : 0.f;
                     const float n[3] = {kind[p] == 2 ? wallNormal : 0.f, kind[p] == 1 ? 1.f : 0.f, 0.f}, f = std::sqrt(8 * n[2] + 8);   // encodeNormal()
                     px[Normal][0] = n[0] / f + .5f; px[Normal][1] = n[1] / f + .5f; px[Normal][3] = (metal && kind[p] == 1) ? .67f : .34f;
+                    // what a NaN leaves in the 16 bit buffer; no encoded direction is that far out
+                    if (y / 2 * HW + x / 2 == brokenNormal) px[Normal][0] = px[Normal][1] = 0.f;
                 }
                 const float clear[4] = {0, 0, 0, 1};
                 check(ctx.beginFrame(clear), "frame acquired");
@@ -223,6 +226,21 @@ int main()
             const Mean back = mean(1, -1.45f, -1.1f); check(back.c[0] < .01 && back.c[0] - back.c[1] < .001, "the back of a lit wall gives no light");
             render(1.f, true);
             check(mean(1, -1.45f, -1.1f).c[0] < .001, "bare metal gets no diffuse light");
+
+            // a grass blade without a valid direction must not leave a black box
+            const int brokenX = W / 2, brokenY = (int) ((FLOOR_Y / 4.5f / TAN_Y + 1) / 2 * H);
+            check(kind[brokenY * W + brokenX] == 1, "the broken pixel is on the floor");
+            brokenNormal = brokenY / 2 * HW + brokenX / 2;
+            render(1.f, false);
+            int invalid = 0, left = W, right = -1, bottom = H, top = -1;
+            for (int y = 0; y < H; ++y) for (int x = 0; x < W; ++x)
+            {
+                const float* o = &out[(y * W + x) * 4];
+                if (std::isfinite(o[0]) && std::isfinite(o[1]) && std::isfinite(o[2])) continue;
+                ++invalid; left = std::min(left, x); right = std::max(right, x); bottom = std::min(bottom, y); top = std::max(top, y);
+            }
+            printf("  broken direction: %d invalid pixels, %d x %d\n", invalid, std::max(right - left + 1, 0), std::max(top - bottom + 1, 0));
+            check(invalid == 0, "a surface without a valid direction gives no invalid values");
             check(ctx.validationErrors == 0 && ctx.validationWarnings == 0, "zero Vulkan validation messages");
         }
         printf("BOUNCE_LIGHT_CHECKS=%u PASS\n", checks);
