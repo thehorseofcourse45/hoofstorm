@@ -166,6 +166,7 @@ LLGLSLShader            gDeferredGTAOTemporalProgram;
 LLGLSLShader            gSunRaysProgram;
 LLGLSLShader            gSunRaysCombineProgram;
 LLGLSLShader            gAvatarCutoutProgram;
+LLGLSLShader            gAvatarResolveProgram;
 LLGLSLShader            gBouncePrepareProgram;
 LLGLSLShader            gBounceSearchProgram;
 LLGLSLShader            gBounceTemporalProgram;
@@ -1166,6 +1167,7 @@ bool LLViewerShaderMgr::loadShadersDeferred()
         gSunRaysProgram.unload();
         gSunRaysCombineProgram.unload();
         gAvatarCutoutProgram.unload();
+        gAvatarResolveProgram.unload();
         gBouncePrepareProgram.unload();
         gBounceSearchProgram.unload();
         gBounceTemporalProgram.unload();
@@ -2292,18 +2294,23 @@ bool LLViewerShaderMgr::loadShadersDeferred()
     if (success)
     {
         // Snapshots of the own avatar alone. A failure only switches them off.
-        gAvatarCutoutProgram.unload();
-        gAvatarCutoutProgram.mName = "Avatar Cutout Shader";
-        gAvatarCutoutProgram.mFeatures.isDeferred = true;
-        gAvatarCutoutProgram.mShaderFiles.clear();
-        gAvatarCutoutProgram.mShaderFiles.push_back(make_pair("deferred/postDeferredNoTCV.glsl", GL_VERTEX_SHADER));
-        gAvatarCutoutProgram.mShaderFiles.push_back(make_pair("deferred/avatarCutoutF.glsl", GL_FRAGMENT_SHADER));
-        gAvatarCutoutProgram.mShaderLevel = mShaderLevel[SHADER_DEFERRED];
-        if (!gAvatarCutoutProgram.createShader())
+        auto load = [this](LLGLSLShader& shader, const char* name, const char* fragment)
         {
-            LL_WARNS() << "Failed to create the avatar cutout shader" << LL_ENDL;
-            gAvatarCutoutProgram.unload();
-        }
+            shader.unload();
+            shader.mName = name;
+            shader.mFeatures.isDeferred = true;
+            shader.mShaderFiles.clear();
+            shader.mShaderFiles.push_back(make_pair("deferred/postDeferredNoTCV.glsl", GL_VERTEX_SHADER));
+            shader.mShaderFiles.push_back(make_pair(fragment, GL_FRAGMENT_SHADER));
+            shader.mShaderLevel = mShaderLevel[SHADER_DEFERRED];
+            if (!shader.createShader())
+            {
+                LL_WARNS() << "Failed to create the " << name << LL_ENDL;
+                shader.unload();
+            }
+        };
+        load(gAvatarCutoutProgram, "Avatar Cutout Shader", "deferred/avatarCutoutF.glsl");
+        load(gAvatarResolveProgram, "Avatar Resolve Shader", "deferred/avatarResolveF.glsl");
     }
 
     if (success)

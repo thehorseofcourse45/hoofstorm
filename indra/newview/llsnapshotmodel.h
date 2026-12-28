@@ -51,7 +51,8 @@ public:
     {
         SNAPSHOT_TYPE_COLOR,
         SNAPSHOT_TYPE_DEPTH,
-        SNAPSHOT_TYPE_DEPTH24 // <FS:Ansariel> FIRE-15667: 24bit depth maps
+        SNAPSHOT_TYPE_DEPTH24, // <FS:Ansariel> FIRE-15667: 24bit depth maps
+        SNAPSHOT_TYPE_AVATAR // own avatar, transparent background. Same order as in floater_snapshot.xml
     } ESnapshotLayerType;
 };
 

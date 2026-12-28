@@ -10,13 +10,18 @@
 - Built 2026-12-28 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.memfix.exe`. No `app_settings` or `skins` changes. Rollback: `Hoofstorm.identity.exe`.
 - **Not run in-world yet.** Next: the user starts Project Zomboid while Hoofstorm runs and loads a graphics preset. The viewer must stay open, the picture must come back, and the graphics settings must survive.
 
-## Current status: transparent avatar snapshot, design approved, 2026-12-28
+## Current status: transparent avatar snapshot, built, 2026-12-28
 
 - Design: `avatar-snapshot-design.md`, approved by the user 2026-12-28: only the own avatar, Save to Disk, PNG, Vulkan only. Branch `avatar-snapshot`.
 - Step 1, the mask: `LLPipeline::cutOutAvatar()` runs after the haze. It filters this frame's own draw list (`sCull`) down to the avatar, so no second list is built and nothing is sorted again. The solid parts are drawn alone into `mAvatarMask`, and `avatarCutoutF.glsl` compares their depth with the scene.
 - Debug setting `FSAvatarCutoutDebug` (not saved): 1 shows the mask (white: avatar, red: hidden), 2 shows only the avatar on black, see-through parts included.
 - Built 2026-12-28 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.avatarmask.exe` with `settings.xml` and the new shader. It includes the graphics memory fixes. Rollback: `Hoofstorm.memfix.exe`.
-- **Not run in-world yet.** Next: the user looks at the mask with rigged and unrigged attachments, masked textures, fullbright faces, worn animesh, and half behind a wall. If it fails, revise the design. Known gap: the GLTF preview scene is not filtered.
+- The user checked the mask in-world 2026-12-28: works well. Known gap: the GLTF preview scene is not in the mask or the snapshot.
+- Steps 2 to 4, the snapshot: `LLViewerWindow::avatarSnapshot()` draws the frame 8 times with sub-pixel shifts (the preview once) and averages them with `llimage/llalphaaverage.h`. While `LLPipeline::sAvatarSnapshot` is set, water, glow, sun rays and debug displays are skipped, and `finishAvatarSnapshot()` replaces the rest of `renderFinalize`. `avatarResolveF.glsl` turns alpha into coverage before tone mapping.
+- Snapshot window: Capture, "My avatar, transparent background". PNG only. After a refusal the list goes back to Colors. New texts are English only.
+- Tests: new `alpha_average_test` (7 checks), 3 new checks in `llvulkan_frames_test` (181). All suites run 2026-12-28 after the build: only `llvulkan_frame_pacing_test` fails. The GPU test does not cover a nearer surface in front.
+- Built 2026-12-28 15:32 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.avatarsnap.exe` with both avatar shaders, `floater_snapshot.xml`, `notifications.xml` and `strings.xml`. Rollback: `Hoofstorm.avatarmask.exe`.
+- **Snapshot not run in-world yet.** Next: the user goes through the in-world list in the design ("Tests"): hair edges on white, black and a strong colour, brightness against a normal snapshot, behind a wall, 3840 x 2160, and a normal snapshot afterwards.
 
 ## Current status: Hoofstorm's own identity, 2026-12-27
 

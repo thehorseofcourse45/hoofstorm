@@ -177,6 +177,36 @@ int main(int argc, char** argv)
             fb.bind(0);
             ctx.endFrame(false);
             check(ok, "every overlapped frame kept its own vertices, texture and uniform");
+            // ---- snapshot of the avatar alone (LLPipeline::cutOutAvatar): alpha ends as how much background shows through
+            {
+                check(ctx.beginFrame(clear), "cut out frame acquired");
+                shaders.uniform1f(program, marker, 0.f);
+                textures.activateUnit(0); textures.bind(glc::TEXTURE_2D, source);
+                auto draw = [&](uint8_t r, uint8_t g, uint8_t b, uint8_t alpha) {
+                    std::vector<uint8_t> texels(128 * 128 * 4); const uint8_t c[4] = {r, g, b, alpha};
+                    for (int i = 0; i < 128 * 128; ++i) memcpy(&texels[i * 4], c, 4);
+                    textures.subImage2D(glc::TEXTURE_2D, 0, 0, 0, 128, 128, glc::RGBA, glc::UNSIGNED_BYTE, texels.data());
+                    vb.drawArrays(0, 6, 3);
+                };
+                enum { ONE = 0, ZERO = 1, SRC_COLOR = 3, ALPHA = 7, ONE_MINUS_ALPHA = 9 };    // LLRender::eBlendFactor
+                state.setCapability(0x0BE2, true);
+                uint8_t px[2][4]{};
+                for (int solid = 0; solid < 2; ++solid)
+                {
+                    fb.bind(target[solid]); fb.setClearColor(.4f, .8f, .2f, .6f); fb.clear(0x4000);    // the lit scene, alpha is glow
+                    state.setBlendFunc(ZERO, SRC_COLOR, ONE, ZERO);
+                    if (solid) draw(255, 255, 255, 0); else draw(0, 0, 0, 255);
+                    state.setBlendFunc(ALPHA, ONE_MINUS_ALPHA, ZERO, ONE_MINUS_ALPHA);     // LLDrawPoolAlpha::forwardRender
+                    draw(200, 100, 40, 128); draw(200, 100, 40, 128);
+                    fb.readPixels(1, 1, 1, 1, glc::RGBA, glc::UNSIGNED_BYTE, px[solid]);
+                }
+                state.setCapability(0x0BE2, false);
+                fb.bind(0); ctx.endFrame(false);
+                auto close = [](const uint8_t* p, int r, int g, int b, int a) { return abs(p[0] - r) < 3 && abs(p[1] - g) < 3 && abs(p[2] - b) < 3 && abs(p[3] - a) < 3; };
+                printf("  cut out: hair %u,%u,%u,%u solid %u,%u,%u,%u\n", px[0][0], px[0][1], px[0][2], px[0][3], px[1][0], px[1][1], px[1][2], px[1][3]);
+                check(close(px[0], 150, 75, 30, 63), "two layers of half opacity over nothing cover 75%, with their own colour");
+                check(close(px[1], 176, 126, 43, 0), "over the avatar they cover everything and mix with its colour");
+            }
             // ---- a block read gives the same bytes as one read per row (LLViewerWindow::rawSnapshot)
             {
                 check(ctx.beginFrame(clear), "block readback frame acquired");

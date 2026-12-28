@@ -3409,4 +3409,11 @@ Your current position: [AVATAR_POS]
 
   <!-- <FS:TJ> Launch new instance option from macOS dock> -->
   <string name="FSMacOSNewViewerInstance">New Viewer Instance</string>
+
+  <!-- Reasons in the notification AvatarSnapshotFailed -->
+  <string name="AvatarSnapshotVulkan">it needs the Vulkan renderer.</string>
+  <string name="AvatarSnapshotRestricted">a restriction on what you can see is active (RLVa).</string>
+  <string name="AvatarSnapshotUnderWater">the camera is under water.</string>
+  <string name="AvatarSnapshotMemory">there is not enough memory. Try a smaller size.</string>
+  <string name="AvatarSnapshotNotVisible">your avatar is not in view.</string>
 </strings>

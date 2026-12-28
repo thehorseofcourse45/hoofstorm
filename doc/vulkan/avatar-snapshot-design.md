@@ -1,6 +1,6 @@
 # Design: snapshot of your avatar on a transparent background
 
-Status: approved 2026-12-28. Step 1 (the mask) is built, not checked in-world.
+Status: approved 2026-12-28. Step 1 (the mask) is built and checked in-world by the user. Steps 2 to 4 are built, not tried in-world.
 
 Idea source: [Slipstream pull request 1341](https://git.slipstreamviewer.org/sky_line/Slipstream/pulls/1341), LGPL 2.1, like Hoofstorm. Its description and parts of its diff were read, nothing was run. Our method is different, because Slipstream has its own renderer. Any code we do reuse keeps its notices and a credit.
 
@@ -23,7 +23,7 @@ The **Capture** list in the snapshot window gets a fourth entry, last in the lis
 
 What is in the picture: your avatar and everything it wears. What stands in front of you cuts you out, as the camera sees it: walls, furniture, other avatars.
 
-If the picture cannot be taken, a message says why, and no file is written. The cases are: OpenGL is in use, the camera is under water, an RLVa vision sphere is active, there is not enough graphics memory, or your avatar is not in view.
+If the picture cannot be taken, a message says why, and no file is written. The cases are: OpenGL is in use, the camera is under water, an RLVa vision sphere or overlay (`@setsphere`, `@setoverlay`) is active, there is not enough graphics memory, or your avatar is not in view. The list then goes back to Colors, so the preview does not fail again on every refresh.
 
 ## How it works
 
@@ -98,7 +98,7 @@ The first step of the work is a test version that shows only the mask from step 
 ## Tests
 
 - Unit test for the colour maths: multiply, average, resize, divide. Fully transparent pixels end up as 0, and a half-covered red edge stays pure red.
-- Vulkan test beside `frames_test.cpp`: two layers of 50% opacity over an empty background must give 75% coverage and the right colour. With a nearer surface in front they must give 0.
+- Vulkan test beside `frames_test.cpp`: two layers of 50% opacity over an empty background must give 75% coverage and the right colour. With a nearer surface in front they must give 0. The nearer surface is not covered by the test yet, only by the in-world check.
 - All existing suites as before. Only `llvulkan_frame_pacing_test` may fail.
 
 In-world, by the user:
@@ -117,6 +117,8 @@ In-world, by the user:
 2. Cut-out, see-through parts and tone mapping, one drawing per picture.
 3. The 8 shifted drawings and the averaging.
 4. Snapshot window, messages and preview.
+
+Steps 2 to 4 became one commit: they were written together and built once.
 
 Each step is a small commit after a full build passes. Building waits for the user's word.
 

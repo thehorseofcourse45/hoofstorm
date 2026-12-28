@@ -141,7 +141,13 @@ void LLPanelSnapshotLocal::updateControls(const LLSD& info)
 {
     LLSnapshotModel::ESnapshotFormat fmt =
         (LLSnapshotModel::ESnapshotFormat) gSavedSettings.getS32("SnapshotFormat");
+    const bool transparent = info["transparent"].asBoolean();
+    if (transparent)
+    {
+        fmt = LLSnapshotModel::SNAPSHOT_FORMAT_PNG;     // the only one that can; the user's choice stays in the setting
+    }
     getChild<LLComboBox>("local_format_combo")->selectNthItem((S32) fmt);
+    getChild<LLComboBox>("local_format_combo")->setEnabled(!transparent);
 
     const bool show_quality_ctrls = (fmt == LLSnapshotModel::SNAPSHOT_FORMAT_JPEG);
     getChild<LLUICtrl>("image_quality_slider")->setVisible(show_quality_ctrls);

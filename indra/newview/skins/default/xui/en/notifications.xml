@@ -1377,6 +1377,14 @@ Error processing snapshot data.
 
   <notification
    icon="alertmodal.tga"
+   name="AvatarSnapshotFailed"
+   type="notifytip">
+No picture of your avatar was taken: [REASON]
+  <tag>fail</tag>
+  </notification>
+
+  <notification
+   icon="alertmodal.tga"
    name="ErrorEncodingSnapshot"
    type="alertmodal">
 Error encoding snapshot.

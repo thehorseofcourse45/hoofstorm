@@ -17,7 +17,7 @@ out vec4 frag_color;
 in vec2 vary_fragcoord;
 
 uniform sampler2D diffuseRect;      // depth of the avatar drawn alone
-uniform int avatar_cutout_debug;    // 1: show the mask itself
+uniform int avatar_cutout_mode;     // 0: snapshot, 1: show the mask itself, 2: show the avatar on black
 
 float getDepth(vec2 pos_screen);
 vec4 getPositionWithDepth(vec2 pos_screen, float depth);
@@ -34,14 +34,15 @@ void main()
         front = avatar <= scene + 0.001 + 0.001 * scene;
     }
 
-    if (avatar_cutout_debug == 1)
+    if (avatar_cutout_mode == 1)
     {
         // white: avatar in front, red: something nearer hides it
         frag_color = vec4(covered ? (front ? vec3(1.0) : vec3(1.0, 0.0, 0.0)) : vec3(0.0), 0.0);
     }
     else
     {
-        // multiplied with the scene
-        frag_color = vec4(vec3(front ? 1.0 : 0.0), 0.0);
+        // The colour is multiplied with the scene. Alpha starts as how much background shows through, and the see-through pools
+        // multiply it by what each layer lets through. For the screen it stays 0, there it means glow.
+        frag_color = vec4(vec3(front ? 1.0 : 0.0), (front || avatar_cutout_mode == 2) ? 0.0 : 1.0);
     }
 }
