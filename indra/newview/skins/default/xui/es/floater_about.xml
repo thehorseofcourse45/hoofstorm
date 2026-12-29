@@ -45,8 +45,8 @@ Calidad de dibujo (Render quality): [RENDERQUALITY]
 	<tab_container name="about_tab">
 		<panel label="Información" name="support_panel">
 			<text name="support_intro">    
-				Para obtener la información más reciente acerca de Firestorm, visita
-https://www.firestormviewer.org
+				Para obtener la información más reciente acerca de Hoofstorm, visita
+https://thehorseofcourse45.github.io/hoofstorm/
 			</text>
   			<button label="Copiar al portapapeles" name="copy_btn"/>
 		</panel>

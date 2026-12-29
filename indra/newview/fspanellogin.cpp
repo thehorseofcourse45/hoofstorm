@@ -941,6 +941,12 @@ void FSPanelLogin::loadLoginPage()
         // Hoofstorm: local splash page instead of the Firestorm web splash; it also shows update status.
         fs_github_updater_start();
 
+        if (gFirestormSettingsImported)
+        {
+            gFirestormSettingsImported = false;
+            LLNotificationsUtil::add("HoofstormSettingsImported");
+        }
+
         // The in-world count feed sends no CORS header, so the page cannot fetch it; we fetch it and push it in.
         static bool in_world_requested = false;
         if (!in_world_requested)

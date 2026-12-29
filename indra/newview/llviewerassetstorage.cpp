@@ -625,7 +625,7 @@ void LLViewerAssetStorage::assetRequestCoro(
     {
         LL_DEBUGS("ViewerAsset") << "request failed, status " << status.toTerseString() << LL_ENDL;
         result_code = LL_ERR_ASSET_REQUEST_FAILED;
-        ext_status = LLExtStat::NONE;
+        ext_status = (status == LLCore::HttpStatus(HTTP_FORBIDDEN) || status == LLCore::HttpStatus(HTTP_NOT_FOUND)) ? LLExtStat::REFUSED : LLExtStat::NONE;
     }
     else if (!result.has(LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_RAW))
     {

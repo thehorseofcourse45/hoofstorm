@@ -153,6 +153,12 @@ public:
 
     void bindScreenToTexture();
     void renderFinalize();
+    // Blacks out everything but the own avatar in mRT->screen and leaves its parts in sCull. False: nothing was changed.
+    bool cutOutAvatar(LLCamera& camera, S32 mode);
+    void finishAvatarSnapshot();    // instead of the other effects in renderFinalize
+    // Colour and coverage of the last avatar snapshot frame. False when none was drawn.
+    bool readAvatarSnapshot(S32 width, S32 height, U8* rgba);
+    void releaseAvatarSnapshot();
     void copyScreenSpaceReflections(LLRenderTarget* src, LLRenderTarget* dst);
     void generateLuminance(LLRenderTarget* src, LLRenderTarget* dst);
     void generateExposure(LLRenderTarget* src, LLRenderTarget* dst, bool use_history = true);
@@ -695,6 +701,7 @@ public:
     static bool             sDistortionRender;
     static bool             sImpostorRender;
     static bool             sImpostorRenderAlphaDepthPass;
+    static LLVOAvatar*      sOnlyAvatar;        // while set, the avatar pools draw only this avatar's body
     static bool             sShowJellyDollAsImpostor;
     static bool             sUnderWaterRender;
     static bool             sRenderGlow;
@@ -758,6 +765,8 @@ public:
     LLRenderTarget          mWaterExclusionMask;
     LLRenderTarget          mShadowTrans[2];
     LLRenderTarget          mAOHalfTarget;
+    LLRenderTarget          mAvatarMask;    // the own avatar drawn alone, only while it is cut out
+    LLRenderTarget          mAvatarColor;   // the cut out avatar before tone mapping, only during its snapshot
     LLRenderTarget          mSunRays;   // half size, only while FSSunRays is on
     LLRenderTarget          mBounceSource;  // half size, only while FSBouncedLight is on: lit colour and distance, later the blurred light
     LLRenderTarget          mBounceLight;   // same: gathered light and distance
@@ -1131,6 +1140,11 @@ public:
     static bool isFsr2Active();
     // Set while a snapshot renders: the scene is drawn at full size so FSR / the render multiplier do not soften the picture.
     static bool sSnapshotFullScale;
+    // Set while a snapshot of the own avatar on a transparent background renders (avatar-snapshot-design.md)
+    static bool sAvatarSnapshot;
+    static LLVector2 sAvatarSnapshotShift;  // in pixels, for smooth outlines
+    bool mAvatarSnapshotCut = false;        // this frame was cut out
+    bool mAvatarSnapshotDone = false;       // and finished
 
     // FSR 2 jitter and camera history. A displayed frame calls beginFsr2Frame() before the main camera is set up and
     // endFsr2Frame() after the 3D scene; only LLViewerCamera::setPerspective calls between them jitter (never picking,

@@ -285,11 +285,13 @@ class LLDir
         return destpath;
     }
 
-protected:
 #if LL_VELOPACK
     // Returns true if Velopack's ".portable" marker file is found.
     static bool isPortableInstall(const std::string& install_root);
+#endif // LL_VELOPACK
 
+protected:
+#if LL_VELOPACK
     // Replacement folder name to hold user data (settings, logs, etc.)
     // for a portable install.
     static const char* const PORTABLE_USER_DATA_DIRNAME;

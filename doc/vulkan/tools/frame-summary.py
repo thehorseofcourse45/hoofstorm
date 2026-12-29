@@ -1,9 +1,9 @@
 # Main-loop FPS summary from a viewer log's "frame avg ms over 300 frames" lines, for before/after comparison.
-# usage: python frame-summary.py [Firestorm.log]
+# usage: python frame-summary.py [Hoofstorm.log]
 # Main:End under 0.5 ms = no background sleep (viewer focused). Larger values usually mean the unfocused yield (2 ms loading, 40 ms idle).
 import os, re, statistics as st, sys
 
-log = sys.argv[1] if len(sys.argv) > 1 else os.path.expandvars(r"%APPDATA%\Firestorm_x64\logs\Firestorm.log")
+log = sys.argv[1] if len(sys.argv) > 1 else os.path.expandvars(r"%APPDATA%\Hoofstorm_x64\logs\Hoofstorm.log")
 groups = {"focused": [], "unfocused, 2 ms sleep": []}
 for line in open(log, errors="replace"):
     if "frame avg ms over 300 frames:" not in line:

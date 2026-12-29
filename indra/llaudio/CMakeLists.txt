@@ -55,6 +55,9 @@ endif ()
 list(APPEND llaudio_SOURCE_FILES ${llaudio_HEADER_FILES})
 
 add_library (llaudio ${llaudio_SOURCE_FILES})
+
+# No viewer libraries needed.
+add_executable(sound_transfers_test EXCLUDE_FROM_ALL tests/sound_transfers_test.cpp)
 target_include_directories( llaudio  INTERFACE   ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries( llaudio
         llcommon

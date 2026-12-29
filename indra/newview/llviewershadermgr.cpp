@@ -28,6 +28,8 @@
 #include "llviewerprecompiledheaders.h"
 
 #include <boost/lexical_cast.hpp>
+#include <filesystem>
+#include <set>
 
 #include "llfeaturemanager.h"
 #include "llviewershadermgr.h"
@@ -44,6 +46,7 @@
 #include "pipeline.h"
 
 #include "llfile.h"
+#include "fsyspath.h"
 #include "llviewerwindow.h"
 #include "llwindow.h"
 
@@ -165,6 +168,8 @@ LLGLSLShader            gDeferredGTAOProgram;
 LLGLSLShader            gDeferredGTAOTemporalProgram;
 LLGLSLShader            gSunRaysProgram;
 LLGLSLShader            gSunRaysCombineProgram;
+LLGLSLShader            gAvatarCutoutProgram;
+LLGLSLShader            gAvatarResolveProgram;
 LLGLSLShader            gBouncePrepareProgram;
 LLGLSLShader            gBounceSearchProgram;
 LLGLSLShader            gBounceTemporalProgram;
@@ -551,6 +556,27 @@ S32 LLViewerShaderMgr::getShaderLevel(S32 type)
 //============================================================================
 // Shader Management
 
+// Name, size and time of every shader file. The cache knows shaders by name only, so without this an edited one keeps running in
+// its old version until the viewer's version number changes.
+static std::string shader_files_state()
+{
+    std::set<std::string> files;    // sorted, the order of a directory listing is not fixed
+    std::error_code error;
+    std::filesystem::recursive_directory_iterator it(fsyspath(gDirUtilp->getExpandedFilename(LL_PATH_APP_SETTINGS, "shaders")), error);
+    for (; !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error))
+    {
+        std::error_code ignored;
+        if (it->is_regular_file(ignored))
+        {
+            files.insert(llformat("%s %llu %lld\n", fsyspath(it->path()).string().c_str(), (unsigned long long)it->file_size(ignored),
+                                  (long long)it->last_write_time(ignored).time_since_epoch().count()));
+        }
+    }
+    std::string state;
+    for (const std::string& file : files) state += file;
+    return state;
+}
+
 void LLViewerShaderMgr::setShaders()
 {
     LL_PROFILE_ZONE_SCOPED;
@@ -579,6 +605,7 @@ void LLViewerShaderMgr::setShaders()
         {
             HBXXH128 hash_obj;
             hash_obj.update(LLVersionInfo::instance().getVersion());
+            hash_obj.update(shader_files_state());
             current_cache_version = hash_obj.digest();
 
             old_cache_version = LLUUID(gSavedSettings.getString("RenderShaderCacheVersion"));
@@ -1164,6 +1191,8 @@ bool LLViewerShaderMgr::loadShadersDeferred()
         gDeferredGTAOTemporalProgram.unload();
         gSunRaysProgram.unload();
         gSunRaysCombineProgram.unload();
+        gAvatarCutoutProgram.unload();
+        gAvatarResolveProgram.unload();
         gBouncePrepareProgram.unload();
         gBounceSearchProgram.unload();
         gBounceTemporalProgram.unload();
@@ -2285,6 +2314,28 @@ bool LLViewerShaderMgr::loadShadersDeferred()
                 shader->unload();
             }
         }
+    }
+
+    if (success)
+    {
+        // Snapshots of the own avatar alone. A failure only switches them off.
+        auto load = [this](LLGLSLShader& shader, const char* name, const char* fragment)
+        {
+            shader.unload();
+            shader.mName = name;
+            shader.mFeatures.isDeferred = true;
+            shader.mShaderFiles.clear();
+            shader.mShaderFiles.push_back(make_pair("deferred/postDeferredNoTCV.glsl", GL_VERTEX_SHADER));
+            shader.mShaderFiles.push_back(make_pair(fragment, GL_FRAGMENT_SHADER));
+            shader.mShaderLevel = mShaderLevel[SHADER_DEFERRED];
+            if (!shader.createShader())
+            {
+                LL_WARNS() << "Failed to create the " << name << LL_ENDL;
+                shader.unload();
+            }
+        };
+        load(gAvatarCutoutProgram, "Avatar Cutout Shader", "deferred/avatarCutoutF.glsl");
+        load(gAvatarResolveProgram, "Avatar Resolve Shader", "deferred/avatarResolveF.glsl");
     }
 
     if (success)

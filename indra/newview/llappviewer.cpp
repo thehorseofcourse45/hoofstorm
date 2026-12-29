@@ -144,6 +144,7 @@
 // Linden library includes
 #include "llavatarnamecache.h"
 #include "lldiriterator.h"
+#include "llprofileimport.h"
 #include "llexperiencecache.h"
 #include "llimagej2c.h"
 #include "llmemory.h"
@@ -773,6 +774,48 @@ std::string getRuntime()
     return llformat("%.4f", (F32)LLTimer::getElapsedSeconds().value());
 }
 
+bool gFirestormSettingsImported = false;
+
+#if LL_WINDOWS && ADDRESS_SIZE == 64
+// Until 0.1.11 Hoofstorm shared its folders with Firestorm. The first start after that brings the settings over.
+// Nothing may have opened a log or settings file yet.
+static void import_firestorm_settings()
+{
+#if LL_VELOPACK
+    // A portable install never shared Firestorm's folder. Saved logins and chat logs must not end up beside the program.
+    if (LLDir::isPortableInstall(gDirUtilp->getDirName(gDirUtilp->getExecutableDir())))
+    {
+        return;
+    }
+#endif
+    auto folder = [](const std::string& parent, const std::string& name)
+    {
+        return parent.empty() ? std::filesystem::path() : std::filesystem::path(ll_convert<std::wstring>(gDirUtilp->add(parent, name)));
+    };
+    const LLProfileImport::Folders folders = {
+        folder(gDirUtilp->getOSUserDir(), "Firestorm_x64"), folder(gDirUtilp->getOSUserDir(), APP_NAME + "_x64"),
+        folder(gDirUtilp->getOSCacheDir(), "Firestorm_x64"), folder(gDirUtilp->getOSCacheDir(), APP_NAME + "_x64") };
+    std::string error;
+    switch (LLProfileImport::run(folders, error))
+    {
+    case LLProfileImport::Result::DONE:
+        gFirestormSettingsImported = true;
+        break;
+    case LLProfileImport::Result::FAILED:
+        // The translations are not loaded yet.
+        if (OSMessageBox("Hoofstorm now has its own settings folder, but your settings could not be copied from Firestorm's folder:\n\n" + error
+                         + "\n\nYes: start with default settings. Your old settings stay in Firestorm's folder.\n"
+                           "No: close now and try again at the next start.", APP_NAME, OSMB_YESNO) != OSBTN_YES)
+        {
+            _exit(1);
+        }
+        break;
+    default:
+        break;
+    }
+}
+#endif
+
 LLAppViewer::LLAppViewer()
 :   mMarkerFile(),
     mLogoutMarkerFile(),
@@ -811,6 +854,9 @@ LLAppViewer::LLAppViewer()
 
     // <FS:ND> Init our custom directories, not from SecondLife
     // gDirUtilp->initAppDirs("SecondLife");
+#if LL_WINDOWS && ADDRESS_SIZE == 64
+    import_firestorm_settings();
+#endif
 #if ADDRESS_SIZE == 64
     gDirUtilp->initAppDirs(APP_NAME + "_x64");
 #else
@@ -2830,7 +2876,7 @@ void errorCallback(LLError::ELevel level, const std::string &error_string)
 
         if (error_display_string.find("MissingString(") != std::string::npos)
         {
-            error_display_string = "We are sorry, but Firestorm has crashed and needs to be closed. If you see this issue happening repeatedly, please contact our support team and submit the following message:\n\n[ERROR_DETAILS]";
+            error_display_string = "We are sorry, but Hoofstorm has crashed and needs to be closed. If you see this issue happening repeatedly, please report it on the Hoofstorm website with the following message:\n\n[ERROR_DETAILS]";
             LLStringUtil::format(error_display_string, map);
         }
         if (caption.find("MissingString(") != std::string::npos)
@@ -3271,8 +3317,8 @@ bool LLAppViewer::initConfiguration()
         if (gDirUtilp->fileExists(settings_file_list))
         {
             LL_ERRS() << "Cannot load default configuration file settings_files.xml. "
-                << "Please reinstall viewer from https://www.firestormviewer.org/choose-your-platform/ "
-                << "and contact https://www.firestormviewer.org/support if issue persists after reinstall. "
+                << "Please reinstall viewer from https://github.com/thehorseofcourse45/hoofstorm/releases "
+                << "and report it at https://github.com/thehorseofcourse45/hoofstorm/issues if issue persists after reinstall. "
                 << "Reason: " << (parse_error.empty() ? "unknown (file is present but could not be parsed)" : parse_error)
                 << ". Install type: " << run_context
                 << LL_ENDL;
@@ -3280,8 +3326,8 @@ bool LLAppViewer::initConfiguration()
         else
         {
             LL_ERRS() << "Default configuration file settings_files.xml not found. "
-                << "Please reinstall viewer from https://www.firestormviewer.org/choose-your-platform/ "
-                << "and contact https://www.firestormviewer.org/support if issue persists after reinstall. "
+                << "Please reinstall viewer from https://github.com/thehorseofcourse45/hoofstorm/releases "
+                << "and report it at https://github.com/thehorseofcourse45/hoofstorm/issues if issue persists after reinstall. "
                 << "Install type: " << run_context                << LL_ENDL;
         }
     }
@@ -4375,7 +4421,8 @@ LLSD LLAppViewer::getViewerInfo() const
     //    url += LLURI::escape(versionInfo.getVersion()) + ".html";
     //}
     //info["VIEWER_RELEASE_NOTES_URL"] = url;
-    std::string url = LLTrans::getString("RELEASE_NOTES_BASE_URL") + LLURI::escape(versionInfo.getVersion());
+    // Hoofstorm: the page of the release on GitHub
+    std::string url = LLTrans::getString("RELEASE_NOTES_BASE_URL") + LLURI::escape(versionInfo.getShortVersion());
     info["VIEWER_RELEASE_NOTES_URL"] = url;
     // </FS:Ansariel>
 
@@ -6127,8 +6174,8 @@ void LLAppViewer::badNetworkHandler()
         "Try uninstalling and reinstalling to see if this resolves \n"
         "the issue. \n"
         " \n"
-        "If the problem continues, see the Tech Support FAQ at: \n"
-        "www.firestormviewer.org/support";
+        "If the problem continues, report it at: \n"
+        "https://github.com/thehorseofcourse45/hoofstorm/issues";
     forceDisconnect(message.str());
 
     LLApp::instance()->writeMiniDump();

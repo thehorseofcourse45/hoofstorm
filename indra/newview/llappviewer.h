@@ -475,4 +475,7 @@ extern bool gDoDisconnect;
 
 extern bool gSimulateMemLeak;
 
+// This start copied the settings from the folder shared with Firestorm.
+extern bool gFirestormSettingsImported;
+
 #endif // LL_LLAPPVIEWER_H

@@ -292,6 +292,13 @@ void LLSnapshotLivePreview::draw()
         shadow_rect.stretch(BORDER_WIDTH);
         gl_drop_shadow(shadow_rect.mLeft, shadow_rect.mTop, shadow_rect.mRight, shadow_rect.mBottom, LLColor4(0.f, 0.f, 0.f, mNeedsFlash ? 0.f :0.5f), 10);
 
+        if (getCurrentImage()->getComponents() == 4)
+        {
+            LLRect image_rect = rect;
+            image_rect.translate(0, TOP_PANEL_HEIGHT);
+            gl_rect_2d_checkerboard(image_rect);    // or the world would show through
+        }
+
         LLColor4 image_color(1.f, 1.f, 1.f, 1.f);
         gGL.color4fv(image_color.mV);
         gGL.getTexUnit(0)->bind(getCurrentImage());
@@ -624,6 +631,7 @@ void LLSnapshotLivePreview::generateThumbnailImage(bool force_update)
                                          mSnapshotBufferType) )
         {
             raw = NULL ;
+            leaveAvatarSnapshot();
         }
     }
 
@@ -813,6 +821,10 @@ bool LLSnapshotLivePreview::onIdle( void* snapshot_preview )
             previewp->setThumbnailImageSize();
             previewp->generateThumbnailImage(true) ;
         }
+        else
+        {
+            previewp->leaveAvatarSnapshot();
+        }
         previewp->getWindow()->decBusyCount();
         previewp->setVisible(use_freeze_frame && previewp->mAllowFullScreenPreview); // only show fullscreen preview when in freeze frame mode
         previewp->mSnapshotActive = false;
@@ -831,6 +843,19 @@ bool LLSnapshotLivePreview::onIdle( void* snapshot_preview )
     }
 
     return true;
+}
+
+// The reason was shown. Trying again every frame would not help, so go back to a normal picture.
+void LLSnapshotLivePreview::leaveAvatarSnapshot()
+{
+    if (mSnapshotBufferType == LLSnapshotModel::SNAPSHOT_TYPE_AVATAR)
+    {
+        mSnapshotBufferType = LLSnapshotModel::SNAPSHOT_TYPE_COLOR;
+        if (mViewContainer)
+        {
+            mViewContainer->notify(LLSD().with("avatar-snapshot-failed", true));
+        }
+    }
 }
 
 void LLSnapshotLivePreview::prepareFreezeFrame()

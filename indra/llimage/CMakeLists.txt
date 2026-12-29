@@ -30,6 +30,7 @@ set(llimage_SOURCE_FILES
 set(llimage_HEADER_FILES
     CMakeLists.txt
 
+    llalphaaverage.h
     llbc7encoder.h
     llimage.h
     llimagebmp.h
@@ -68,6 +69,9 @@ target_link_libraries(llimage
 if (USE_PRECOMPILED_HEADERS)
   target_precompile_headers(llimage REUSE_FROM llprecompiled)
 endif ()
+
+# No viewer libraries needed.
+add_executable(alpha_average_test EXCLUDE_FROM_ALL tests/alpha_average_test.cpp)
 
 # Add tests
 if (LL_TESTS)

@@ -30,6 +30,9 @@
 #include <cstring>
 #include <fstream>
 #include <string>
+// last: indra_constants.h needs the ones before it
+#include "llpreprocessor.h"
+#include "indra_constants.h"
 
 LLRenderBackendSelection chooseRenderBackend(const char* request, bool vulkanRuntimeBuilt)
 {
@@ -62,14 +65,14 @@ const char* getRenderBackendFailureMarkerPath()
 #else
         if (const char* value = std::getenv("APPDATA")) appdata = value;
 #endif
-        return appdata + "/Firestorm_x64/logs/vulkan_failed.flag";
+        return appdata + "/" + APP_NAME + "_x64/logs/vulkan_failed.flag";
     }();
     return path.c_str();
 }
 
 const LLRenderBackendSelection& getRenderBackendSelection()
 {
-    static const std::string markerReason = std::string("The previous Vulkan session failed; using OpenGL. Delete ")
+    static const std::string lastingReason = std::string("The previous Vulkan session failed soon after its start; using OpenGL. Delete ")
         + getRenderBackendFailureMarkerPath() + " or set FS_RENDER_BACKEND=vulkan to try Vulkan again";
     static const LLRenderBackendSelection selection = []()
     {
@@ -96,10 +99,19 @@ const LLRenderBackendSelection& getRenderBackendSelection()
 #endif
         if (std::strcmp(result.selected, "vulkan") == 0)
         {
-            if (std::ifstream(getRenderBackendFailureMarkerPath()).good())
+            std::string failure;
+            bool failed = false;
             {
-                if (wantsVulkan) std::remove(getRenderBackendFailureMarkerPath());     // explicit retry
-                else if (unset) result = {"default", "opengl", markerReason.c_str()};
+                std::ifstream marker(getRenderBackendFailureMarkerPath());
+                failed = marker.good();
+                std::getline(marker, failure);
+            }
+            if (failed)
+            {
+                const bool lasting = unset && failure.compare(0, std::strlen(RENDER_BACKEND_FAILED_AT_START), RENDER_BACKEND_FAILED_AT_START) == 0;
+                if (unset) result = {"default", "opengl", lasting ? lastingReason.c_str() :
+                    "The previous Vulkan session failed; using OpenGL for this start only"};
+                if (wantsVulkan || (unset && !lasting)) std::remove(getRenderBackendFailureMarkerPath());
             }
         }
         return result;

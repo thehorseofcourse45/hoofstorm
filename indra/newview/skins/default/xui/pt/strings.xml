@@ -4,7 +4,7 @@
 		Grid do Second Life:
 	</string>
 	<string name="SUPPORT_SITE">
-		Portal de suporte do Firestorm
+		Portal de suporte do Hoofstorm
 	</string>
 	<string name="StartupLoading">
 		Carregando [APP_NAME]...
@@ -216,7 +216,7 @@ Versão do servidor de voz: [VOICE_VERSION]
 	</string>
 	<string name="LoginFailedViewerNotPermitted">
 		O viewer que você está usando não pode mais acessar o Second Life. Acesse a página abaixo para baixar um novo viewer:
-https://www.firestormviewer.org/choose-your-platform/
+https://github.com/thehorseofcourse45/hoofstorm/releases
 Para mais informações, veja o FAQ abaixo:
 http://secondlife.com/viewer-access-faq
 	</string>
@@ -840,7 +840,7 @@ são permitidas.
 	</string>
 	<string name="AssetUploadRequestInvalid">
 Erro na solicitação de upload. Acesse
-https://www.firestormviewer.org/support para obter ajuda com este problema.
+https://github.com/thehorseofcourse45/hoofstorm/issues/new?template=bug_report.yml para obter ajuda com este problema.
 	</string>
 	<string name="SettingValidationError">
 		Falha na validação ao importar a configuração [NAME]

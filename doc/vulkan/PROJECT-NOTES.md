@@ -1,5 +1,52 @@
 # Vulkan project notes
 
+## Current status: three approved projects, 2026-12-28
+
+- Chosen by the user: more FPS in busy places (`crowd-fps-design.md`), frame generation (`docs/superpowers/specs/2026-10-19-fsr3-frame-generation-design.md`, rewritten) and sounds that never play (`sound-design.md`). All approved by the user 2026-12-28.
+- Written: crowd steps 1 and 2 (`lltoolpie.cpp`, `pipeline.cpp`, `fsprobeschedule.h`, `llreflectionmapmanager.cpp`, two settings) and all sound repairs (`llaudio/llsoundtransfers.h`, `llaudioengine.*`, `llaudiodecodemgr.cpp`). Tests: `sound_transfers_test` 28 checks, `fsprobeschedule_test` passes.
+- The log line `#Sound#` counts played and dropped sounds every 5 minutes.
+- Crowd steps 3 and 4 written 2026-12-28, before step 0, on the user's word: particles (`FSParallelParticles`, on) and finding visible objects (`FSParallelCull`, off; `FSParallelCullCheck` compares with the old way). Files: `fscullwalk.h`, `fsparallelfor.h`, `llspatialpartition.*`, `llviewerpartsim.*`, `llvopartgroup.cpp`, `pipeline.cpp`, `settings.xml`, `CMakeLists.txt`. `fsparallel_test` passes. Built 2026-12-28 21:29 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.crowd2.exe` with `settings.xml`. Suites as before: only `llvulkan_frame_pacing_test` fails. Rollback: `Hoofstorm.crowd1.exe`.
+- First in-world run 2026-12-28, one region: `FSParallelCullCheck` compared 410,265 searches in about 2.5 minutes, 0 different. The search for the far shadow layer took about 0.35 instead of 0.65 ms in similar views (on and off times guessed from the log). No FPS gain could be shown: the view changed too. Particles: no count warnings, looks not reported.
+- Next, in-world: particles and ribbons. A whole session with `FSParallelCull` and `FSParallelCullCheck` on, with teleports and a busy place, then look for `ParallelCull` in the log. Only then `FSParallelCull` becomes the default. Then crowd step 0 (the user in a busy club), with each setting on and off in the same spot. Frame generation waits for the user's try with Fluid Motion Frames.
+- Measured in a shop with about 6 other avatars and 5 to 6 animesh: main thread 28 ms and always busy, render thread about 20.5 ms, GPU 17 ms. Finding and sorting visible objects takes 8.3 ms, updating avatars 3.5 ms (without drawing what they wear). A real crowd is not measured yet.
+- New tool `tools/proftree.py`: prints the stacks saved by `mainprof.py` (`MAINPROF_OUT`) as a tree.
+- Built 2026-12-28 18:12 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors) with the shader cache fix and the black box fix, installed as `Hoofstorm.exe` and `Hoofstorm.crowd1.exe` with `settings.xml` and `globalF.glsl`. Rollback: `Hoofstorm.avatarsnap.exe`. **Not run in-world yet.**
+- Suites as before: only `llvulkan_frame_pacing_test` fails. From about 18:12 the AMD driver refused every Vulkan window (`vkGetPhysicalDeviceSurfaceCapabilitiesKHR` returned -13, `vulkaninfo` failed too). At 20:42 it worked again without a PC restart, and `llvulkan_query_test` and `viewer_vulkan_activation_test` (render thread on and off) were repeated and pass. Cause unknown.
+
+## Current status: running out of graphics memory, 2026-12-28
+
+- Cause, from the logs: a graphics preset was loaded while another program (Project Zomboid) took the memory. A render target got only some of its images, and `checkStatus()` aborted. The OpenGL start afterwards saw another card name and reset the graphics settings to Lowest.
+- `VulkanFramebufferBackend`, `VulkanTextureBackend`, `VkContext`: missing images and upload buffers are skipped, not fatal. `targetsWithoutMemory()` counts them.
+- `rebuildTargetsWithoutMemory()` in `llviewerdisplay.cpp` builds the targets again after 2 s, then at longer intervals up to 30 s.
+- After a crash OpenGL is used for one start only, unless Vulkan failed in its first 60 s. Such a start no longer resets the graphics settings.
+- Tests: every combination of missing images in `llvulkan_frames_test` (178 checks), new mode `start` in `tests/backend_selection` (8 `runtime` tests pass). Suites as before: only `llvulkan_frame_pacing_test` fails.
+- Built 2026-12-28 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.memfix.exe`. No `app_settings` or `skins` changes. Rollback: `Hoofstorm.identity.exe`.
+- **Not run in-world yet.** Next: the user starts Project Zomboid while Hoofstorm runs and loads a graphics preset. The viewer must stay open, the picture must come back, and the graphics settings must survive.
+
+## Current status: transparent avatar snapshot, built, 2026-12-28
+
+- Design: `avatar-snapshot-design.md`, approved by the user 2026-12-28: only the own avatar, Save to Disk, PNG, Vulkan only. Branch `avatar-snapshot`.
+- Step 1, the mask: `LLPipeline::cutOutAvatar()` runs after the haze. It filters this frame's own draw list (`sCull`) down to the avatar, so no second list is built and nothing is sorted again. The solid parts are drawn alone into `mAvatarMask`, and `avatarCutoutF.glsl` compares their depth with the scene.
+- Debug setting `FSAvatarCutoutDebug` (not saved): 1 shows the mask (white: avatar, red: hidden), 2 shows only the avatar on black, see-through parts included.
+- Built 2026-12-28 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.avatarmask.exe` with `settings.xml` and the new shader. It includes the graphics memory fixes. Rollback: `Hoofstorm.memfix.exe`.
+- The user checked the mask in-world 2026-12-28: works well. Known gap: the GLTF preview scene is not in the mask or the snapshot.
+- Steps 2 to 4, the snapshot: `LLViewerWindow::avatarSnapshot()` draws the frame 8 times with sub-pixel shifts (the preview once) and averages them with `llimage/llalphaaverage.h`. While `LLPipeline::sAvatarSnapshot` is set, water, glow, sun rays and debug displays are skipped, and `finishAvatarSnapshot()` replaces the rest of `renderFinalize`. `avatarResolveF.glsl` turns alpha into coverage before tone mapping.
+- Snapshot window: Capture, "My avatar, transparent background". PNG only, no image filters. After a refusal the list goes back to Colors. New texts are English only.
+- Tests: new `alpha_average_test` (7 checks), 3 new checks in `llvulkan_frames_test` (181). All suites run 2026-12-28, before the last change (filters off, snapshot window only): only `llvulkan_frame_pacing_test` fails. The GPU test does not cover a nearer surface in front.
+- Built 2026-12-28 15:42 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.avatarsnap.exe` with both avatar shaders, `floater_snapshot.xml`, `notifications.xml` and `strings.xml`. Rollback: `Hoofstorm.avatarmask.exe`.
+- In-world by the user 2026-12-28: background transparent, smooth edges, brightness within 1-2% of a normal snapshot, a door frame cuts the avatar out. Not tried: see-through hair or lace, 3840 x 2160.
+- **Shader cache trap:** the first try gave a black background, because the cache kept the old `avatarCutoutF.glsl`. It knew shaders by name and viewer version only. `shader_files_state()` in `llviewershadermgr.cpp` now adds name, size and time of every shader file. In the build of 18:12.
+- **Black 6 x 6 boxes in grass, bounced light on:** `decodeNormal()` in `globalF.glsl` took the root of a negative number for pixels without a valid direction, and the half-size blur of bounced light turned each into a box. Reproduced and fixed in `llvulkan_bounce_light_test` (201 checks). Confirmed in-world by the user 2026-12-28.
+
+## Current status: Hoofstorm's own identity, 2026-12-27
+
+- Branch `own-identity` from `master`. Design: `own-identity-design.md`. `APP_NAME` is now `Hoofstorm`: own folders `%APPDATA%\Hoofstorm_x64` and `%LOCALAPPDATA%\Hoofstorm_x64`, log `Hoofstorm.log`.
+- `llfilesystem/llprofileimport.*`: the first start copies the settings from `Firestorm_x64`, which is never changed. Called in the constructor of `LLAppViewer`, before any log or settings file is opened. Test `profile_import_test`, 14 checks.
+- Interface texts and links in all languages say Hoofstorm. Credits, the Firestorm wiki and the inventory folder `#Firestorm` stay. "Report Problem" opens the GitHub form. When merging from Firestorm, check new texts and links for the name.
+- `tests/backend_selection`: the six `runtime` tests pass with the new folder. The `factory` tests have not compiled since `e1c0b235fb` (October), not fixed.
+- Built 2026-12-27 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors), installed as `Hoofstorm.exe` and `Hoofstorm.identity.exe` with `app_settings` and `skins`. Suites as before: only `llvulkan_frame_pacing_test` fails. Rollback: `Hoofstorm.colors.exe`, which uses Firestorm's folder again.
+- **Not run in-world yet.** Next: the user tries the import and the menus, then release 0.1.12 from this build.
+
 ## Current status: adjustable interface colours, 2026-12-26
 
 - Branch `interface-colors` from `master`. Design: `interface-colors-design.md`. Preferences, Skins page, button "Interface colors": sliders for nine parts of the Hoofstorm skin. Changes show live.

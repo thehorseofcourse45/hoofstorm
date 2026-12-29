@@ -3,8 +3,8 @@
 	<tab_container name="about_tab">
 		<panel label="Информация" name="support_panel">
 			<text name="support_intro">
-				Новая информация о Firestorm доступна по адресу 
-https://www.firestormviewer.org
+				Новая информация о Hoofstorm доступна по адресу 
+https://thehorseofcourse45.github.io/hoofstorm/
 			</text>
 			<button label="Копировать в буфер" name="copy_btn"/>
 		</panel>

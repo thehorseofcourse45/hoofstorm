@@ -45,6 +45,7 @@ enum class LLExtStat: uint32_t
     REQUEST_DROPPED = 0x10003, // request was dropped unserviced
     NONEXISTENT_FILE= 0x10004, // trying to upload a file that doesn't exist
     BLOCKED_FILE    = 0x10005, // trying to upload a file that we can't open
+    REFUSED         = 0x10006, // the server says that the asset does not exist or may not be read: trying again is useless
 
     // curl status codes:
     //

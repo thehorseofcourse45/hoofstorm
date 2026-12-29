@@ -489,6 +489,7 @@ void LLAudioEngine::idle()
     // missed picking it up in all the places that can add
     // or request new data.
     startNextTransfer();
+    logStats();
 
     updateInternetStream();
 }
@@ -1028,204 +1029,117 @@ bool LLAudioEngine::hasLocalFile(const LLUUID &uuid)
     return have_local;
 }
 
+bool LLAudioEngine::needsTransfer(LLAudioData* adp, F64 now) const
+{
+    return adp && !adp->hasLocalData() && !adp->hasDecodeFailed() && mTransfers.mayStart(adp->getID(), now);
+}
+
+// Null when nothing is needed. Sounds that hold a channel come first: the current ones, then queued, then preloads.
+LLUUID LLAudioEngine::findNextTransfer(F64 now)
+{
+    LLUUID asset_id;
+    F32 max_pri = -1.f;
+    auto consider = [&](LLAudioData* adp, F32 priority)
+    {
+        if (priority > max_pri && needsTransfer(adp, now))
+        {
+            asset_id = adp->getID();
+            max_pri = priority;
+        }
+    };
+
+    enum { CURRENT, QUEUED, PRELOADS, STAGES };
+    for (S32 stage = CURRENT; stage < STAGES && asset_id.isNull(); ++stage)
+    {
+        for (LLAudioChannel* channelp : mChannels)
+        {
+            LLAudioSource* asp = channelp ? channelp->getSource() : NULL;
+            if (!asp)
+            {
+                continue;
+            }
+            if (stage == CURRENT)
+            {
+                consider(asp->getCurrentData(), asp->getPriority());
+            }
+            else if (stage == QUEUED)
+            {
+                consider(asp->getQueuedData(), asp->getPriority());
+            }
+            else
+            {
+                for (data_map::value_type& preload_pair : asp->mPreloadMap)
+                {
+                    consider(preload_pair.second, asp->getPriority());
+                }
+            }
+        }
+    }
+
+    if (asset_id.isNull())
+    {
+        for (source_map::value_type& source_pair : mAllSources)
+        {
+            LLAudioSource* asp = source_pair.second;
+            if (!asp)
+            {
+                continue;
+            }
+            consider(asp->getCurrentData(), asp->getPriority());
+            consider(asp->getQueuedData(), asp->getPriority());
+            for (data_map::value_type& preload_pair : asp->mPreloadMap)
+            {
+                consider(preload_pair.second, asp->getPriority());
+            }
+        }
+    }
+    return asset_id;
+}
+
 void LLAudioEngine::startNextTransfer()
 {
-    //LL_INFOS() << "LLAudioEngine::startNextTransfer()" << LL_ENDL;
-    if (mCurrentTransfer.notNull() || getMuted())
+    if (mStartingTransfers)
     {
-        //LL_INFOS() << "Transfer in progress, aborting" << LL_ENDL;
+        return;     // the loop below goes on by itself
+    }
+
+    const F64 now = LLTimer::getElapsedSeconds();
+    for (const LLUUID& uuid : mTransfers.giveUpOverdue(now, mStats.mGivenUp))
+    {
+        downloadFailed(uuid);
+    }
+
+    if (getMuted())
+    {
         return;
     }
 
-    // Get the ID for the next asset that we want to transfer.
-    // Pick one in the following order:
-    LLUUID asset_id;
-    S32 i;
-    LLAudioSource *asp = NULL;
-    LLAudioData *adp = NULL;
-    data_map::iterator data_iter;
-
-    // Check all channels for currently playing sounds.
-    F32 max_pri = -1.f;
-    for (i = 0; i < LL_MAX_AUDIO_CHANNELS; i++)
+    mStartingTransfers = true;
+    while (!mTransfers.full())
     {
-        if (!mChannels[i])
+        const LLUUID asset_id = findNextTransfer(now);
+        if (asset_id.isNull())
         {
-            continue;
+            break;
         }
-
-        asp = mChannels[i]->getSource();
-        if (!asp)
-        {
-            continue;
-        }
-        if (asp->getPriority() <= max_pri)
-        {
-            continue;
-        }
-
-        if (asp->getPriority() <= max_pri)
-        {
-            continue;
-        }
-
-        adp = asp->getCurrentData();
-        if (!adp)
-        {
-            continue;
-        }
-
-        if (!adp->hasLocalData() && !adp->hasDecodeFailed())
-        {
-            asset_id = adp->getID();
-            max_pri = asp->getPriority();
-        }
+        mTransfers.started(asset_id, now);
+        ++mStats.mDownloads;
+        gAssetStorage->getAssetData(asset_id, LLAssetType::AT_SOUND, assetCallback, NULL);
     }
-
-    // Check all channels for currently queued sounds.
-    if (asset_id.isNull())
-    {
-        max_pri = -1.f;
-        for (i = 0; i < LL_MAX_AUDIO_CHANNELS; i++)
-        {
-            if (!mChannels[i])
-            {
-                continue;
-            }
-
-            LLAudioSource *asp;
-            asp = mChannels[i]->getSource();
-            if (!asp)
-            {
-                continue;
-            }
-
-            if (asp->getPriority() <= max_pri)
-            {
-                continue;
-            }
-
-            adp = asp->getQueuedData();
-            if (!adp)
-            {
-                continue;
-            }
-
-            if (!adp->hasLocalData() && !adp->hasDecodeFailed())
-            {
-                asset_id = adp->getID();
-                max_pri = asp->getPriority();
-            }
-        }
-    }
-
-    // Check all live channels for other sounds (preloads).
-    if (asset_id.isNull())
-    {
-        max_pri = -1.f;
-        for (i = 0; i < LL_MAX_AUDIO_CHANNELS; i++)
-        {
-            if (!mChannels[i])
-            {
-                continue;
-            }
-
-            LLAudioSource *asp;
-            asp = mChannels[i]->getSource();
-            if (!asp)
-            {
-                continue;
-            }
-
-            if (asp->getPriority() <= max_pri)
-            {
-                continue;
-            }
-
-
-            for (data_map::value_type& preload_pair : asp->mPreloadMap)
-            {
-                LLAudioData *adp = preload_pair.second;
-                if (!adp)
-                {
-                    continue;
-                }
-
-                if (!adp->hasLocalData() && !adp->hasDecodeFailed())
-                {
-                    asset_id = adp->getID();
-                    max_pri = asp->getPriority();
-                }
-            }
-        }
-    }
-
-    // Check all sources
-    if (asset_id.isNull())
-    {
-        max_pri = -1.f;
-        source_map::iterator source_iter;
-        for (source_map::value_type& source_pair : mAllSources)
-        {
-            asp = source_pair.second;
-            if (!asp)
-            {
-                continue;
-            }
-
-            if (asp->getPriority() <= max_pri)
-            {
-                continue;
-            }
-
-            adp = asp->getCurrentData();
-            if (adp && !adp->hasLocalData() && !adp->hasDecodeFailed())
-            {
-                asset_id = adp->getID();
-                max_pri = asp->getPriority();
-                continue;
-            }
-
-            adp = asp->getQueuedData();
-            if (adp && !adp->hasLocalData() && !adp->hasDecodeFailed())
-            {
-                asset_id = adp->getID();
-                max_pri = asp->getPriority();
-                continue;
-            }
-
-            for (data_map::value_type& preload_pair : asp->mPreloadMap)
-            {
-                LLAudioData *adp = preload_pair.second;
-                if (!adp)
-                {
-                    continue;
-                }
-
-                if (!adp->hasLocalData() && !adp->hasDecodeFailed())
-                {
-                    asset_id = adp->getID();
-                    max_pri = asp->getPriority();
-                    break;
-                }
-            }
-        }
-    }
-
-    if (asset_id.notNull())
-    {
-        //LL_INFOS() << "Getting asset data for: " << asset_id << LL_ENDL;
-        mCurrentTransfer = asset_id;
-        mCurrentTransferTimer.reset();
-        gAssetStorage->getAssetData(asset_id, LLAssetType::AT_SOUND,
-                                    assetCallback, NULL);
-    }
-    else
-    {
-        //LL_INFOS() << "No pending transfers?" << LL_ENDL;
-    }
+    mStartingTransfers = false;
 }
 
+// The sound cannot be had in this session. Clears everything, so that nobody waits for it.
+void LLAudioEngine::downloadFailed(const LLUUID& uuid)
+{
+    if (LLAudioData* adp = getAudioData(uuid))
+    {
+        adp->setHasDecodeFailed(true);
+        adp->setHasLocalData(false);
+        adp->setHasDecodedData(false);
+        adp->setHasCompletedDecode(true);
+    }
+}
 
 // static
 void LLAudioEngine::assetCallback(const LLUUID &uuid, LLAssetType::EType type, void *user_data, S32 result_code, LLExtStat ext_status)
@@ -1238,19 +1152,19 @@ void LLAudioEngine::assetCallback(const LLUUID &uuid, LLAssetType::EType type, v
 
     if (result_code)
     {
-        LL_INFOS() << "Boom, error in audio file transfer: " << LLAssetStorage::getErrorString( result_code ) << " (" << result_code << ")" << LL_ENDL;
-        // Need to mark data as bad to avoid constant rerequests.
-        LLAudioData *adp = gAudiop->getAudioData(uuid);
-        if (adp)
-        {   // Make sure everything is cleared
-            adp->setHasDecodeFailed(true);
-            adp->setHasLocalData(false);
-            adp->setHasDecodedData(false);
-            adp->setHasCompletedDecode(true);
+        const bool refused = ext_status == LLExtStat::REFUSED || result_code == LL_ERR_ASSET_REQUEST_NOT_IN_DATABASE;
+        const bool hopeless = gAudiop->mTransfers.failed(uuid, refused, LLTimer::getElapsedSeconds());
+        ++gAudiop->mStats.mFailedDownloads;
+        LL_INFOS("AudioEngine") << "Error in audio file transfer of " << uuid << ": " << LLAssetStorage::getErrorString( result_code ) << " (" << result_code << ")"
+            << (refused ? ", refused by the server" : "") << (hopeless ? ", not trying again" : "") << LL_ENDL;
+        if (hopeless)
+        {
+            gAudiop->downloadFailed(uuid);
         }
     }
     else
     {
+        gAudiop->mTransfers.succeeded(uuid);
         LLAudioData *adp = gAudiop->getAudioData(uuid);
         if (!adp)
         {
@@ -1266,8 +1180,24 @@ void LLAudioEngine::assetCallback(const LLUUID &uuid, LLAssetType::EType type, v
             LLAudioDecodeMgr::getInstance()->addDecodeRequest(uuid);
         }
     }
-    gAudiop->mCurrentTransfer = LLUUID::null;
     gAudiop->startNextTransfer();
+}
+
+void LLAudioEngine::logStats()
+{
+    if (mStatsTimer.getElapsedTimeF32() < 300.f)
+    {
+        return;
+    }
+    mStatsTimer.reset();
+    const SoundStats& s = mStats;
+    if (s.mPlayed || s.mNoData || s.mNoChannel || s.mDamaged || s.mDownloads)
+    {
+        LL_INFOS("Sound") << "last 5 minutes: played=" << s.mPlayed << " dropped without data=" << s.mNoData << " dropped without a free channel=" << s.mNoChannel
+            << " damaged=" << s.mDamaged << "; downloads=" << s.mDownloads << " failed=" << s.mFailedDownloads << " given up=" << s.mGivenUp
+            << "; longest wait s=" << s.mLongestWait << LL_ENDL;
+    }
+    mStats = SoundStats();
 }
 
 // <FS:Ansariel> Output device selection
@@ -1387,6 +1317,13 @@ void LLAudioSource::pruneSoundLog()
 
 LLAudioSource::~LLAudioSource()
 {
+    if (mRequested && !mPlayedOnce && !mSourceMuted && mCurrentDatap && gAudiop)
+    {
+        LLAudioEngine::SoundStats& stats = gAudiop->mStats;
+        const bool local = mCurrentDatap->hasLocalData();
+        ++(mCorrupted && local ? stats.mDamaged : mCurrentDatap->hasDecodedData() ? stats.mNoChannel : stats.mNoData);
+    }
+
     if (mChannelp)
     {
         // Stop playback of this sound
@@ -1401,6 +1338,16 @@ LLAudioSource::~LLAudioSource()
     // NaCl End
 }
 
+
+void LLAudioSource::setPlayedOnce(const bool played_once)
+{
+    if (played_once && !mPlayedOnce && mRequested && gAudiop)
+    {
+        ++gAudiop->mStats.mPlayed;
+        gAudiop->mStats.mLongestWait = llmax(gAudiop->mStats.mLongestWait, mWaitTimer.getElapsedTimeF32());
+    }
+    mPlayedOnce = played_once;
+}
 
 void LLAudioSource::setChannel(LLAudioChannel *channelp)
 {
@@ -1439,7 +1386,10 @@ void LLAudioSource::update()
             {
                 LL_WARNS() << "Marking LLAudioSource corrupted for " << adp->getID() << LL_ENDL;
                 mCorrupted = true ;
-                gAudiop->markSoundCorrupt( adp->getID() );
+                if (adp->hasLocalData())    // else it is the download that failed, which says nothing about the sound
+                {
+                    gAudiop->markSoundCorrupt( adp->getID() );
+                }
             }
         }
     }
@@ -1555,6 +1505,11 @@ bool LLAudioSource::play(const LLUUID &audio_uuid)
 
     // Reset our age timeout if someone attempts to play the source.
     mAgeTimer.reset();
+    if (!mRequested)
+    {
+        mRequested = true;
+        mWaitTimer.reset();
+    }
 
     if (!gAudiop)
     {
@@ -1957,13 +1912,19 @@ bool LLAudioData::load()
         return false;
     }
 
+    if (mBufferRetryTimer.getStarted() && !mBufferRetryTimer.hasExpired())
+    {
+        return true;
+    }
+    mBufferRetryTimer.stop();
+
     mBufferp = gAudiop->getFreeBuffer();
     if (!mBufferp)
     {
-        // No free buffers, abort.
-        LL_INFOS() << "Not able to allocate a new audio buffer, aborting." << LL_ENDL;
-        // *TODO: Mark this failure differently so the audio engine could retry loading this buffer in the future
-        mHasWAVLoadFailed = true;
+        // Nothing is wrong with the sound, so LLAudioSource::update() may try again in a second
+        LL_INFOS() << "Not able to allocate a new audio buffer, trying again later." << LL_ENDL;
+        mBufferRetryTimer.start();
+        mBufferRetryTimer.setTimerExpirySec(1.f);
         return true;
     }
 
@@ -1981,6 +1942,14 @@ bool LLAudioData::load()
         // Hrm.  Right now, let's unset the buffer, since it's empty.
         gAudiop->cleanupBuffer(mBufferp);
         mBufferp = nullptr;
+
+        if (!mTriedRebuild && gDirUtilp->fileExists(wav_path))
+        {
+            // Damaged. Without it, the code below decodes the sound again.
+            LL_WARNS("AudioEngine") << "Rebuilding damaged sound file " << wav_path << LL_ENDL;
+            mTriedRebuild = true;
+            LLFile::remove(wav_path);
+        }
 
         if (!gDirUtilp->fileExists(wav_path))
         {

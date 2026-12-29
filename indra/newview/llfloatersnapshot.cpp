@@ -158,6 +158,8 @@ LLSnapshotModel::ESnapshotLayerType LLFloaterSnapshot::Impl::getLayerType(LLFloa
     else if (id == "depth24")
         type = LLSnapshotModel::SNAPSHOT_TYPE_DEPTH24;
     // </FS:Ansariel>
+    else if (id == "avatar")
+        type = LLSnapshotModel::SNAPSHOT_TYPE_AVATAR;
     return type;
 }
 
@@ -483,6 +485,15 @@ void LLFloaterSnapshot::Impl::updateControls(LLFloaterSnapshotBase* floater)
     enableAspectRatioCheckbox(floater, !floater->impl->mAspectRatioCheckOff);
     // </FS:Ansariel>
 
+    const bool transparent = layer_type == LLSnapshotModel::SNAPSHOT_TYPE_AVATAR;
+    if (transparent)
+    {
+        shot_format = LLSnapshotModel::SNAPSHOT_FORMAT_PNG;
+    }
+    floater->getChildView("ui_check")->setEnabled(!transparent);
+    floater->getChildView("hud_check")->setEnabled(!transparent);
+    floater->getChildView("filters_combobox")->setEnabled(!transparent);
+
     if (previewp)
     {
         previewp->setSnapshotType(shot_type);
@@ -495,6 +506,7 @@ void LLFloaterSnapshot::Impl::updateControls(LLFloaterSnapshotBase* floater)
     {
         LLSD info;
         info["have-snapshot"] = got_snap;
+        info["transparent"] = transparent;
         current_panel->updateControls(info);
     }
     LL_DEBUGS() << "finished updating controls" << LL_ENDL;
@@ -932,6 +944,7 @@ void LLFloaterSnapshot::Impl::onCommitLayerTypes(LLUICtrl* ctrl, void*data)
         {
             previewp->setSnapshotBufferType((LLSnapshotModel::ESnapshotLayerType)combobox->getCurrentIndex());
         }
+        view->impl->updateControls(view);
         view->impl->checkAutoSnapshot(previewp, true);
         previewp->updateSnapshot(true, true);
     }
@@ -1265,6 +1278,10 @@ void LLFloaterSnapshotBase::draw()
             // Apply floater transparency to the texture unless the floater is focused.
             F32 alpha = getTransparencyType() == TT_ACTIVE ? 1.0f : getCurrentTransparency();
             LLColor4 color = working ? LLColor4::grey4 : LLColor4::white;
+            if (previewp->getThumbnailImage()->getComponents() == 4)
+            {
+                gl_rect_2d_checkerboard(LLRect(offset_x, offset_y + thumbnail_h, offset_x + thumbnail_w, offset_y), alpha);
+            }
             gl_draw_scaled_image(offset_x, offset_y,
                     thumbnail_w, thumbnail_h,
                     previewp->getThumbnailImage(), color % alpha);
@@ -1472,6 +1489,13 @@ S32 LLFloaterSnapshot::notify(const LLSD& info)
     if (info.has("image-quality-change"))
     {
         ((Impl*)impl)->onImageQualityChange(this, info["image-quality-change"].asInteger());
+        return 1;
+    }
+
+    if (info.has("avatar-snapshot-failed"))
+    {
+        getChild<LLUICtrl>("layer_types")->setValue("colors");
+        impl->updateControls(this);
         return 1;
     }
 

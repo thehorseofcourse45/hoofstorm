@@ -102,7 +102,8 @@ public:
     void setAllowRenderUI(bool allow) { mAllowRenderUI = allow; }
     void setAllowFullScreenPreview(bool allow) { mAllowFullScreenPreview = allow; }
     void setFilter(std::string filter_name) { mFilterName = filter_name; }
-    std::string  getFilter() const { return mFilterName; }
+    // None for the transparent snapshot: most filters measure the whole picture or mix neighbouring pixels, and its empty ones are black
+    std::string  getFilter() const { return mSnapshotBufferType == LLSnapshotModel::SNAPSHOT_TYPE_AVATAR ? std::string() : mFilterName; }
     void updateSnapshot(bool new_snapshot, bool new_thumbnail = false, F32 delay = 0.f);
     void saveTexture(bool outfit_snapshot = false, std::string name = "");
     void saveLocal(const snapshot_saved_signal_t::slot_type& success_cb, const snapshot_saved_signal_t::slot_type& failure_cb);
@@ -118,6 +119,7 @@ public:
     void resetThumbnailImage() { mThumbnailImage = NULL ; }
     void drawPreviewRect(S32 offset_x, S32 offset_y, LLColor4 alpha_color = LLColor4(0.5f, 0.5f, 0.5f, 0.8f));
     void prepareFreezeFrame();
+    void leaveAvatarSnapshot();
 
     LLViewerTexture* getBigThumbnailImage();
     S32  getBigThumbnailWidth() const { return mBigThumbnailWidth ; }

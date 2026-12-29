@@ -91,6 +91,8 @@ protected:
 
     std::vector<U8> mWAVBuffer;
     std::string mOutFilename;
+    std::string mTempFilename;  // written first, so that a half-written file never looks like a finished one
+    bool mMoved = false;
     LLLFSThread::handle_t mFileHandle;
 
     LLFileSystem *mInFilep;
@@ -171,6 +173,7 @@ LLVorbisDecodeState::LLVorbisDecodeState(const LLUUID &uuid, const std::string &
     mInFilep = NULL;
     mCurrentSection = 0;
     mOutFilename = out_filename;
+    mTempFilename = gDirUtilp->getDirName(out_filename) + gDirUtilp->getDirDelimiter() + uuid.asString() + ".tmp.dsf";    // .dsf: cleaning the cache finds it
     mFileHandle = LLLFSThread::nullHandle();
 
     // No default value for mVF, it's an ogg structure?
@@ -491,7 +494,8 @@ bool LLVorbisDecodeState::finishDecode()
             return true; // we've finished
         }
         mBytesRead = -1;
-        mFileHandle = LLLFSThread::sLocal->write(mOutFilename, &mWAVBuffer[0], 0, static_cast<S32>(mWAVBuffer.size()),
+        LLFile::remove(mTempFilename, ENOENT);   // writing does not shorten an old one
+        mFileHandle = LLLFSThread::sLocal->write(mTempFilename, &mWAVBuffer[0], 0, static_cast<S32>(mWAVBuffer.size()),
                              new WriteResponder(this));
     }
 
@@ -499,12 +503,23 @@ bool LLVorbisDecodeState::finishDecode()
     {
         if (mBytesRead >= 0)
         {
-            if (mBytesRead == 0)
+            if (mBytesRead != static_cast<S32>(mWAVBuffer.size()))
             {
                 LL_WARNS("AudioEngine") << "Unable to write file in LLVorbisDecodeState::finishDecode" << LL_ENDL;
+                LLFile::remove(mTempFilename, ENOENT);
                 mValid = false;
                 return true; // we've finished
             }
+            if (!mMoved && LLFile::rename(mTempFilename, mOutFilename) != 0)
+            {
+                LLFile::remove(mTempFilename, ENOENT);
+                if (!gDirUtilp->fileExists(mOutFilename))   // another viewer can have written the same sound
+                {
+                    mValid = false;
+                    return true; // we've finished
+                }
+            }
+            mMoved = true;
         }
         else
         {

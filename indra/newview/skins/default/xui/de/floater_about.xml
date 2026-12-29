@@ -3,8 +3,8 @@
 	<tab_container name="about_tab">
 		<panel label="Info" name="support_panel">
     <text name="support_intro">    
-Aktuelle Informationen über Firestorm finden Sie unter
-https://www.firestormviewer.org
+Aktuelle Informationen über Hoofstorm finden Sie unter
+https://thehorseofcourse45.github.io/hoofstorm/
     </text>
 			<button label="In Zwischenablage kopieren" name="copy_btn"/>
 			<button label="Nach Updates suchen" name="update_btn"/>

@@ -193,7 +193,7 @@ No tutorial is currently available.
    icon="alertmodal.tga"
    name="BadInstallation"
    type="alertmodal">
- Installation of [APP_NAME] is defective. Please [https://www.firestormviewer.org/downloads download a new copy] of the Viewer and reinstall.
+ Installation of [APP_NAME] is defective. Please [https://github.com/thehorseofcourse45/hoofstorm/releases download a new copy] of the Viewer and reinstall.
     <tag>fail</tag>
     <usetemplate
      name="okbutton"
@@ -1372,6 +1372,14 @@ Email snapshot with the default subject or message?
    name="ErrorProcessingSnapshot"
    type="alertmodal">
 Error processing snapshot data.
+  <tag>fail</tag>
+  </notification>
+
+  <notification
+   icon="alertmodal.tga"
+   name="AvatarSnapshotFailed"
+   type="notifytip">
+No picture of your avatar was taken: [REASON]
   <tag>fail</tag>
   </notification>
 
@@ -4139,7 +4147,7 @@ We&apos;re having trouble connecting. There may be a problem with your Internet 
 You can either check your Internet connection and try again in a few minutes, click Help to view the [SUPPORT_SITE], or click Teleport to attempt to teleport home.
     <url option="1" name="url">
 
-			https://www.firestormviewer.org/support/
+			https://github.com/thehorseofcourse45/hoofstorm/issues/new?template=bug_report.yml
     </url>
     <form name="form">
       <button
@@ -4167,7 +4175,7 @@ We&apos;re having trouble connecting. There may be a problem with your Internet 
 
 You can either check your Internet connection and try again in a few minutes or click Help to view the [SUPPORT_SITE].
     <url option="1" name="url">
-			https://www.firestormviewer.org/support/
+			https://github.com/thehorseofcourse45/hoofstorm/issues/new?template=bug_report.yml
     </url>
     <form name="form">
       <button
@@ -10143,7 +10151,7 @@ Select residents to share with.
     icon="alert.tga"
     type="alert">
       [LABEL] failed to upload: [MESSAGE]
-[DETAILS] See Firestorm.log for details
+[DETAILS] See Hoofstorm.log for details
   </notification>
 
   <notification
@@ -10152,7 +10160,7 @@ Select residents to share with.
     type="alert">
       [LABEL] failed to upload: [MESSAGE]
 
-See Firestorm.log for details
+See Hoofstorm.log for details
   </notification>
    
   <notification
@@ -14525,8 +14533,8 @@ This setting is intended for cases where VRAM detection is reporting incorrect v
    name="CurrencyURIOverrideReceived"
    type="alertmodal">
 This region has elected to specify a third-party currency portal. 
-Please note that currency purchases made through Firestorm Viewer are transactions between you (the user) and the provider(s) or seller(s) of the currency. 
-Neither Firestorm Viewer, the Phoenix Firestorm Viewer Project Inc., nor its team shall be liable for any cost or damage arising either directly or indirectly from any such transaction. 
+Please note that currency purchases made through Hoofstorm Viewer are transactions between you (the user) and the provider(s) or seller(s) of the currency. 
+Neither Hoofstorm Viewer, the Phoenix Firestorm Viewer Project Inc., nor its team shall be liable for any cost or damage arising either directly or indirectly from any such transaction. 
 If you do not agree to these terms of use, then no financial transactions should be conducted using this viewer.
    <usetemplate
     ignoretext="When the region sets a new currency helper."
@@ -15056,9 +15064,9 @@ Bulk import of Windlights has finished.
    <unique combine = "cancel_old">
      <context>FSAOScriptedNotification</context>
    </unique>
-Firestorm Animation Overrider: [AO_MESSAGE]
+Hoofstorm Animation Overrider: [AO_MESSAGE]
    <usetemplate
-    ignoretext="Warn me when the Firestorm Animation Overrider gets accessed by a scripted object"
+    ignoretext="Warn me when the Hoofstorm Animation Overrider gets accessed by a scripted object"
     name="notifyignore"/>
   </notification>
   <notification
@@ -15073,6 +15081,18 @@ Reset the URL to default?
      name="okcancelbuttons"
      notext="Remind me next time"
      yestext="Reset"/>
+  </notification>
+
+  <notification
+   icon="alertmodal.tga"
+   name="HoofstormSettingsImported"
+   type="alertmodal">
+Hoofstorm now has its own settings folder.
+
+Your settings, saved logins and chat logs were copied from the folder it shared with Firestorm until now. From here on, changes in one viewer no longer affect the other. The first visit to each place loads more slowly, because the cache starts empty.
+    <usetemplate
+     name="okbutton"
+     yestext="OK"/>
   </notification>
 
   <notification

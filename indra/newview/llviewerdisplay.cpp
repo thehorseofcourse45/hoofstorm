@@ -48,6 +48,7 @@
 #include "llfeaturemanager.h"
 #include "llfloatertools.h"
 #include "llfocusmgr.h"
+#include "llframetimer.h"
 #include "llgl.h"
 #include "llglheaders.h"
 #include "llgltfmateriallist.h"
@@ -499,6 +500,39 @@ static void update_tp_display(bool minimized, bool logging_in = false)
     }
 }
 
+// Another program took the graphics memory while the viewer set up its render targets: some have no image, and drawing to them is
+// skipped. Build all of them again from time to time until that works.
+static void rebuildTargetsWithoutMemory()
+{
+    static U32 seen = 0;
+    static F32 delay = 2.f;
+    static LLFrameTimer since_change, since_rebuild;
+
+    const U32 count = getRenderBackendTargetsWithoutMemory();
+    if (count != seen)
+    {
+        if (since_rebuild.getElapsedTimeF32() < delay)
+        {
+            return;
+        }
+        LL_WARNS("RenderInit") << "Render targets without graphics memory: building them again" << LL_ENDL;
+        delay = llmin(delay * 2.f, 30.f);
+        // The render thread counts later: what is still queued from before leads to one more try.
+        seen = count;
+        gPipeline.mReflectionMapManager.reset();
+        gPipeline.mHeroProbeManager.reset();
+        gPipeline.releaseGLBuffers();
+        gPipeline.releaseShadowBuffers();
+        gPipeline.createGLBuffers();
+        since_rebuild.reset();
+        since_change.reset();
+    }
+    else if (since_change.getElapsedTimeF32() > 60.f)
+    {
+        delay = 2.f;
+    }
+}
+
 // Paint the display!
 void display(bool rebuild, F32 zoom_factor, int subfield, bool for_snapshot)
 {
@@ -521,6 +555,11 @@ void display(bool rebuild, F32 zoom_factor, int subfield, bool for_snapshot)
         gResizeScreenTexture = false;
         gWindowResized = false;
         return;
+    }
+
+    if (!for_snapshot)     // a snapshot has targets of its own size
+    {
+        rebuildTargetsWithoutMemory();
     }
 
     if (gResizeShadowTexture)

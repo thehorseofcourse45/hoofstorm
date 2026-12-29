@@ -79,6 +79,8 @@ public:
     F32             mEndGlow;
     LLColor4U       mGlow;
 
+    enum EExit : U8 { STAYS, DIES, LEAVES_GROUP };
+    EExit           mExit = STAYS;              // Set by moveParticles(), carried out by settleParticles()
 
     static U32      sNextPartID;
 };
@@ -97,7 +99,11 @@ public:
 
     bool addPart(LLViewerPart* part, const F32 desired_size = -1.f);
 
-    void updateParticles(const F32 lastdt);
+    // An update has two parts. Moving touches only the particles in [begin, end), so ranges can run on worker threads. Those with a
+    // callback read other objects: workers skip them, and the main thread moves them in a second call with callbacks set.
+    void moveParticles(const F32 lastdt, S32 begin, S32 end, bool callbacks);
+    // Main thread, once every group has moved: removes dead particles and hands over those that left this group.
+    void settleParticles();
 
     bool posInGroup(const LLVector3 &pos, const F32 desired_size = -1.f);
 
@@ -122,6 +128,10 @@ public:
 
     F32 mSkippedTime;
     bool mHud;
+
+    bool mMoved = false;                        // Updated in this frame
+    std::atomic<bool> mHasCallbacks{false};     // Workers skipped particles
+    std::atomic<bool> mHasExits{false};         // Some particles do not stay
 
 protected:
     LLVector3 mCenterAgent;

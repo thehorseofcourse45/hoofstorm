@@ -23,4 +23,16 @@ inline int fsProbeIdleInterval(int probes, float fps)
     return (int) std::clamp(frames, 2.f, 8.f) / 2 * 2;
 }
 
+// Below 50 FPS a face costs more than live reflections are worth. Leaves again only above 60 FPS, because drawing fewer faces
+// raises the frame rate by itself.
+inline bool fsProbeLowFps(bool was_low, float fps)
+{
+    return fps < (was_low ? 60.f : 50.f);
+}
+
+inline int fsProbeInterval(bool can_idle, bool low_fps, int probes, float fps)
+{
+    return std::max(can_idle ? fsProbeIdleInterval(probes, fps) : 2, low_fps ? 4 : 2);
+}
+
 #endif // FS_PROBESCHEDULE_H

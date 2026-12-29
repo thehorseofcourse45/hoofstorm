@@ -94,6 +94,7 @@
 
 #include "llappviewer.h"
 #include "llstartup.h"
+#include "llrenderbackendselection.h"
 
 #if LL_VELOPACK && LL_WINDOWS
 #include "llvelopack.h"
@@ -875,7 +876,7 @@ bool idle_startup()
         {
             LLNotificationsUtil::add("DisplaySetToRecommendedFeatureChange");
         }
-        else if ( ! lastGPU.empty() && (lastGPU != thisGPU))
+        else if ( ! lastGPU.empty() && (lastGPU != thisGPU) && !getRenderBackendSelection().fallbackReason)
         {
             LLSD subs;
             subs["LAST_GPU"] = lastGPU;
@@ -896,7 +897,10 @@ bool idle_startup()
         LLStartUp::startLLProxy();
 
         gSavedSettings.setS32("LastFeatureVersion", LLFeatureManager::getInstance()->getVersion());
-        gSavedSettings.setString("LastGPUString", thisGPU);
+        if (!getRenderBackendSelection().fallbackReason)     // see LLViewerWindow, where the settings are chosen
+        {
+            gSavedSettings.setString("LastGPUString", thisGPU);
+        }
 
         std::string xml_file = LLUI::locateSkin("xui_version.xml");
         LLXMLNodePtr root;

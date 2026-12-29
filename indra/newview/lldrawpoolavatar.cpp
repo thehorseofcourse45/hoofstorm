@@ -752,6 +752,11 @@ void LLDrawPoolAvatar::renderAvatars(LLVOAvatar* single_avatar, S32 pass)
         return;
     }
 
+    if (LLPipeline::sOnlyAvatar && avatarp != LLPipeline::sOnlyAvatar)
+    {
+        return;
+    }
+
     // <FS:Zi> Add avatar hitbox debug
     static LLCachedControl<bool> render_hitbox(gSavedSettings, "DebugRenderHitboxes", false);
     if (render_hitbox && pass == 2 && !avatarp->isControlAvatar())

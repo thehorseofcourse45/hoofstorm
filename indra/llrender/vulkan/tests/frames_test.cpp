@@ -177,6 +177,36 @@ int main(int argc, char** argv)
             fb.bind(0);
             ctx.endFrame(false);
             check(ok, "every overlapped frame kept its own vertices, texture and uniform");
+            // ---- snapshot of the avatar alone (LLPipeline::cutOutAvatar): alpha ends as how much background shows through
+            {
+                check(ctx.beginFrame(clear), "cut out frame acquired");
+                shaders.uniform1f(program, marker, 0.f);
+                textures.activateUnit(0); textures.bind(glc::TEXTURE_2D, source);
+                auto draw = [&](uint8_t r, uint8_t g, uint8_t b, uint8_t alpha) {
+                    std::vector<uint8_t> texels(128 * 128 * 4); const uint8_t c[4] = {r, g, b, alpha};
+                    for (int i = 0; i < 128 * 128; ++i) memcpy(&texels[i * 4], c, 4);
+                    textures.subImage2D(glc::TEXTURE_2D, 0, 0, 0, 128, 128, glc::RGBA, glc::UNSIGNED_BYTE, texels.data());
+                    vb.drawArrays(0, 6, 3);
+                };
+                enum { ONE = 0, ZERO = 1, SRC_COLOR = 3, ALPHA = 7, ONE_MINUS_ALPHA = 9 };    // LLRender::eBlendFactor
+                state.setCapability(0x0BE2, true);
+                uint8_t px[2][4]{};
+                for (int solid = 0; solid < 2; ++solid)
+                {
+                    fb.bind(target[solid]); fb.setClearColor(.4f, .8f, .2f, .6f); fb.clear(0x4000);    // the lit scene, alpha is glow
+                    state.setBlendFunc(ZERO, SRC_COLOR, ONE, ZERO);
+                    if (solid) draw(255, 255, 255, 0); else draw(0, 0, 0, 255);
+                    state.setBlendFunc(ALPHA, ONE_MINUS_ALPHA, ZERO, ONE_MINUS_ALPHA);     // LLDrawPoolAlpha::forwardRender
+                    draw(200, 100, 40, 128); draw(200, 100, 40, 128);
+                    fb.readPixels(1, 1, 1, 1, glc::RGBA, glc::UNSIGNED_BYTE, px[solid]);
+                }
+                state.setCapability(0x0BE2, false);
+                fb.bind(0); ctx.endFrame(false);
+                auto close = [](const uint8_t* p, int r, int g, int b, int a) { return abs(p[0] - r) < 3 && abs(p[1] - g) < 3 && abs(p[2] - b) < 3 && abs(p[3] - a) < 3; };
+                printf("  cut out: hair %u,%u,%u,%u solid %u,%u,%u,%u\n", px[0][0], px[0][1], px[0][2], px[0][3], px[1][0], px[1][1], px[1][2], px[1][3]);
+                check(close(px[0], 150, 75, 30, 63), "two layers of half opacity over nothing cover 75%, with their own colour");
+                check(close(px[1], 176, 126, 43, 0), "over the avatar they cover everything and mix with its colour");
+            }
             // ---- a block read gives the same bytes as one read per row (LLViewerWindow::rawSnapshot)
             {
                 check(ctx.beginFrame(clear), "block readback frame acquired");
@@ -1066,6 +1096,52 @@ int main(int argc, char** argv)
                 const U32 names[] = {sampled, targetTex, probeTex, passTex[0], passTex[1], passTex[2]};
                 textures.destroy(6, names);
                 VK_CHECK(vkDeviceWaitIdle(ctx.device));
+            }
+            {   // out of memory while the viewer rebuilds its targets (another program took it): some images of a target are missing
+                enum { COLOR = 0x8CE0, DEPTH_AT = 0x8D00 };
+                auto image = [&](U32 name, bool depth) {
+                    textures.bind(glc::TEXTURE_2D, name);
+                    if (depth) textures.image2D(glc::TEXTURE_2D, 0, glc::DEPTH_COMPONENT24, 1920, 998, glc::DEPTH_COMPONENT, glc::UNSIGNED_INT, nullptr);
+                    else textures.image2D(glc::TEXTURE_2D, 0, glc::RGBA8, 1920, 998, glc::RGBA, glc::UNSIGNED_BYTE, nullptr);
+                };
+                const U32 before = fb.targetsWithoutMemory();
+                // bit 0 to 2: colour images, bit 3: depth. Every combination of missing ones.
+                for (int missing = 1; missing < 16; ++missing)
+                {
+                    U32 names[4]; textures.generate(4, names);
+                    for (int i = 0; i < 4; ++i) { ctx.failTextureMemory = (missing >> i) & 1; image(names[i], i == 3); }
+                    ctx.failTextureMemory = false;
+                    if (!ctx.beginFrame(clear)) throw std::runtime_error("no frame");
+                    U32 object = fb.createFramebuffer(); fb.bind(object);
+                    fb.attach(object, DEPTH_AT, glc::TEXTURE_2D, names[3], 0);
+                    for (int i = 0; i < 3; ++i) { fb.attach(object, COLOR + i, glc::TEXTURE_2D, names[i], 0); fb.checkStatus(); }
+                    for (U32 count : {0u, 1u, 3u})      // shadows draw to depth only, others to some or all
+                    {
+                        fb.setDrawBuffers(count); fb.checkStatus();
+                        fb.setClearColor(0, 0, 0, 1); fb.clear(count ? 0x4100 : 0x100);
+                        state.setCapability(0x0C11, true); state.setScissor(0, 0, 8, 8); fb.clear(count ? 0x4100 : 0x100); state.setCapability(0x0C11, false);
+                        shaders.use(program); textures.activateUnit(0); textures.bind(glc::TEXTURE_2D, source);
+                        if (count || (missing & 8)) vb.drawArrays(0, 6, 3);     // this shader writes colour: validation warns about a complete depth-only target
+                    }
+                    uint8_t px[4] = {9, 9, 9, 9}; float z = 9.f;
+                    fb.setReadBuffer(COLOR); fb.readPixels(1, 1, 1, 1, glc::RGBA, glc::UNSIGNED_BYTE, px);
+                    if ((missing & 1) && (px[0] || px[1] || px[2] || px[3])) throw std::runtime_error("reading a missing image gives zeros");
+                    fb.readPixels(1, 1, 1, 1, glc::DEPTH_COMPONENT, glc::FLOAT, &z);
+                    if ((missing & 8) && z != 0.f) throw std::runtime_error("reading missing depth gives zeros");
+                    textures.bind(glc::TEXTURE_2D, scratchTexture); fb.copyToTexture(glc::TEXTURE_2D, 0, 0, 0, 0, 0, 0, 16, 16);
+                    fb.bind(0); ctx.endFrame(false);
+                    // memory is back: the same names get images and drawing works again
+                    for (int i = 0; i < 4; ++i) image(names[i], i == 3);
+                    if (!ctx.beginFrame(clear)) throw std::runtime_error("no frame");
+                    fb.bind(object); fb.setDrawBuffers(1); fb.setClearColor(0, 1, 0, 1); fb.clear(0x4100);
+                    if (fb.checkStatus() != 0x8CD5 || !fb.drawable()) throw std::runtime_error("the target is usable again");
+                    fb.setReadBuffer(COLOR); fb.readPixels(1, 1, 1, 1, glc::RGBA, glc::UNSIGNED_BYTE, px);
+                    if (px[0] || px[1] != 255 || px[2] || px[3] != 255) throw std::runtime_error("the target can be drawn again");
+                    fb.bind(0); ctx.endFrame(false);
+                    fb.destroyFramebuffer(object); textures.destroy(4, names);
+                }
+                check(true, "a target with any of its images missing never aborts, and works once there is memory");
+                check(fb.targetsWithoutMemory() > before, "missing images are counted, so the viewer can build its targets again");
             }
             check(ctx.validationErrors == 0 && ctx.validationWarnings == 0, "zero Vulkan validation messages");
         }

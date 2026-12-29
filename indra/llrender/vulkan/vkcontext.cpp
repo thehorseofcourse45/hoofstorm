@@ -42,6 +42,20 @@ uint32_t VkContext::findMemoryType(uint32_t typeBits, VkMemoryPropertyFlags prop
     abort();
 }
 
+VkResult VkContext::allocateAnyMemory(const VkMemoryRequirements& req, VkMemoryPropertyFlags props, VkDeviceMemory& memory) const
+{
+    VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    mai.allocationSize = req.size;
+    VkResult result = VK_ERROR_OUT_OF_DEVICE_MEMORY;
+    for (uint32_t i = 0; result != VK_SUCCESS && i < memProps.memoryTypeCount; ++i)
+    {
+        if (!(req.memoryTypeBits & (1u << i)) || (memProps.memoryTypes[i].propertyFlags & props) != props) continue;
+        mai.memoryTypeIndex = i;
+        result = vkAllocateMemory(device, &mai, nullptr, &memory);
+    }
+    return result;
+}
+
 VkShaderModule VkContext::createShaderModule(const uint32_t* code, size_t bytes) const
 {
     VkShaderModuleCreateInfo ci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
@@ -671,10 +685,10 @@ bool VkContext::createWindowResources()
         VK_CHECK(vkCreateImage(device, &dci2, nullptr, &depthImage));
         VkMemoryRequirements req;
         vkGetImageMemoryRequirements(device, depthImage, &req);
-        VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-        mai.allocationSize = req.size;
-        mai.memoryTypeIndex = findMemoryType(req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-        VK_CHECK(vkAllocateMemory(device, &mai, nullptr, &depthMemory));
+        if (allocateAnyMemory(req, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, depthMemory) != VK_SUCCESS)
+        {
+            VK_CHECK(allocateAnyMemory(req, 0, depthMemory));     // system memory: slower, but the window needs it
+        }
         VK_CHECK(vkBindImageMemory(device, depthImage, depthMemory, 0));
         VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
         vi.image = depthImage;
@@ -957,10 +971,12 @@ uint8_t* VkContext::batchStage(VkDeviceSize bytes, VkBuffer& buffer, VkDeviceSiz
         VK_CHECK(vkCreateBuffer(device, &bci, nullptr, &chunk.buffer));
         VkMemoryRequirements req;
         vkGetBufferMemoryRequirements(device, chunk.buffer, &req);
-        VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-        mai.allocationSize = req.size;
-        mai.memoryTypeIndex = findMemoryType(req.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-        VK_CHECK(vkAllocateMemory(device, &mai, nullptr, &chunk.memory));
+        if (allocateAnyMemory(req, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, chunk.memory) != VK_SUCCESS)
+        {
+            fprintf(stderr, "WARNING: upload buffer (%llu bytes) not allocated\n", (unsigned long long) req.size);
+            vkDestroyBuffer(device, chunk.buffer, nullptr);
+            return nullptr;
+        }
         VK_CHECK(vkBindBufferMemory(device, chunk.buffer, chunk.memory, 0));
         VK_CHECK(vkMapMemory(device, chunk.memory, 0, VK_WHOLE_SIZE, 0, (void**) &chunk.mapped));
         ++textureUploadAllocations;

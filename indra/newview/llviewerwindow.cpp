@@ -208,6 +208,7 @@
 
 #include "llnotifications.h"
 #include "llnotificationsutil.h"
+#include "llalphaaverage.h"
 #include "llnotificationmanager.h"
 
 #include "llfloaternotificationsconsole.h"
@@ -2311,7 +2312,9 @@ LLViewerWindow::LLViewerWindow(const Params& p)
 
     if (LLFeatureManager::getInstance()->isSafe()
         || (gSavedSettings.getS32("LastFeatureVersion") != LLFeatureManager::getInstance()->getVersion())
-        || (gSavedSettings.getString("LastGPUString") != LLFeatureManager::getInstance()->getGPUString())
+        // OpenGL gives the same card another name. A start on it after a Vulkan failure must not reset the graphics settings.
+        || (!getRenderBackendSelection().fallbackReason
+            && gSavedSettings.getString("LastGPUString") != LLFeatureManager::getInstance()->getGPUString())
         || (gSavedSettings.getBOOL("ProbeHardwareOnStartup")))
     {
         LLFeatureManager::getInstance()->applyRecommendedSettings();
@@ -6365,6 +6368,10 @@ void LLViewerWindow::resetSnapshotLoc() const
 
 bool LLViewerWindow::thumbnailSnapshot(LLImageRaw *raw, S32 preview_width, S32 preview_height, bool show_ui, bool show_hud, bool do_rebuild, bool no_post, LLSnapshotModel::ESnapshotLayerType type)
 {
+    if (type == LLSnapshotModel::SNAPSHOT_TYPE_AVATAR)
+    {
+        return avatarSnapshot(raw, preview_width, preview_height, no_post, 1);
+    }
     return rawSnapshot(raw, preview_width, preview_height, false, false, show_ui, show_hud, do_rebuild, no_post, gSavedSettings.getBOOL("RenderBalanceInSnapshot"), type);
 }
 
@@ -6374,6 +6381,10 @@ bool LLViewerWindow::thumbnailSnapshot(LLImageRaw *raw, S32 preview_width, S32 p
 bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_height,
     bool keep_window_aspect, bool is_texture, bool show_ui, bool show_hud, bool do_rebuild, bool no_post, bool show_balance, LLSnapshotModel::ESnapshotLayerType type, S32 max_size)
 {
+    if (type == LLSnapshotModel::SNAPSHOT_TYPE_AVATAR)
+    {
+        return avatarSnapshot(raw, image_width, image_height, no_post, LLAlphaAverage::MAX_SAMPLES);
+    }
     if (!isRenderBackendFrameActive()) return false;
     if (!raw)
     {
@@ -6762,6 +6773,143 @@ bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_hei
     setBalanceVisible(true);
 
     return ret;
+}
+
+bool LLViewerWindow::avatarSnapshot(LLImageRaw* raw, S32 image_width, S32 image_height, bool no_post, U32 samples)
+{
+    if (!raw || !isRenderBackendFrameActive()) return false;
+
+    auto refuse = [](const char* reason)
+    {
+        LL_WARNS("Snapshot") << "Avatar snapshot not taken: " << reason << LL_ENDL;
+        LLNotificationsUtil::add("AvatarSnapshotFailed", LLSD().with("REASON", LLTrans::getString(reason)));
+        return false;
+    };
+    if (!isVulkanRenderBackendActive() || !LLPipeline::sRenderDeferred || !gAvatarCutoutProgram.isComplete() || !gAvatarResolveProgram.isComplete())
+    {
+        return refuse("AvatarSnapshotVulkan");
+    }
+    if (RlvActions::hasBehaviour(RLV_BHVR_SETSPHERE) || RlvActions::hasBehaviour(RLV_BHVR_SETOVERLAY))
+    {
+        return refuse("AvatarSnapshotRestricted");
+    }
+    if (LLViewerCamera::getInstance()->cameraUnderWater())
+    {
+        return refuse("AvatarSnapshotUnderWater");
+    }
+    if (image_width <= 0 || image_height <= 0 || image_width > gGLManager.mGLMaxTextureSize || image_height > gGLManager.mGLMaxTextureSize ||
+        !LLMemory::tryToAlloc(NULL, (size_t)image_width * image_height * 16))
+    {
+        return refuse("AvatarSnapshotMemory");
+    }
+
+    setCursor(UI_CURSOR_WAIT);
+    gDisplaySwapBuffers = false;
+    gSnapshotNoPost = no_post;
+
+    const bool had_ui = gPipeline.hasRenderDebugFeatureMask(LLPipeline::RENDER_DEBUG_FEATURE_UI);
+    if (had_ui)
+    {
+        LLPipeline::toggleRenderDebugFeature(LLPipeline::RENDER_DEBUG_FEATURE_UI);
+    }
+    const bool had_huds = LLPipeline::sShowHUDAttachments;
+    LLPipeline::sShowHUDAttachments = false;
+    updateWorldViewRect(true);
+
+    // The buffers get the size of the picture, so nothing is scaled or drawn in tiles
+    const LLRect window_rect = getWorldViewRectRaw();
+    const S32 original_width = (S32)gPipeline.mRT->width;
+    const S32 original_height = (S32)gPipeline.mRT->height;
+    const F32 original_fov = LLViewerCamera::getInstance()->getView();
+    const U32 without_memory = getRenderBackendTargetsWithoutMemory();
+    LLPipeline::sSnapshotFullScale = true;
+    LLPipeline::sAvatarSnapshot = true;
+    pushSyncPipelines();    // a part whose pipeline is still being built would be missing
+
+    const char* failure = nullptr;
+    LLRenderTarget scratch_space;   // takes what is drawn after the 3D scene
+    if (scratch_space.allocate(image_width, image_height, GL_RGBA, true) && gPipeline.allocateScreenBuffer(image_width, image_height))
+    {
+        const F32 window_aspect = (F32)window_rect.getWidth() / (F32)window_rect.getHeight();
+        const F32 image_aspect = (F32)image_width / (F32)image_height;
+        if (image_aspect > window_aspect)
+        {
+            LLViewerCamera::getInstance()->setViewNoBroadcast(2.f * atanf(tanf(original_fov * 0.5f) * window_aspect / image_aspect));
+        }
+        mWorldViewRectRaw.set(0, image_height, image_width, 0);
+        LLViewerCamera::getInstance()->setViewHeightInPixels(image_height);
+        LLViewerCamera::getInstance()->setAspect(getWorldViewAspectRatio());
+        scratch_space.bindTarget();
+
+        // Eight places in the pixel, no two in the same row or column
+        static const F32 SHIFTS[LLAlphaAverage::MAX_SAMPLES][2] = {{1, -3}, {-1, 3}, {5, 1}, {-3, -5}, {-5, 5}, {-7, -1}, {3, 7}, {7, -7}};
+        std::vector<U8> pixels((size_t)image_width * image_height * 4);
+        LLAlphaAverage average((size_t)image_width * image_height);
+        for (U32 i = 0; i < samples && !failure; ++i)
+        {
+            LLAppViewer::instance()->pingMainloopTimeout("LLViewerWindow::avatarSnapshot");
+            LLPipeline::sAvatarSnapshotShift = samples > 1 ? LLVector2(SHIFTS[i][0] / 16.f, SHIFTS[i][1] / 16.f) : LLVector2();
+            gPipeline.mAvatarSnapshotCut = gPipeline.mAvatarSnapshotDone = false;
+            gDisplaySwapBuffers = false;
+            gDepthDirty = true;
+            display(false, 1.f, 0, true);
+            if (gPipeline.readAvatarSnapshot(image_width, image_height, pixels.data()))
+            {
+                average.add(pixels.data());
+            }
+            else
+            {
+                failure = isAgentAvatarValid() ? "AvatarSnapshotMemory" : "AvatarSnapshotNotVisible";
+            }
+        }
+        // Reading waited for the render thread, so its count is up to date
+        if (getRenderBackendTargetsWithoutMemory() != without_memory)
+        {
+            failure = "AvatarSnapshotMemory";
+        }
+        if (!failure)
+        {
+            LLImageDataLock lock(raw);
+            raw->resize(image_width, image_height, 4);
+            if (raw->isBufferInvalid())
+            {
+                failure = "AvatarSnapshotMemory";
+            }
+            else if (!average.finish(raw->getData()))
+            {
+                failure = "AvatarSnapshotNotVisible";
+            }
+        }
+        scratch_space.flush();
+    }
+    else
+    {
+        failure = "AvatarSnapshotMemory";
+    }
+    scratch_space.release();
+
+    popSyncPipelines();
+    LLPipeline::sAvatarSnapshot = false;
+    LLPipeline::sSnapshotFullScale = false;
+    gPipeline.releaseAvatarSnapshot();
+    gPipeline.allocateScreenBuffer(original_width, original_height);
+    mWorldViewRectRaw = window_rect;
+    LLViewerCamera::getInstance()->setViewNoBroadcast(original_fov);
+    LLViewerCamera::getInstance()->setViewHeightInPixels(mWorldViewRectRaw.getHeight());
+    LLViewerCamera::getInstance()->setAspect(getWorldViewAspectRatio());
+
+    LLPipeline::sShowHUDAttachments = had_huds;
+    // rawSnapshot leaves the UI on as well
+    if (!gPipeline.hasRenderDebugFeatureMask(LLPipeline::RENDER_DEBUG_FEATURE_UI))
+    {
+        LLPipeline::toggleRenderDebugFeature(LLPipeline::RENDER_DEBUG_FEATURE_UI);
+    }
+    gSnapshotNoPost = false;
+    gDisplaySwapBuffers = false;
+    gDepthDirty = true;
+    setCursor(UI_CURSOR_ARROW);
+
+    return failure ? refuse(failure) : true;
 }
 
 bool LLViewerWindow::simpleSnapshot(LLImageRaw* raw, S32 image_width, S32 image_height, const int num_render_passes)

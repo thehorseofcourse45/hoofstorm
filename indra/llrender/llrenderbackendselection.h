@@ -37,8 +37,10 @@ struct LLRenderBackendSelection
 LLRenderBackendSelection chooseRenderBackend(const char* request, bool vulkanRuntimeBuilt);
 // Immutable for the process, including across GL context recreation. No API objects are created here.
 const LLRenderBackendSelection& getRenderBackendSelection();
-// File the viewer writes when the Vulkan renderer dies (abort or uncaught exception). While it exists an unset
-// FS_RENDER_BACKEND selects OpenGL; FS_RENDER_BACKEND=vulkan deletes it and tries Vulkan again.
+// File the viewer writes when the Vulkan renderer dies (abort or uncaught exception). If it is there and FS_RENDER_BACKEND is unset,
+// this start uses OpenGL and deletes it, so the next one tries Vulkan again: another program may have taken all graphics memory.
+// It stays, and OpenGL with it, if it begins with RENDER_BACKEND_FAILED_AT_START. FS_RENDER_BACKEND=vulkan always deletes it.
+constexpr const char* RENDER_BACKEND_FAILED_AT_START = "At the start: ";
 const char* getRenderBackendFailureMarkerPath();
 
 #endif

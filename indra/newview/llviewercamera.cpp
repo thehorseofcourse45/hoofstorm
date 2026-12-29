@@ -387,6 +387,10 @@ void LLViewerCamera::setPerspective(bool for_selection,
     {
         proj_mat = gPipeline.getFsr2JitterMatrix() * proj_mat;
     }
+    else if (!for_selection && LLPipeline::sAvatarSnapshot)
+    {
+        proj_mat = glm::translate(glm::vec3(LLPipeline::sAvatarSnapshotShift.mV[VX] * 2.f / width, LLPipeline::sAvatarSnapshotShift.mV[VY] * 2.f / height, 0.f)) * proj_mat;
+    }
 
     gGL.loadMatrix(glm::value_ptr(proj_mat));
 

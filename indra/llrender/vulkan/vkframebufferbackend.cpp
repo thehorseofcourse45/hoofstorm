@@ -96,6 +96,7 @@ void VulkanFramebufferBackend::attach(U32 framebuffer, U32 attachment, U32 targe
     endRendering();
     if (mCtx->textures) ++mCtx->textures->stateGeneration;
     f.cachedGen = 0;
+    if (!hasStorage(a)) ++mWithoutMemory;
     if (texture && hasStorage(a)) imageOf(a);     // a render target that ran out of memory attaches anyway; drawing to it is skipped
     *slot = a;
 }
@@ -116,7 +117,7 @@ void VulkanFramebufferBackend::ensureDrawCache(Framebuffer& f)
         bool gotExtent = false;
         for (U32 i = 0; i < 4; ++i)
         {
-            if (!f.color[i].texture) continue;
+            if (!f.color[i].texture || !hasStorage(f.color[i])) continue;     // one that is not drawn to may be missing
             if (i < f.drawCount || !gotExtent)
             {
                 Image img = imageOf(f.color[i]);
@@ -214,12 +215,22 @@ VulkanFramebufferBackend::Image VulkanFramebufferBackend::readImage(bool depth)
     if (!image.image) fail("read buffer has no attachment");
     return image;
 }
+bool VulkanFramebufferBackend::readable(bool depth)
+{
+    if (!mRead) return true;
+    const auto& f = (mRead == mDraw && mDrawPtr) ? *mDrawPtr : object(mRead);
+    if (depth) return hasStorage(f.depth);
+    return f.readBuffer < COLOR0 || f.readBuffer >= COLOR0 + 4 || hasStorage(f.color[f.readBuffer - COLOR0]);
+}
 U32 VulkanFramebufferBackend::checkStatus()
 {
     if (!mDraw || !drawable()) return COMPLETE;
     const auto& f = mDrawPtr ? *mDrawPtr : object(mDraw);
     VkExtent2D size{};
     bool any = false;
+    // An image that got no memory is not a mistake of the caller. A target often has only some of its images then.
+    for (U32 i = 0; i <= 4; ++i)
+        if (!hasStorage(i == 4 ? f.depth : f.color[i])) return COMPLETE;
     for (U32 i = 0; i <= 4; ++i)
     {
         Image image = imageOf(i == 4 ? f.depth : f.color[i]);
@@ -296,8 +307,14 @@ VkExtent2D VulkanFramebufferBackend::extent()
     auto& f = mDrawPtr ? *mDrawPtr : object(mDraw);
     ensureDrawCache(f);
     if (f.cachedExtent.width) return f.cachedExtent;
-    for (const auto& a : f.color) if (a.texture) return imageOf(a).extent;
-    if (f.depth.texture) return imageOf(f.depth).extent;
+    bool missing = !hasStorage(f.depth);
+    for (const auto& a : f.color)
+    {
+        if (!hasStorage(a)) missing = true;
+        else if (a.texture) return imageOf(a).extent;
+    }
+    if (f.depth.texture && hasStorage(f.depth)) return imageOf(f.depth).extent;
+    if (missing) return {};
     fail("framebuffer has no attachments");
 }
 void VulkanFramebufferBackend::transition(const Image& image, VkImageLayout layout)
@@ -473,7 +490,7 @@ void VulkanFramebufferBackend::readPixels(S32 x, S32 y, S32 width, S32 height, U
 {
     if (!data || width < 0 || height < 0) fail("invalid readPixels arguments");
     if (!width || !height) return;
-    if (!ensureFrame())     // minimized: no image to read
+    if (!ensureFrame() || !readable(format == glc::DEPTH_COMPONENT))     // minimized or out of memory: no image to read
     {
         memset(data, 0, VulkanTextureBackend::sourceBytes(format, type, width, height, 1, 0));
         return;
@@ -538,6 +555,7 @@ void VulkanFramebufferBackend::copyToTexture(U32 target, S32 level, S32 xoffset,
         fail("invalid copy destination");
     if (target >= glc::TEXTURE_CUBE_MAP_POSITIVE_X && target <= glc::TEXTURE_CUBE_MAP_NEGATIVE_Z)
         layer = target - glc::TEXTURE_CUBE_MAP_POSITIVE_X;
+    if (!readable(t->info.kind == VulkanTextureBackend::Kind::D32)) return;     // the same for the source
     Image src = readImage(t->info.kind == VulkanTextureBackend::Kind::D32);
     U32 w = std::max(1u, t->width >> level), h = std::max(1u, t->height >> level);
     if (x < 0 || y < 0 || xoffset < 0 || yoffset < 0 || width < 0 || height < 0 ||

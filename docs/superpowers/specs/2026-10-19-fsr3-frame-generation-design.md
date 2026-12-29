@@ -1,88 +1,76 @@
 # FSR 3 frame generation (Vulkan)
 
-Date: 2026-10-19. Branch: vulkan-framebuffer. Status: draft for review, **gated**.
-Depends on: `2026-10-19-fsr-temporal-upscaler-design.md` (must be built and verified in-world first).
+Date: 2026-10-19, rewritten 2026-12-28. Status: approved 2026-12-28. Steps 1 and 2 can each end the project. Nothing is built.
 
 ## Goal
 
-Raise the displayed frame rate by inserting an interpolated frame between each pair of rendered frames, on the Vulkan renderer, when the GPU is the limit.
+Show one computed frame between every two drawn frames, so motion looks smoother: for example 36 drawn and 72 shown.
 
-This spec is deliberately shorter and less final than the upscaler spec. It fixes the interfaces and the order of work, and it starts with a spike that can end the project.
+## What changed since the first draft
 
-## Decisions already made
+| First draft | Now | Source |
+| --- | --- | --- |
+| Cannot help when the main thread is the limit; show a warning | **Wrong.** The computed frame needs almost only GPU time. In the measured busy place the GPU has about 11 of 28 ms free | measurement in `doc/vulkan/crowd-fps-design.md` |
+| Needs the upscaler | Not since FSR 3.1: a "prepare" step replaces it. The user runs without the upscaler | AMD, combined integration guide |
+| Extra queues: unknown | Answered: the RX 6700 XT offers 8 graphics and 4 compute queues, all able to present | `vulkaninfo`, 2026-12-28 |
+| Present mode: decided later | The user's card offers FIFO and IMMEDIATE, no MAILBOX | `vulkaninfo` |
+| SDK 1.1.4 is the last one with Vulkan | Outdated: AMD's SDK 2.4 supports Vulkan again, with the older, non-learning method for cards like the RX 6700 XT. It comes as ready-made, signed DLLs instead of source | [AMD FSR Frame Generation](https://gpuopen.com/amd-fsr-framegeneration/) |
+| No rule for the frame rate | At least 60 drawn FPS recommended, below 30 avoided. Drawn frames must stay a little below half the refresh rate: under 72 at 144 Hz | AMD, GPUOpen |
 
-- Vulkan only. Frame generation needs queue and swapchain control that OpenGL cannot give.
-- AMD FidelityFX SDK **v1.1.4** (last release with a Vulkan backend and the Vulkan frame-interpolation swapchain; MIT). Frame interpolation and optical flow sources are vendored under `indra/llrender/vulkan/ffx/` when this work starts.
-- UI handling v1: **HUD-less color** texture (scene before the UI). AMD detects UI and composes it. Minor artifacts on semi-transparent UI are accepted. The present-callback option (UI drawn at present rate) is a later phase.
-- Depends on the upscaler: motion vectors and depth come from it. Frame generation therefore requires the temporal upscaler to be active. (AMD allows frame generation without an upscaler; this project does not.)
+## The honest limits
 
-## What the viewer lacks today
+- **The recommended range is very small here: about 60 to 65 drawn FPS.** AMD advises against less than 60, and on a 144 Hz screen it has to stop a little below 72.
+- **Busy places will not reach that range.** The measured one runs at 36 FPS, the crowd project aims for about 42, and the GPU alone allows about 58 there. Frame generation would run at 30-60 drawn FPS, where AMD says errors are easier to see. It works there, but whether it looks good enough is a matter of taste. That is why the user tries the effect before any code is written.
+- Above 72 drawn FPS it is useless on a 144 Hz screen and has to switch itself off.
+- Input feels slower. A drawn frame is held back while the computed one is shown.
+- It does not make the viewer faster. Turning the camera looks smoother but does not react sooner.
+- Errors to expect: halos around moving avatars, see-through hair (it has no motion data of its own here, only the camera's), particles, half-transparent windows.
 
-- **Queues:** `VkContext` has one `VkQueue queue` ([vkcontext.h:68](../../../indra/llrender/vulkan/vkcontext.h)) for graphics and present. The SDK's Vulkan swapchain wants four: game, async compute, present, image acquire.
-- **Swapchain:** created at `vkcontext.cpp` ~508, acquired at ~666, presented at ~748. Frame generation replaces these with AMD's proxy swapchain.
-- **Frame counter:** AMD requires the frame ID to increase by exactly 1 every presented frame, or its logic resets. The viewer's render thread submits frames, so the counter has one owner: the render thread.
-- **Thread safety:** AMD states the frame-generation and swapchain contexts are not thread safe, and present must not run during prepare or destroy. All calls go through one mutex-guarded entry point.
+## Step 1: try the effect without code
 
-## Phase 0: feasibility spike (decides whether this spec continues)
+AMD's driver has its own version, Fluid Motion Frames. According to AMD it supports Vulkan, but on RX 6000 cards only in exclusive fullscreen, with VSync off (from a search summary; AMD's page could not be opened to check).
 
-Throwaway code, labelled as such, on a branch or behind a build flag. Answers three questions:
+The user switches Hoofstorm to fullscreen, switches Fluid Motion Frames on in AMD's software and walks around a busy place. AMD's overlay shows whether it is active.
 
-1. Can the device be created with extra queues (async compute, present, acquire) on the user's GPU, and what does it do when the driver offers fewer?
-2. Does AMD's proxy swapchain replace ours and present a test pattern at the window size without validation errors?
-3. Does an interpolated frame appear (visible alternate frames) and what is the displayed frame pacing from the existing pacing log?
+- Active, and the user likes it: go on with step 2. Our version should look better, because it knows how things move.
+- Active, and the user does not like it at 30-45 drawn FPS: the project ends here.
+- Not active: this says nothing. Our Vulkan code never asks for exclusive fullscreen, so the driver may not accept it. Then the user decides whether step 2 is worth it.
 
-Exit criteria: all three answered in a short findings note. If any is a hard no, this spec stops there and the note says why. Nothing from the spike is kept unless a follow-up request says so.
+## Step 2: trial
 
-## If the spike passes
+Throwaway code on its own branch, behind an environment variable. About these questions:
 
-### Device and queues
+1. Can the device be created with four queues, and do all existing suites still pass?
+2. Does AMD's replacement swapchain show our frames without Vulkan validation errors, also after resizing, minimizing and switching VSync?
+3. Does it survive the programs that hook into the viewer on this PC (RivaTuner, Bandicam, OBS)?
+4. How much GPU time and memory does it take at 1920 x 1017? AMD's table says about 130 MB for native resolution, measured with DirectX on another card.
+5. Is the time between shown frames even?
+6. **Does the user like it**, at about 36 and at about 60 drawn FPS?
 
-Request the extra queues at device creation when available. Fallback: **synchronous mode** (`allowAsyncWorkloads = false`), where optical flow and interpolation run on the game queue and use less memory. Async mode is an option only after profiling; AMD advises profiling first.
+Any clear no ends the project, with a short note of the findings. Question 6 decides on its own.
 
-### Swapchain provider seam
+The trial starts by choosing between two AMD packages: SDK 1.1.4 (source, MIT licence, same version as the upscaler files already in the project) and SDK 2.4 (signed DLLs, maintained). To check for 2.4: whether its licence allows shipping the DLLs in our release, and whether it works next to our 1.1.4 upscaler. AMD warns that programs which hook into the swapchain can disturb the timing, so question 3 matters. The user is asked again before either one is downloaded.
 
-One seam in `VkContext`: swapchain create, acquire, present and destroy go through a provider that is either the existing code or AMD's proxy. Toggling frame generation uses AMD's **passthrough** mode, not swapchain recreation, so there is no hitch. Teardown order follows AMD's: disable, clear the HUD-less color, destroy contexts, release the proxy, recreate the normal swapchain.
+## Step 3: if the trial passes
 
-### Per-frame flow
+- **Swapchain:** creating, acquiring, presenting and destroying in `VkContext` go through one place that uses either our code or AMD's. AMD's swapchain can stay in place while the feature is off; it then costs one extra copy per frame. Whether that is acceptable or a restart is better is decided from the trial.
+- **Motion data:** `generateFsr2Motion` and `renderFsr2AvatarVelocity` run only with the upscaler today. They have to run without it, and without its camera jitter.
+- **Interface:** AMD gets the picture without the interface as well and finds the interface by comparing (the "HUD-less" way). It is the smallest change, with small errors on half-transparent windows. If those disturb, the interface is drawn into its own image.
+- **Synchronous first.** The variant on the compute queue needs double images and is only worth it if measured.
+- **Threads:** all calls come from the render thread. The frame number goes up by exactly 1 for each presented frame.
+- **History is dropped** on teleport, camera jump, resize, snapshots and when the feature is switched on.
+- **Switches itself** off above 90% of half the refresh rate and below 30 drawn FPS, with some delay so it does not flicker on and off.
+- **Setting:** `RenderFSR3FrameGen`, off by default, one checkbox next to the upscaler with a tooltip about input delay. Greyed out on OpenGL and where the queues are missing.
+- **When something fails:** the setting is unticked, one log line, back to the normal swapchain.
+- The FPS display shows drawn and shown frames separately, so the numbers stay honest.
 
-1. Upscaler finishes (spec A).
-2. Copy the scene before UI into the HUD-less color target (double-buffered when async, because it must persist until interpolation completes).
-3. Frame generation prepare dispatch (frame ID matches configure).
-4. Configure with the frame ID, HUD-less color, and reset flag.
-5. Present through the proxy swapchain.
+## Tests
 
-### Rules
-
-- Reset on: teleport, camera cut, resize, mode toggle, present-mode change.
-- Allowed present modes are decided after the spike; the SDK page the author read did not state a vsync rule. Until then, FIFO only.
-- Latency: one extra frame. Accepted for a virtual-world viewer and documented in the tooltip.
-- Only enabled while GPU time dominates CPU time: when measured GPU frame time is well under CPU frame time (the frame-pacing log already records both), the setting shows a warning because the generated frames cannot help a CPU-bound viewer. The threshold is set in review.
-
-### Settings and UI
-
-`RenderFSR3FrameGen` (bool, default false), enabled only when the temporal upscaler is on, the renderer is Vulkan, and the spike's capability checks passed. One checkbox in the Upscaling tab with a latency tooltip.
-
-### Fallbacks
-
-Chain: **frame generation → upscaler only.** Any create, configure or present error unticks the setting, logs one warning, and the swapchain returns to the normal provider.
-
-## Testing (high level; detailed when the plan is written)
-
-- Dual-queue device creation test with a forced "fewer queues" hook.
-- Headless proxy-swapchain test (validation on) if the SDK allows a headless context; otherwise a windowed test the user runs.
-- Frame-pacing check from the existing pacing log (present timings, fence waits).
-- Regression: all existing Vulkan tests with frame generation off.
-- In-world, user-run: UI artifacts on semi-transparent panels, teleport and resize, 40 minutes of VRAM stability, and a before and after frame-rate comparison.
-
-## Risks
-
-1. The spike may fail on driver or queue support.
-2. Latency and CPU-bound scenes: frame generation can look worse than no frame generation.
-3. HUD-less UI composition artifacts.
-4. Frozen v1.1.4 SDK; the Vulkan swapchain had fixes in 1.1.2 and 1.1.4, so later bugs are ours.
-5. Memory: AMD's table shows about 120 MB (1080p performance) to about 970 MB (4K native AA) for the DX12 measurement; the Vulkan figure is measured in the spike and added to the VRAM log as an owner.
-6. Details not yet verified from AMD's docs: the required Vulkan extensions, the exact swapchain install steps in the Vulkan sample, and minimum frame-rate guidance. The spike reads the SDK's Vulkan sample for these.
+- Device with four queues and with a pretended single queue.
+- Swapchain test in a window with validation on: 300 frames, resize, VSync, on and off.
+- All suites with the feature off. Only `llvulkan_frame_pacing_test` may fail.
+- In-world, by the user: walking avatars, hair, particles, windows and chat, teleport, resize, 40 minutes for memory.
 
 ## Out of scope
 
-OpenGL; FSR 4 frame generation (ML, SDK v2.x only); UI present callback; HDR output; frame generation without the temporal upscaler.
+OpenGL, AMD's newer machine-learning version, HDR, more than one computed frame.

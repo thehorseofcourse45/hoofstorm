@@ -397,6 +397,7 @@ bool    LLPipeline::sReflectionRender = false;
 bool    LLPipeline::sDistortionRender = false;
 bool    LLPipeline::sImpostorRender = false;
 bool    LLPipeline::sImpostorRenderAlphaDepthPass = false;
+LLVOAvatar* LLPipeline::sOnlyAvatar = nullptr;
 bool    LLPipeline::sShowJellyDollAsImpostor = true;
 bool    LLPipeline::sUnderWaterRender = false;
 bool    LLPipeline::sTextureBindTest = false;
@@ -902,6 +903,8 @@ bool LLPipeline::fsrActive() const
 }
 
 bool LLPipeline::sSnapshotFullScale = false;
+bool LLPipeline::sAvatarSnapshot = false;
+LLVector2 LLPipeline::sAvatarSnapshotShift;
 
 bool LLPipeline::fsr2Selected()
 {
@@ -2290,6 +2293,7 @@ void LLPipeline::releaseScreenBuffers()
     mRT->screen.release();
     mRT->deferredScreen.release();
     mRT->deferredLight.release();
+    releaseAvatarSnapshot();
 
     mAuxillaryRT.screen.release();
     mAuxillaryRT.deferredScreen.release();
@@ -3558,6 +3562,12 @@ void LLPipeline::updateCull(LLCamera& camera, LLCullResult& result, bool hud_att
 
     sCull->clear();
 
+    static LLCachedControl<bool> parallel_cull(gSavedSettings, "FSParallelCull", false);
+    static LLCachedControl<bool> check_parallel_cull(gSavedSettings, "FSParallelCullCheck", false);
+    const bool parallel = parallel_cull && !hud_attachments;
+    static std::vector<LLSpatialPartition*> partitions;
+    partitions.clear();
+
     for (LLWorld::region_list_t::const_iterator iter = LLWorld::getInstance()->getRegionList().begin();
             iter != LLWorld::getInstance()->getRegionList().end(); ++iter)
     {
@@ -3570,7 +3580,8 @@ void LLPipeline::updateCull(LLCamera& camera, LLCullResult& result, bool hud_att
             {
                 if (!hud_attachments ? LLViewerRegion::PARTITION_BRIDGE == i || hasRenderType(part->mDrawableType) : hasRenderType(part->mDrawableType))
                 {
-                    part->cull(camera);
+                    if (parallel) partitions.push_back(part);
+                    else part->cull(camera);
                 }
             }
         }
@@ -3583,6 +3594,10 @@ void LLPipeline::updateCull(LLCamera& camera, LLCullResult& result, bool hud_att
             //vo_part->cull(camera, sUseOcclusion > 0);
             vo_part->cull(camera, sUseOcclusion > 0 && !gAgent.getFSAreaSearchActive());
         }
+    }
+    if (parallel)
+    {
+        LLSpatialPartition::cullParallel(camera, partitions, *sCull, check_parallel_cull);
     }
 
     if (hasRenderType(LLPipeline::RENDER_TYPE_SKY) &&
@@ -3859,6 +3874,8 @@ void LLPipeline::clearRebuildDrawables()
 
 // postSort stage timing for the world camera (see postSort): 0 drawable rebuildGeom, 1 notifyLoadedMeshes, 2 priority rebuildGeom,
 // 3 render map, 4 delayed rebuildMesh, 5 alpha sort, 6 beacons and highlights, 7 LLVertexBuffer::flushBuffers.
+// Only with FS_STAGE_TIMING=1 in the environment: reading the clock for every group costs time itself.
+static const bool sStageTiming = getenv("FS_STAGE_TIMING") && *getenv("FS_STAGE_TIMING") != '0';
 static bool sPostSortTimed = false;
 static F64 sPostSortMs[8] = {};
 
@@ -4199,7 +4216,7 @@ void LLPipeline::stateSort(LLCamera& camera, LLCullResult &result)
     // Stage timing for the world camera, 300-frame averages in #FrameSpike#, to split the "to Display:Sky" phase.
     // Slot 0-3 are the sun shadow cascades (renderShadow), slot 4 the world camera.
     const S32 slot = gCubeSnapshot ? -1 : (sShadowRender ? sShadowCascade : (LLViewerCamera::sCurCameraID == LLViewerCamera::CAMERA_WORLD ? 4 : -1));
-    const bool timed = slot >= 0 && slot < 5;
+    const bool timed = sStageTiming && slot >= 0 && slot < 5;
     static F64 stage_ms_all[5][7] = {};
     static U32 stage_frames_all[5] = {}, rebuild_calls_all[5] = {};
     F64 (&stage_ms)[7] = stage_ms_all[timed ? slot : 0];
@@ -4696,7 +4713,7 @@ void LLPipeline::postSort(LLCamera &camera)
     assertInitialized();
     sVolumeSAFrame = 0.f; //ZK LBG
 
-    sPostSortTimed = LLViewerCamera::sCurCameraID == LLViewerCamera::CAMERA_WORLD && !gCubeSnapshot;
+    sPostSortTimed = sStageTiming && LLViewerCamera::sCurCameraID == LLViewerCamera::CAMERA_WORLD && !gCubeSnapshot;
     static U32 timed_frames = 0;
     LLTimer stage_timer;
     auto mark = [&](int i) { if (sPostSortTimed) sPostSortMs[i] += stage_timer.getElapsedTimeAndResetF64() * 1000.0; };
@@ -5467,6 +5484,19 @@ void LLPipeline::renderGeomPostDeferred(LLCamera& camera)
     done_atmospherics = done_atmospherics || low_detail_probe;
     done_water_haze   = done_water_haze || low_detail_probe;
 
+    // 1: the mask of the own avatar, 2: the own avatar on black (avatar-snapshot-design.md)
+    static LLCachedControl<S32> avatar_cutout_debug(gSavedSettings, "FSAvatarCutoutDebug", 0);
+    const bool main_scene = !gCubeSnapshot && !sImpostorRender && !sRenderingHUDs && mRT == &mMainRT;
+    const bool avatar_snapshot = sAvatarSnapshot && main_scene;
+    const S32 avatar_cutout = avatar_snapshot ? 0 : llclamp((S32)avatar_cutout_debug, 0, 2);
+    bool done_cutout = !main_scene || (!avatar_snapshot && avatar_cutout == 0);
+    LLCullResult* const world_cull = sCull;
+    if (!sAvatarSnapshot && avatar_cutout == 0 && mAvatarMask.isComplete())
+    {
+        mAvatarMask.release();
+    }
+    done_water_haze = done_water_haze || avatar_snapshot;   // no water, and nothing seen through it
+
 
     while ( iter1 != mPools.end() )
     {
@@ -5492,8 +5522,16 @@ void LLPipeline::renderGeomPostDeferred(LLCamera& camera)
             done_water_haze = true;
         }
 
+        if (cur_type >= LLDrawPool::POOL_ALPHA_POST_WATER && !done_cutout)
+        { // after the haze, which would add colour to the black background
+            const bool cut = cutOutAvatar(camera, avatar_cutout);
+            mAvatarSnapshotCut = cut && avatar_snapshot;
+            done_cutout = true;
+        }
+
         pool_set_t::iterator iter2 = iter1;
-        if (hasRenderType(poolp->getType()) && poolp->getNumPostDeferredPasses() > 0)
+        const bool skip = avatar_snapshot && (cur_type == LLDrawPool::POOL_ALPHA_PRE_WATER || cur_type == LLDrawPool::POOL_VOIDWATER || cur_type == LLDrawPool::POOL_WATER);
+        if (!skip && hasRenderType(poolp->getType()) && poolp->getNumPostDeferredPasses() > 0)
         {
             LL_PROFILE_ZONE_NAMED_CATEGORY_DRAWPOOL("deferred poolrender");
 
@@ -5539,6 +5577,8 @@ void LLPipeline::renderGeomPostDeferred(LLCamera& camera)
         stop_glerror();
     }
 
+    sCull = world_cull;
+
     gGLLastMatrix = NULL;
     gGL.matrixMode(LLRender::MM_MODELVIEW);
     gGL.loadMatrix(gGLModelView);
@@ -5546,10 +5586,16 @@ void LLPipeline::renderGeomPostDeferred(LLCamera& camera)
     if (!gCubeSnapshot)
     {
         // debug displays
-        renderHighlights();
+        if (!avatar_snapshot)
+        {
+            renderHighlights();
+        }
         mHighlightFaces.clear();
 
-        renderDebug();
+        if (!avatar_snapshot)
+        {
+            renderDebug();
+        }
     }
 
     if (gUseWireframe)
@@ -7234,6 +7280,13 @@ void LLPipeline::calcNearbyLights(LLCamera& camera)
     assertInitialized();
 
     if (LLPipeline::sReflectionRender || gCubeSnapshot || LLPipeline::sRenderingHUDs || LLApp::isExiting())
+    {
+        return;
+    }
+
+    // An avatar impostor is drawn from the same place as the world, so the world's list from the last frame fits
+    static LLCachedControl<bool> skip_redundant(gSavedSettings, "FSSkipRedundantWork", true);
+    if (sImpostorRender && skip_redundant)
     {
         return;
     }
@@ -10010,6 +10063,12 @@ void LLPipeline::renderFinalize()
     getFramebufferBackend().setClearColor(0, 0, 0, 0);
     setFsr2LodBias(0.f);    // never biased past the scene (endFsr2Frame already cleared it; kept for any other route here)
 
+    if (sAvatarSnapshot)
+    {
+        finishAvatarSnapshot();
+        return;
+    }
+
     // FSR 2 temporal upscaler: while its targets exist the post chain targets are display size. The upscale runs first, on the
     // lit linear HDR scene (mRT->screen, before tonemap); tonemap onward then reads the display-size mFSR2Map. A frame that
     // takes the plain path (no jittered scene, dispatch refused) tonemaps mRT->screen into the display-size targets instead.
@@ -11264,12 +11323,196 @@ void LLPipeline::renderBouncedLight()
     }
 }
 
+bool LLPipeline::cutOutAvatar(LLCamera& camera, S32 mode)
+{
+    if (!isVulkanRenderBackendActive() || !isAgentAvatarValid() || !gAvatarCutoutProgram.isComplete() || sUnderWaterRender || gUseWireframe)
+    {
+        return false;
+    }
+    LL_PROFILE_GPU_ZONE("cut out avatar");
+
+    // The own avatar's part of the draw lists that this frame already uses, in the same order
+    static LLCullResult result;
+    result.clear();
+    auto is_own = [](LLSpatialGroup* group)
+    {
+        if (group->isDead())
+        {
+            return false;
+        }
+        if (group->mAvatarp == gAgentAvatarp.get())
+        {
+            return true;
+        }
+        LLSpatialBridge* bridge = group->getSpatialPartition()->asBridge();
+        LLViewerObject* object = bridge && bridge->mDrawable ? bridge->mDrawable->getVObj().get() : nullptr;
+        return object && object->getAvatarAncestor() == gAgentAvatarp.get();
+    };
+    for (LLCullResult::sg_iterator i = sCull->beginVisibleGroups(); i != sCull->endVisibleGroups(); ++i)
+    {
+        if (is_own(*i))
+        {
+            result.pushVisibleGroup(*i);
+            for (auto& batches : (*i)->mDrawMap)
+            {
+                for (auto& info : batches.second)
+                {
+                    result.pushDrawInfo(batches.first, info);
+                }
+            }
+        }
+    }
+    for (LLCullResult::sg_iterator i = sCull->beginAlphaGroups(); i != sCull->endAlphaGroups(); ++i)
+    {
+        if (is_own(*i)) result.pushAlphaGroup(*i);
+    }
+    for (LLCullResult::sg_iterator i = sCull->beginRiggedAlphaGroups(); i != sCull->endRiggedAlphaGroups(); ++i)
+    {
+        if (is_own(*i)) result.pushRiggedAlphaGroup(*i);
+    }
+
+    // Same formats as mRT->deferredScreen, so the pipelines of the world pass are used again
+    const U32 width = mRT->screen.getWidth();
+    const U32 height = mRT->screen.getHeight();
+    if (!mAvatarMask.isComplete() || mAvatarMask.getWidth() != width || mAvatarMask.getHeight() != height)
+    {
+        mAvatarMask.release();
+        if (!mAvatarMask.allocate(width, height, GL_RGBA, true) || !addDeferredAttachments(mAvatarMask))
+        {
+            LL_WARNS_ONCE() << "No memory for the avatar mask" << LL_ENDL;
+            mAvatarMask.release();
+            return false;
+        }
+    }
+
+    // The solid parts alone, for their depth
+    sCull = &result;
+    sOnlyAvatar = gAgentAvatarp.get();
+    pushRenderTypeMask();
+    setAllRenderTypes();
+    clearRenderTypeMask(RENDER_TYPE_SKY, RENDER_TYPE_WL_SKY, RENDER_TYPE_TERRAIN, RENDER_TYPE_GRASS, RENDER_TYPE_TREE, RENDER_TYPE_VOIDWATER,
+        RENDER_TYPE_WATER, RENDER_TYPE_PASS_GRASS, RENDER_TYPE_HUD, RENDER_TYPE_PARTICLES, RENDER_TYPE_CLOUDS, RENDER_TYPE_HUD_PARTICLES,
+        END_RENDER_TYPES);
+
+    mAvatarMask.bindTarget();
+    getFramebufferBackend().setClearColor(0, 0, 0, 0);
+    gGL.setColorMask(true, true);
+    mAvatarMask.clear();
+    renderGeomDeferred(camera);
+    for (LLDrawPool* pool : mPools)
+    {
+        const U32 type = pool->getType();
+        if (type == LLDrawPool::POOL_FULLBRIGHT || type == LLDrawPool::POOL_BUMP || type == LLDrawPool::POOL_FULLBRIGHT_ALPHA_MASK)
+        {
+            gGLLastMatrix = NULL;
+            gGL.loadMatrix(gGLModelView);
+            for (S32 pass = 0; pass < pool->getNumPostDeferredPasses(); ++pass)
+            {
+                LLVertexBuffer::unbind();
+                pool->beginPostDeferredPass(pass);
+                pool->renderPostDeferred(pass);
+                pool->endPostDeferredPass(pass);
+            }
+        }
+    }
+    LLVertexBuffer::unbind();
+    mAvatarMask.flush();    // binds mRT->screen again
+
+    popRenderTypeMask();
+    sOnlyAvatar = nullptr;
+
+    {
+        LLGLDepthTest depth(GL_FALSE);
+        LLGLState blend(GL_BLEND, mode != 1);
+        static LLStaticHashedString sMode("avatar_cutout_mode");
+        gGL.setColorMask(true, true);
+        gGL.blendFunc(LLRender::BF_ZERO, LLRender::BF_SOURCE_COLOR, LLRender::BF_ONE, LLRender::BF_ZERO);
+        gAvatarCutoutProgram.bind();
+        gAvatarCutoutProgram.bindTexture(LLShaderMgr::DEFERRED_DIFFUSE, &mAvatarMask, true, LLTexUnit::TFO_POINT);
+        gAvatarCutoutProgram.bindTexture(LLShaderMgr::DEFERRED_DEPTH, &mRT->deferredScreen, true);  // see doAtmospherics
+        gAvatarCutoutProgram.uniform1i(sMode, mode);
+        mScreenTriangleVB->setBuffer();
+        mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+        gAvatarCutoutProgram.unbind();
+        gGL.setSceneBlendType(LLRender::BT_ALPHA);
+        gGL.setColorMask(true, false);
+    }
+
+    if (mode == 1)
+    {
+        result.clear();     // only the mask, no see-through parts over it
+    }
+    gGLLastMatrix = NULL;
+    gGL.loadMatrix(gGLModelView);
+    return true;
+}
+
+void LLPipeline::finishAvatarSnapshot()
+{
+    if (!mAvatarSnapshotCut || !gAvatarResolveProgram.isComplete())
+    {
+        return;
+    }
+    const U32 width = mRT->screen.getWidth();
+    const U32 height = mRT->screen.getHeight();
+    if (!mAvatarColor.isComplete() || mAvatarColor.getWidth() != width || mAvatarColor.getHeight() != height)
+    {
+        mAvatarColor.release();
+        if (!mAvatarColor.allocate(width, height, GL_RGBA16F))
+        {
+            mAvatarColor.release();
+            return;
+        }
+    }
+
+    // Before tone mapping, so an edge gets the colour of the hair and not of hair mixed with black
+    mAvatarColor.bindTarget();
+    gAvatarResolveProgram.bind();
+    gAvatarResolveProgram.bindTexture(LLShaderMgr::DEFERRED_DIFFUSE, &mRT->screen, false, LLTexUnit::TFO_POINT);
+    mScreenTriangleVB->setBuffer();
+    mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
+    gAvatarResolveProgram.unbind();
+    mAvatarColor.flush();
+
+    // The brightness measured in the last normal frame stays: measuring this mostly black one would make the avatar too bright
+    static LLCachedControl<bool> has_hdr(gSavedSettings, "RenderHDREnabled", true);
+    if (gGLManager.mGLVersion > 4.05f && has_hdr())
+    {
+        tonemap(&mAvatarColor, &mPostPingMap, true, LLTexUnit::TFO_POINT);
+    }
+    else
+    {
+        gammaCorrect(&mAvatarColor, &mPostPingMap, LLTexUnit::TFO_POINT);
+    }
+    LLVertexBuffer::unbind();
+    gGL.setSceneBlendType(LLRender::BT_ALPHA);
+    mAvatarSnapshotDone = true;
+}
+
+bool LLPipeline::readAvatarSnapshot(S32 width, S32 height, U8* rgba)
+{
+    if (!mAvatarSnapshotDone || (S32)mPostPingMap.getWidth() != width || (S32)mPostPingMap.getHeight() != height)
+    {
+        return false;
+    }
+    mPostPingMap.bindTarget();
+    getFramebufferBackend().readPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    mPostPingMap.flush();
+    return true;
+}
+
+void LLPipeline::releaseAvatarSnapshot()
+{
+    mAvatarMask.release();
+    mAvatarColor.release();
+}
+
 void LLPipeline::renderSunRays()
 {
     static LLCachedControl<bool> enabled(gSavedSettings, "FSSunRays", false);
     static LLCachedControl<F32> strength(gSavedSettings, "FSSunRaysStrength", 1.f);
     static LLCachedControl<S32> steps(gSavedSettings, "FSSunRaysSteps", 32);
-    if (!enabled || strength <= 0.f || gCubeSnapshot || sImpostorRender || gSnapshotNoPost || mRT != &mMainRT ||
+    if (!enabled || strength <= 0.f || sAvatarSnapshot || gCubeSnapshot || sImpostorRender || gSnapshotNoPost || mRT != &mMainRT ||
         RenderShadowDetail <= 0 || !mSunRays.isComplete() || !gSunRaysProgram.isComplete() || !gSunRaysCombineProgram.isComplete() ||
         LLViewerCamera::getInstance()->cameraUnderWater())
     {

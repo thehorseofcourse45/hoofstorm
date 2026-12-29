@@ -186,8 +186,11 @@ void LLDrawPoolFullbrightAlphaMask::renderPostDeferred(S32 pass)
     LL_PROFILE_ZONE_SCOPED_CATEGORY_DRAWPOOL; //LL_RECORD_BLOCK_TIME(FTM_RENDER_FULLBRIGHT);
 
     // render unrigged unlit GLTF
-    LL::GLTFSceneManager::instance().render(true, false, true);
-    LL::GLTFSceneManager::instance().render(true, true, true);
+    if (!LLPipeline::sOnlyAvatar)
+    {
+        LL::GLTFSceneManager::instance().render(true, false, true);
+        LL::GLTFSceneManager::instance().render(true, true, true);
+    }
 
     LLGLSLShader* shader = nullptr;
     if (LLPipeline::sRenderingHUDs)

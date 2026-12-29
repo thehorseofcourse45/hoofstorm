@@ -27,6 +27,7 @@
 #include "linden_common.h"
 #include "llrenderbackend.h"
 #include "llerrorcontrol.h"
+#include "indra_constants.h"
 #include "llrenderbackendselection.h"
 #include <csignal>
 #include <io.h>
@@ -362,8 +363,8 @@ bool activateVulkanRenderBackend(void* instance, void* window, bool validation, 
     if (_fileno(stderr) < 0)
     {
         const char* appdata = std::getenv("APPDATA");
-        std::string path = std::string(appdata ? appdata : ".") + "/Firestorm_x64/logs/vulkan_fatal.log";
-        if (freopen(path.c_str(), "w", stderr)) LLError::stopLoggingToStderr();     // Firestorm.log already has the viewer log
+        std::string path = std::string(appdata ? appdata : ".") + "/" + APP_NAME + "_x64/logs/vulkan_fatal.log";
+        if (freopen(path.c_str(), "w", stderr)) LLError::stopLoggingToStderr();     // the log file already has the viewer log
     }
     try
     {
@@ -449,12 +450,18 @@ namespace
 char sMarkerPath[MAX_PATH] = {};
 void (*sPrevAbort)(int) = SIG_DFL;
 std::terminate_handler sPrevTerminate = nullptr;
+ULONGLONG sMarkerInstalled = 0;
 
 void writeFailureMarker(const char* why)
 {
     HANDLE file = CreateFileA(sMarkerPath, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE) return;
     DWORD written = 0;
+    // Vulkan does not work here at all: do not try it again at every other start (see getRenderBackendFailureMarkerPath)
+    if (GetTickCount64() - sMarkerInstalled < 60000)
+    {
+        WriteFile(file, RENDER_BACKEND_FAILED_AT_START, (DWORD) strlen(RENDER_BACKEND_FAILED_AT_START), &written, nullptr);
+    }
     WriteFile(file, why, (DWORD) strlen(why), &written, nullptr);
     CloseHandle(file);
 }
@@ -478,6 +485,7 @@ void installRenderBackendFailureMarker()
 #ifdef LL_VULKAN_RUNTIME_AVAILABLE
     if (!sNative || sMarkerPath[0]) return;
     strncpy_s(sMarkerPath, getRenderBackendFailureMarkerPath(), _TRUNCATE);
+    sMarkerInstalled = GetTickCount64();
     sPrevAbort = signal(SIGABRT, onAbort);
     sPrevTerminate = std::set_terminate(onTerminate);
 #endif
@@ -893,6 +901,13 @@ void getRenderQuery32(std::uint32_t id, std::uint32_t parameter, std::uint32_t* 
     glGetQueryObjectuiv(id,parameter,value);
 }
 
+std::uint32_t getRenderBackendTargetsWithoutMemory()
+{
+#ifdef LL_VULKAN_RUNTIME_AVAILABLE
+    if (sNative) return sNative->framebuffers->targetsWithoutMemory();     // atomic: counted on the render thread when threaded
+#endif
+    return 0;
+}
 bool dispatchRenderBackendFsr2(const RenderBackendFsr2Params& params)
 {
 #ifdef LL_VULKAN_RUNTIME_AVAILABLE

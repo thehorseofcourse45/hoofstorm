@@ -616,7 +616,10 @@ void LLReflectionMapManager::updateRefreshInterval(bool realtime)
     static LLCachedControl<bool> idle_refresh(gSavedSettings, "FSProbeIdleRefresh", true);
     const bool can_idle = !(incomplete || env || moved || settling || realtime);
     idle += can_idle;
-    mRefreshInterval = (idle_refresh && can_idle) ? fsProbeIdleInterval((int) in_use, fps) : 2;
+    static LLCachedControl<bool> low_fps_refresh(gSavedSettings, "FSProbeLowFpsRefresh", true);
+    static bool low_fps = false;
+    low_fps = low_fps_refresh && fsProbeLowFps(low_fps, fps);
+    mRefreshInterval = fsProbeInterval(idle_refresh && can_idle, low_fps, (int) in_use, fps);
 
     if (++frames == 300)
     {

@@ -35,6 +35,7 @@ bool activateVulkanRenderBackend(void* instance, void* window, bool validation, 
 bool isVulkanRenderBackendActive();
 // Viewer only (tests must not call it): from now on an abort or uncaught exception writes the failure marker
 // (getRenderBackendFailureMarkerPath) so the next start without FS_RENDER_BACKEND uses OpenGL. No-op without Vulkan.
+// See there how long that lasts.
 void installRenderBackendFailureMarker();
 void setRenderBackendVsync(bool enable); // Vulkan presentation mode: FIFO when on, MAILBOX/IMMEDIATE when off
 bool beginRenderBackendFrame(const float clear[4]);
@@ -49,6 +50,8 @@ bool initializeVulkanCapabilities(LLGLManager& manager);
 void waitRenderBackendIdle();
 // Real device-local memory use and OS budget in MB (VK_EXT_memory_budget); false when not Vulkan or unsupported.
 bool getRenderBackendVRAMBudget(std::uint32_t& usedMB, std::uint32_t& budgetMB);
+// Grows when a render target is set up although an image of it got no memory. Drawing to it is skipped until it is built again.
+std::uint32_t getRenderBackendTargetsWithoutMemory();
 // Draws whose pipeline is still compiling are skipped unless a caller needs every draw (benchmarks): hold a scope around that work.
 void pushSyncPipelines();
 void popSyncPipelines();
