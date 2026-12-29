@@ -781,6 +781,13 @@ bool gFirestormSettingsImported = false;
 // Nothing may have opened a log or settings file yet.
 static void import_firestorm_settings()
 {
+#if LL_VELOPACK
+    // A portable install never shared Firestorm's folder. Saved logins and chat logs must not end up beside the program.
+    if (LLDir::isPortableInstall(gDirUtilp->getDirName(gDirUtilp->getExecutableDir())))
+    {
+        return;
+    }
+#endif
     auto folder = [](const std::string& parent, const std::string& name)
     {
         return parent.empty() ? std::filesystem::path() : std::filesystem::path(ll_convert<std::wstring>(gDirUtilp->add(parent, name)));

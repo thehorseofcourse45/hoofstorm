@@ -35,6 +35,8 @@ If `%APPDATA%\Hoofstorm_x64` does not exist and `%APPDATA%\Firestorm_x64` does:
 3. In the copied settings files, paths that point into the old folders are changed to the new ones, for every account. This matters: the sound cache location is often saved as a full path. Custom folders elsewhere, for example for chat logs, stay.
 4. After the start, one message says that the settings were copied and that the two viewers are separate from now on.
 
+A portable install (only in builds with `USE_VELOPACK`, which Hoofstorm does not use) imports nothing: it always had its own folder, and saved logins must not be copied beside the program.
+
 It happens before the viewer opens any log or settings file. It only reads from Firestorm's folder. If copying fails, for example because the disk is full, a Windows message offers two choices: close and try again at the next start, or start with default settings. Without that question the viewer would create the new folder and never import again.
 
 Saved logins: the file is encrypted for this computer, so the copy works. It means the saved passwords then exist in both folders, on the same Windows account as before.
