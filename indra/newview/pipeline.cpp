@@ -3562,6 +3562,12 @@ void LLPipeline::updateCull(LLCamera& camera, LLCullResult& result, bool hud_att
 
     sCull->clear();
 
+    static LLCachedControl<bool> parallel_cull(gSavedSettings, "FSParallelCull", false);
+    static LLCachedControl<bool> check_parallel_cull(gSavedSettings, "FSParallelCullCheck", false);
+    const bool parallel = parallel_cull && !hud_attachments;
+    static std::vector<LLSpatialPartition*> partitions;
+    partitions.clear();
+
     for (LLWorld::region_list_t::const_iterator iter = LLWorld::getInstance()->getRegionList().begin();
             iter != LLWorld::getInstance()->getRegionList().end(); ++iter)
     {
@@ -3574,7 +3580,8 @@ void LLPipeline::updateCull(LLCamera& camera, LLCullResult& result, bool hud_att
             {
                 if (!hud_attachments ? LLViewerRegion::PARTITION_BRIDGE == i || hasRenderType(part->mDrawableType) : hasRenderType(part->mDrawableType))
                 {
-                    part->cull(camera);
+                    if (parallel) partitions.push_back(part);
+                    else part->cull(camera);
                 }
             }
         }
@@ -3587,6 +3594,10 @@ void LLPipeline::updateCull(LLCamera& camera, LLCullResult& result, bool hud_att
             //vo_part->cull(camera, sUseOcclusion > 0);
             vo_part->cull(camera, sUseOcclusion > 0 && !gAgent.getFSAreaSearchActive());
         }
+    }
+    if (parallel)
+    {
+        LLSpatialPartition::cullParallel(camera, partitions, *sCull, check_parallel_cull);
     }
 
     if (hasRenderType(LLPipeline::RENDER_TYPE_SKY) &&

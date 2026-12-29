@@ -54,6 +54,8 @@
 #include "llvolumemgr.h"
 #include "llviewershadermgr.h"
 #include "llcontrolavatar.h"
+#include "fscullwalk.h"
+#include "fsparallelfor.h"
 
 #include "llvotree.h"
 // <FS:Beq> improved normals debug
@@ -1113,6 +1115,13 @@ public:
         }*/
         gPipeline.markNotCulled(group, *mCamera);
     }
+
+    // Walks a branch as traverse() would when it comes to it with this frustum result of the parent.
+    void traverseBranch(const OctreeNode* n, S32 res)
+    {
+        mRes = res;
+        traverse(n);
+    }
 };
 
 class LLOctreeCullNoFarClip : public LLOctreeCull
@@ -1492,6 +1501,107 @@ S32 LLSpatialPartition::cull(LLCamera &camera, bool do_occlusion)
     }
 
     return 0;
+}
+
+// Read-only part of LLOctreeCull::earlyFail
+static bool is_hidden(LLSpatialGroup* group)
+{
+    return !LLPipeline::sReflectionRender && LLPipeline::sUseOcclusion && group->isOcclusionState(LLSpatialGroup::OCCLUDED) &&
+        group->getOctreeNode() && group->getOctreeNode()->getParent();
+}
+
+// The camera number and the pipeline flags are globals. They do not change during the search: the main thread takes part in it.
+struct FSOctreeCullOps
+{
+    LLOctreeCull* mCuller;
+
+    static LLSpatialGroup* group(const OctreeNode* node) { return (LLSpatialGroup*)node->getListener(0); }
+    static U32 childCount(const OctreeNode* node) { return node->getChildCount(); }
+    static const OctreeNode* child(const OctreeNode* node, U32 i) { return node->getChild(i); }
+    static U32 elementCount(const OctreeNode* node) { return node->getElementCount(); }
+
+    static bool hidden(LLSpatialGroup* group) { return is_hidden(group); }
+    static bool pending(LLSpatialGroup* group)
+    {   // in any other state checkOcclusion() changes nothing
+        return !LLPipeline::sReflectionRender && LLPipeline::sUseOcclusion > 1 &&
+            group->isOcclusionState(LLSpatialGroup::QUERY_PENDING | LLSpatialGroup::DISCARD_QUERY);
+    }
+    static bool skipFrustum(LLSpatialGroup* group) { return group->hasState(LLSpatialGroup::SKIP_FRUSTUM_CHECK); }
+    S32 frustum(LLSpatialGroup* group) { return mCuller->frustumCheck(group); }
+    S32 frustumObjects(LLSpatialGroup* group) { return mCuller->frustumCheckObjects(group); }
+
+    bool earlyFail(LLSpatialGroup* group) { return mCuller->earlyFail(group); }
+    void process(LLSpatialGroup* group) { mCuller->processGroup(group); }
+    void walk(LLSpatialGroup* group, S32 res) { mCuller->traverseBranch(group->getOctreeNode(), res); }
+};
+
+// The serial walk without side effects, for comparing. It runs after the real one, when all occlusion results have been read.
+class LLOctreeCullReference : public LLOctreeCull
+{
+public:
+    LLOctreeCullReference(LLCamera* camera, LLOctreeCull& culler) : LLOctreeCull(camera), mCuller(culler) {}
+
+    bool earlyFail(LLViewerOctreeGroup* group) override { return is_hidden((LLSpatialGroup*)group); }
+    S32 frustumCheck(const LLViewerOctreeGroup* group) override { return mCuller.frustumCheck(group); }
+    S32 frustumCheckObjects(const LLViewerOctreeGroup* group) override { return mCuller.frustumCheckObjects(group); }
+    void processGroup(LLViewerOctreeGroup* group) override
+    {
+        if (!group->isEmpty()) mFound.push_back((LLSpatialGroup*)group); // as in markNotCulled()
+    }
+
+    LLOctreeCull& mCuller;
+    std::vector<LLSpatialGroup*> mFound;
+};
+
+//static
+void LLSpatialPartition::cullParallel(LLCamera& camera, const std::vector<LLSpatialPartition*>& partitions, LLCullResult& result, bool check)
+{
+    LL_PROFILE_ZONE_SCOPED_CATEGORY_SPATIAL;
+    // the same choice as in cull()
+    LLOctreeCullShadow shadow(&camera);
+    LLOctreeCullNoFarClip no_far_clip(&camera);
+    LLOctreeCull far_clip(&camera);
+    auto culler_for = [&](const LLSpatialPartition* part) -> LLOctreeCull&
+    {
+        if (LLPipeline::sShadowRender) return shadow;
+        if (part->mInfiniteFarClip || (!LLPipeline::sUseFarClip && !gCubeSnapshot)) return no_far_clip;
+        return far_clip;
+    };
+
+    static FSCullWalk<FSOctreeCullOps, OctreeNode, LLSpatialGroup> walk;
+    walk.clear();
+    for (LLSpatialPartition* part : partitions)
+    {
+        ((LLSpatialGroup*)part->mOctree->getListener(0))->rebound();
+        walk.add({ &culler_for(part) }, part->mOctree);
+    }
+    walk.run(FSParallelPool::get());
+
+    for (size_t i = 0; i < partitions.size(); ++i)
+    {
+        LLSpatialPartition* part = partitions[i];
+        const U32 before = part->mRenderByGroup ? result.getVisibleGroupsSize() : result.getDrawableGroupsSize();
+        walk.apply(i);
+        if (!check) continue;
+
+        LLOctreeCullReference reference(&camera, culler_for(part));
+        reference.traverse(part->mOctree);
+        LLSpatialGroup** begin = (part->mRenderByGroup ? result.beginVisibleGroups() : result.beginDrawableGroups()) + before;
+        LLSpatialGroup** end = part->mRenderByGroup ? result.endVisibleGroups() : result.endDrawableGroups();
+        static U32 compared = 0, different = 0;
+        static LLFrameTimer log_timer;
+        ++compared;
+        if (!std::equal(begin, end, reference.mFound.begin(), reference.mFound.end()) && ++different <= 10)
+        {
+            LL_WARNS("ParallelCull") << "Visible groups differ: " << (end - begin) << " instead of " << reference.mFound.size()
+                << ", partition " << part->mPartitionType << ", camera " << (S32)LLViewerCamera::sCurCameraID << LL_ENDL;
+        }
+        if (log_timer.getElapsedTimeF32() > 60.f)
+        {
+            log_timer.reset();
+            LL_INFOS("ParallelCull") << "Searches compared: " << compared << ", different: " << different << LL_ENDL;
+        }
+    }
 }
 
 void pushVerts(LLDrawInfo* params)

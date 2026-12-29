@@ -391,6 +391,8 @@ public:
     virtual void addGeometryCount(LLSpatialGroup* group, U32 &vertex_count, U32 &index_count);
 };
 
+class LLCullResult;
+
 class LLSpatialPartition: public LLViewerOctreePartition, public LLGeometryManager
 {
 public:
@@ -426,6 +428,9 @@ public:
     bool visibleObjectsInFrustum(LLCamera& camera);
     /*virtual*/ S32 cull(LLCamera &camera, bool do_occlusion=false); // Cull on arbitrary frustum
     S32 cull(LLCamera &camera, std::vector<LLDrawable *>* results, bool for_select); // Cull on arbitrary frustum
+    // cull(camera) for all these partitions, with the search on worker threads. The groups go into the current cull result, which must
+    // be result, in the same order. check: search again the old way and log differences.
+    static void cullParallel(LLCamera& camera, const std::vector<LLSpatialPartition*>& partitions, LLCullResult& result, bool check);
 
     bool isVisible(const LLVector3& v);
     bool isHUDPartition() ;

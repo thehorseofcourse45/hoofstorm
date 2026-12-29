@@ -1073,6 +1073,7 @@ set(viewer_HEADER_FILES
 	fsposestate.h
     fsposingmotion.h
     fsobjectlists.h
+    fscullwalk.h
     fsprobeschedule.h
     fsprimfeedauth.h
     fsradar.h
