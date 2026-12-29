@@ -9,7 +9,7 @@
 - Measured in a shop with about 6 other avatars and 5 to 6 animesh: main thread 28 ms and always busy, render thread about 20.5 ms, GPU 17 ms. Finding and sorting visible objects takes 8.3 ms, updating avatars 3.5 ms (without drawing what they wear). A real crowd is not measured yet.
 - New tool `tools/proftree.py`: prints the stacks saved by `mainprof.py` (`MAINPROF_OUT`) as a tree.
 - Built 2026-12-28 18:12 as 0.1.12.83790 (`BUILD_EXIT=0`, 0 errors) with the shader cache fix and the black box fix, installed as `Hoofstorm.exe` and `Hoofstorm.crowd1.exe` with `settings.xml` and `globalF.glsl`. Rollback: `Hoofstorm.avatarsnap.exe`. **Not run in-world yet.**
-- **Tests incomplete:** `llvulkan_query_test` and `viewer_vulkan_activation_test` (render thread on and off) could not open a Vulkan window: `vkGetPhysicalDeviceSurfaceCapabilitiesKHR` returned -13. `vulkaninfo` failed in the same call, also when started from Explorer and without layers, after working at 17:33, so it is the state of the driver. Run them again after a driver or PC restart. All others pass, except `llvulkan_frame_pacing_test` as before.
+- Suites as before: only `llvulkan_frame_pacing_test` fails. From about 18:12 the AMD driver refused every Vulkan window (`vkGetPhysicalDeviceSurfaceCapabilitiesKHR` returned -13, `vulkaninfo` failed too). At 20:42 it worked again without a PC restart, and `llvulkan_query_test` and `viewer_vulkan_activation_test` (render thread on and off) were repeated and pass. Cause unknown.
 
 ## Current status: running out of graphics memory, 2026-12-28
 
