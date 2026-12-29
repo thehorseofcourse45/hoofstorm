@@ -46,6 +46,13 @@ public:
         mJob = nullptr;
     }
 
+    // Runs fn(begin, end) for ranges of at most chunk items that together cover [0, total) once.
+    template<class F> void runChunks(size_t total, size_t chunk, F& fn)
+    {
+        auto task = [&](size_t i) { fn(i * chunk, std::min(total, (i + 1) * chunk)); };
+        run((total + chunk - 1) / chunk, task);
+    }
+
 private:
     struct Job
     {

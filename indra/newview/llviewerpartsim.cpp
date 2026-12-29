@@ -28,6 +28,7 @@
 
 #include "llviewerpartsim.h"
 
+#include "fsparallelfor.h"
 #include "llviewercontrol.h"
 
 #include "llagent.h"
@@ -268,29 +269,26 @@ bool LLViewerPartGroup::addPart(LLViewerPart* part, F32 desired_size)
 
     mParticles.push_back(part);
     part->mSkipOffset=mSkippedTime;
+    part->mExit = LLViewerPart::STAYS;
     ++LLViewerPartSim::sParticleCount; // <FS:Beq/> FIRE-34600 - bugsplat AVX2 particle count mismatch
     return true;
 }
 
 
-void LLViewerPartGroup::updateParticles(const F32 lastdt)
+void LLViewerPartGroup::moveParticles(const F32 lastdt, S32 begin, S32 end, bool callbacks)
 {
     F32 dt;
 
-    LLVector3 gravity(0.f, 0.f, GRAVITY);
-
-    LLViewerPartSim::checkParticleCount(static_cast<U32>(mParticles.size()));
-
     LLViewerCamera* camera = LLViewerCamera::getInstance();
     LLViewerRegion *regionp = getRegion();
-    // <FS:Beq> FIRE-34600 - Bugsplat AVX2 particle count mismatch    
-    // S32 end = (S32) mParticles.size();
-    bool changed = false;
-    // </FS:Beq>
-    for (S32 i = 0 ; i < (S32)mParticles.size();)
+    for (S32 i = begin; i < end; ++i)
     {
-        LLVector3 a(0.f, 0.f, 0.f);
         LLViewerPart* part = mParticles[i] ;
+        if ((part->mVPCallback != nullptr) != callbacks)
+        {
+            if (!callbacks) mHasCallbacks = true;
+            continue;
+        }
 
         dt = lastdt + mSkippedTime - part->mSkipOffset;
         part->mSkipOffset = 0.f;
@@ -402,6 +400,31 @@ void LLViewerPartGroup::updateParticles(const F32 lastdt)
         // Kill dead particles (either flagged dead, or too old)
         if ((part->mLastUpdateTime > part->mMaxAge) || (LLViewerPart::LL_PART_DEAD_MASK == part->mFlags))
         {
+            part->mExit = LLViewerPart::DIES;
+            mHasExits = true;
+        }
+        else if (!posInGroup(part->mPosAgent, calc_desired_size(camera, part->mPosAgent, part->mScale)))
+        {
+            part->mExit = LLViewerPart::LEAVES_GROUP;
+            mHasExits = true;
+        }
+    }
+}
+
+void LLViewerPartGroup::settleParticles()
+{
+    LLViewerPartSim::checkParticleCount(static_cast<U32>(mParticles.size()));
+
+    // <FS:Beq> FIRE-34600 - Bugsplat AVX2 particle count mismatch
+    // S32 end = (S32) mParticles.size();
+    bool changed = false;
+    // </FS:Beq>
+    const S32 first = mHasExits.exchange(false) ? 0 : (S32)mParticles.size();
+    for (S32 i = first; i < (S32)mParticles.size();)
+    {
+        LLViewerPart* part = mParticles[i] ;
+        if (part->mExit == LLViewerPart::DIES)
+        {
             // <FS:Beq> FIRE-34600 - Bugsplat AVX2 particle count mismatch
             // mParticles[i] = mParticles.back() ;
             // mParticles.pop_back() ;
@@ -412,29 +435,25 @@ void LLViewerPartGroup::updateParticles(const F32 lastdt)
             changed = true; 
             // </FS:Beq>
         }
+        else if (part->mExit == LLViewerPart::LEAVES_GROUP)
+        {
+            // Transfer particles between groups
+            // <FS:Beq> FIRE-34600 - Bugsplat AVX2 particle count mismatch
+            // LLViewerPartSim::getInstance()->put(part) ;
+            // mParticles[i] = mParticles.back() ;
+            // mParticles.pop_back() ;
+            vector_replace_with_last(mParticles, mParticles.begin() + i);
+            LLViewerPartSim::getInstance()->put(part) ;
+            // Note: put() uses addpart when succesful, this increase sParticleCount by 1
+            // even though it has stayed the same. If it is not succesful then we need to decrease by 1
+            // so a decrement here works for both cases.
+            --LLViewerPartSim::sParticleCount;
+            changed = true;
+            // </FS:Beq>
+        }
         else
         {
-            F32 desired_size = calc_desired_size(camera, part->mPosAgent, part->mScale);
-            if (!posInGroup(part->mPosAgent, desired_size))
-            {
-                // Transfer particles between groups
-                // <FS:Beq> FIRE-34600 - Bugsplat AVX2 particle count mismatch
-                // LLViewerPartSim::getInstance()->put(part) ;
-                // mParticles[i] = mParticles.back() ;
-                // mParticles.pop_back() ;                
-                vector_replace_with_last(mParticles, mParticles.begin() + i); 
-                LLViewerPartSim::getInstance()->put(part) ; 
-                // Note: put() uses addpart when succesful, this increase sParticleCount by 1
-                // even though it has stayed the same. If it is not succesful then we need to decrease by 1
-                // so a decrement here works for both cases.
-                --LLViewerPartSim::sParticleCount; 
-                changed = true;
-                // </FS:Beq>
-            }
-            else
-            {
-                i++ ;
-            }
+            i++ ;
         }
     }
 
@@ -805,10 +824,19 @@ void LLViewerPartSim::updateSimulation()
         num_updates++;
     }
 
+    // First every group moves its particles, then particles change groups. In one pass, a particle that went to a later group was moved
+    // twice in that frame.
+    struct MoveJob { LLViewerPartGroup* mGroup; F32 mTime; S32 mBegin, mEnd; };
+    static std::vector<MoveJob> jobs;
+    jobs.clear();
+    constexpr S32 PARTS_PER_JOB = 128;
+    S32 moving = 0;
+
     count = (S32) mViewerPartGroups.size();
     for (i = 0; i < count; i++)
     {
-        LLViewerObject* vobj = mViewerPartGroups[i]->mVOPartGroupp;
+        LLViewerPartGroup* groupp = mViewerPartGroups[i];
+        LLViewerObject* vobj = groupp->mVOPartGroupp;
 
         S32 visirate = 1;
         if (vobj && !vobj->isDead() && vobj->mDrawable && !vobj->mDrawable->isDead())
@@ -820,7 +848,8 @@ void LLViewerPartSim::updateSimulation()
             }
         }
 
-        if ((LLDrawable::getCurrentFrame()+mViewerPartGroups[i]->mID)%visirate == 0)
+        groupp->mMoved = (LLDrawable::getCurrentFrame()+groupp->mID)%visirate == 0;
+        if (groupp->mMoved)
         {
             // <FS:CR> FIRE-11593: Opensim "4096 Bug" Fix by Latif Khalifa
             // <vobj && !vobj->isDead())
@@ -828,21 +857,53 @@ void LLViewerPartSim::updateSimulation()
             {
                 gPipeline.markRebuild(vobj->mDrawable, LLDrawable::REBUILD_ALL);
             }
-            mViewerPartGroups[i]->updateParticles(dt * visirate);
-            mViewerPartGroups[i]->mSkippedTime=0.0f;
-            if (!mViewerPartGroups[i]->getCount())
+            const S32 parts = groupp->getCount();
+            for (S32 begin = 0; begin < parts; begin += PARTS_PER_JOB)
             {
-                delete mViewerPartGroups[i];
-                mViewerPartGroups.erase(mViewerPartGroups.begin() + i);
-                i--;
-                count--;
+                jobs.push_back({ groupp, dt * visirate, begin, llmin(begin + PARTS_PER_JOB, parts) });
             }
+            moving += parts;
         }
         else
         {
-            mViewerPartGroups[i]->mSkippedTime+=dt;
+            groupp->mSkippedTime+=dt;
         }
+    }
 
+    static LLCachedControl<bool> parallel_particles(gSavedSettings, "FSParallelParticles", true);
+    constexpr S32 MIN_PARALLEL_PARTS = 512; // waking the workers costs more than moving fewer
+    auto move = [](size_t j) { const MoveJob& job = jobs[j]; job.mGroup->moveParticles(job.mTime, job.mBegin, job.mEnd, false); };
+    if (parallel_particles && moving >= MIN_PARALLEL_PARTS)
+    {
+        FSParallelPool::get().run(jobs.size(), move);
+    }
+    else
+    {
+        for (size_t j = 0; j < jobs.size(); ++j) move(j);
+    }
+    for (const MoveJob& job : jobs)
+    {
+        if (job.mGroup->mHasCallbacks) job.mGroup->moveParticles(job.mTime, job.mBegin, job.mEnd, true);
+    }
+    // Before any particle changes groups: addPart() stores the skipped time of the new group.
+    for (LLViewerPartGroup* groupp : mViewerPartGroups)
+    {
+        groupp->mHasCallbacks = false;
+        if (groupp->mMoved) groupp->mSkippedTime = 0.0f;
+    }
+
+    for (i = 0; i < count; i++) // groups that settling adds come after count and have not moved
+    {
+        if (!mViewerPartGroups[i]->mMoved) continue;
+
+        mViewerPartGroups[i]->settleParticles();
+        if (!mViewerPartGroups[i]->getCount())
+        {
+            delete mViewerPartGroups[i];
+            mViewerPartGroups.erase(mViewerPartGroups.begin() + i);
+            i--;
+            count--;
+        }
     }
     if (LLDrawable::getCurrentFrame()%16==0)
     {

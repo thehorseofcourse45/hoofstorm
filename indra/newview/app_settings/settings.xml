@@ -360,6 +360,17 @@
     <real>0.0</real>
   </map>
 
+  <key>FSParallelParticles</key>
+  <map>
+    <key>Comment</key>
+    <string>Move particles and write their corners on worker threads when there are many. Turn off if particles flicker or jump.</string>
+    <key>Persist</key>
+    <integer>1</integer>
+    <key>Type</key>
+    <string>Boolean</string>
+    <key>Value</key>
+    <integer>1</integer>
+  </map>
   <key>FSParallelAvatarMotion</key>
   <map>
     <key>Comment</key>

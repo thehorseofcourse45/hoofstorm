@@ -34,11 +34,13 @@
 #include "message.h"
 #include "v2math.h"
 
+#include "fsparallelfor.h"
 #include "llagentcamera.h"
 #include "lldrawable.h"
 #include "llface.h"
 #include "llsky.h"
 #include "llviewercamera.h"
+#include "llviewercontrol.h"
 #include "llviewerpartsim.h"
 #include "llviewerregion.h"
 #include "pipeline.h"
@@ -816,6 +818,44 @@ void LLParticlePartition::getGeometry(LLSpatialGroup* group)
     buffer->getColorStrider(colorsp);
     buffer->getEmissiveStrider(emissivep);
 
+    // Each particle writes only its own four corners, so ranges can run on worker threads. The draw list below needs the order.
+    static std::vector<U8> glows;
+    glows.resize(mFaceList.size());
+    auto write_corners = [&](size_t begin, size_t end)
+    {
+        for (size_t i = begin; i < end; ++i)
+        {
+            LLFace* facep = mFaceList[i];
+            LLAlphaObject* object = (LLAlphaObject*) facep->getViewerObject();
+            const S32 first = (S32)i * 4;
+
+            LLStrider<LLVector4a> cur_vert = verticesp + first;
+            LLStrider<LLVector3> cur_norm = normalsp + first;
+            LLStrider<LLColor4U> cur_col = colorsp + first;
+            LLStrider<LLColor4U> cur_glow = emissivep + first;
+
+            // not actually used
+            LLStrider<LLVector2> cur_tc;
+            LLStrider<U16> cur_idx;
+
+            LLColor4U* start_glow = cur_glow.get();
+
+            object->getGeometry(facep->getTEOffset(), cur_vert, cur_norm, cur_tc, cur_col, cur_glow, cur_idx);
+
+            glows[i] = cur_glow.get() != start_glow;
+        }
+    };
+    static LLCachedControl<bool> parallel_particles(gSavedSettings, "FSParallelParticles", true);
+    constexpr size_t MIN_PARALLEL_FACES = 1024; // waking the workers costs more than writing fewer
+    if (parallel_particles && mFaceList.size() >= MIN_PARALLEL_FACES)
+    {
+        FSParallelPool::get().runChunks(mFaceList.size(), 128, write_corners);
+    }
+    else
+    {
+        write_corners(0, mFaceList.size());
+    }
+
     S32 geom_idx = 0;
     S32 indices_idx = 0;
 
@@ -825,33 +865,13 @@ void LLParticlePartition::getGeometry(LLSpatialGroup* group)
     {
         LLFace* facep = *i;
         LLAlphaObject* object = (LLAlphaObject*) facep->getViewerObject();
+        const bool has_glow = glows[i - mFaceList.begin()];
 
         facep->setGeomIndex(geom_idx);
         facep->setIndicesIndex(indices_idx);
 
-        LLStrider<LLVector4a> cur_vert = verticesp + geom_idx;
-        LLStrider<LLVector3> cur_norm = normalsp + geom_idx;
-        LLStrider<LLColor4U> cur_col = colorsp + geom_idx;
-        LLStrider<LLColor4U> cur_glow = emissivep + geom_idx;
-
-        // not actually used
-        LLStrider<LLVector2> cur_tc;
-        LLStrider<U16> cur_idx;
-
-
         geom_idx += 4;
         indices_idx += 6;
-
-        LLColor4U* start_glow = cur_glow.get();
-
-        object->getGeometry(facep->getTEOffset(), cur_vert, cur_norm, cur_tc, cur_col, cur_glow, cur_idx);
-
-        bool has_glow = false;
-
-        if (cur_glow.get() != start_glow)
-        {
-            has_glow = true;
-        }
 
         llassert(facep->getGeomCount() == 4);
         llassert(facep->getIndicesCount() == 6);
