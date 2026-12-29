@@ -1,6 +1,6 @@
 # Design: more FPS in busy places
 
-Status: approved 2026-12-28. Steps 1 and 2 are built, not tried in-world. Steps 3 and 4 were written on the user's word before step 0, and are built. First short in-world check of step 4: no differences. Step 0 waits for the user.
+Status: approved 2026-12-28. Steps 1 and 2 are built, not tried in-world. Steps 3 and 4 were written on the user's word before step 0, and are built. Step 4 is on by default since 2026-12-29: 2.16 million searches compared in an 11 minute session, none different. No teleport or crowd in it. Step 0 waits for the user.
 
 Goal: fewer milliseconds on the main thread in busy places, with no visible loss. In the measured spot: from 36 to about 42 FPS (28 to about 23.5 ms). That is an estimate, not a promise.
 
@@ -90,7 +90,7 @@ As written (setting `FSParallelParticles`, on):
 
 A debug setting runs the old way as well and compares both lists in every frame. It has to stay silent for a whole session before the new way becomes the default.
 
-As written: `fscullwalk.h` (split, search, join) and `LLSpatialPartition::cullParallel()`. All trees of one view share one round of the workers. Settings: `FSParallelCull` (off) and `FSParallelCullCheck` (off), which searches again with the old code after joining and logs under `ParallelCull`: up to 10 differences, and once a minute the number of searches compared.
+As written: `fscullwalk.h` (split, search, join) and `LLSpatialPartition::cullParallel()`. All trees of one view share one round of the workers. Settings: `FSParallelCull` (on) and `FSParallelCullCheck` (off), which searches again with the old code after joining and logs under `ParallelCull`: up to 10 differences, and once a minute the number of searches compared.
 
 The 3.6 ms in the recording: shadows 1.5 (nearly all of it can be split), main view 1.8 (0.7 of it reading occlusion results, 0.3 `rebound()`), reflections 0.2.
 

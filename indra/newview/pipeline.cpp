@@ -3562,7 +3562,7 @@ void LLPipeline::updateCull(LLCamera& camera, LLCullResult& result, bool hud_att
 
     sCull->clear();
 
-    static LLCachedControl<bool> parallel_cull(gSavedSettings, "FSParallelCull", false);
+    static LLCachedControl<bool> parallel_cull(gSavedSettings, "FSParallelCull", true);
     static LLCachedControl<bool> check_parallel_cull(gSavedSettings, "FSParallelCullCheck", false);
     const bool parallel = parallel_cull && !hud_attachments;
     static std::vector<LLSpatialPartition*> partitions;

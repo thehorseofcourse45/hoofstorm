@@ -374,13 +374,13 @@
   <key>FSParallelCull</key>
   <map>
     <key>Comment</key>
-    <string>Find visible objects on worker threads. Off until FSParallelCullCheck has reported no difference for a whole session.</string>
+    <string>Find visible objects on worker threads. Turn off if objects go missing.</string>
     <key>Persist</key>
     <integer>1</integer>
     <key>Type</key>
     <string>Boolean</string>
     <key>Value</key>
-    <integer>0</integer>
+    <integer>1</integer>
   </map>
   <key>FSParallelCullCheck</key>
   <map>
