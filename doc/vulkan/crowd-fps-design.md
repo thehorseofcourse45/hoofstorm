@@ -1,6 +1,6 @@
 # Design: more FPS in busy places
 
-Status: approved 2026-12-28. Steps 1 and 2 are built, not tried in-world. Step 0 waits for the user.
+Status: approved 2026-12-28. Steps 1 and 2 are built, not tried in-world. Steps 3 and 4 were written on the user's word before step 0, and are built. First short in-world check of step 4: no differences. Step 0 waits for the user.
 
 Goal: fewer milliseconds on the main thread in busy places, with no visible loss. In the measured spot: from 36 to about 42 FPS (28 to about 23.5 ms). That is an estimate, not a promise.
 
@@ -39,8 +39,8 @@ Each step is its own commit after a full build, with a debug setting that switch
 | 0 | Measure a real crowd: the user stands in a busy club for 3 minutes and says so. No build | - | - | none |
 | 1 | Remove waste | about 1 ms | 0.5-0.7 ms | low |
 | 2 | Reflections refresh half as often while the frame rate is low | 2.2 ms | about 1 ms | low |
-| 3 | Particles on worker threads | 2.2 ms | 1-1.3 ms | medium |
-| 4 | Finding visible objects on worker threads | 3.8 ms | 1.5-2 ms | high |
+| 3 | Particles on worker threads | 2.2 ms, of which about 0.5 can be split | 0.2-0.4 ms here, more with many particles | medium |
+| 4 | Finding visible objects on worker threads | 3.8 ms, of which about 2.1 can be split | 1-1.5 ms | high |
 | 5 | Decide the rest from step 0 | - | - | - |
 
 ### 1. Remove waste
@@ -59,15 +59,22 @@ Settings: `FSSkipRedundantWork` switches step 1 off (pointer and lights), `FSPro
 
 ### 3. Particles
 
-`LLViewerPartGroup::updateParticles` moves the particles of one group. Groups are independent, except for three things, which stay on the main thread:
+`LLViewerPartGroup::updateParticles` moves the particles of one group. Groups are independent, except for two things, which stay on the main thread:
 
 - particles that die or move to another group: workers only note them, the main thread applies the list afterwards
-- ribbon particles, which read the previous particle
 - particles with a callback
 
 Writing the corners of each particle (`LLParticlePartition::getGeometry`) is split over the workers too. Sorting by distance and making the draw list stay on the main thread, so the order on screen does not change.
 
 `FSParallelPool` (`fsparallelfor.h`) already does this kind of split for avatar animation.
+
+As written (setting `FSParallelParticles`, on):
+
+- `moveParticles()` runs on the workers, `settleParticles()` on the main thread. Below 512 moving particles nothing is split.
+- Ribbon particles move on the workers too: only drawing reads the previous particle, and by then nothing moves.
+- One intended difference, with the setting on or off: every group moves first, then particles change groups. Before, a particle that went to a later group was moved twice in that frame.
+- Corners are split only for a group of at least 1024 particles. Waking the workers costs more than writing fewer.
+- The recording shows less to gain than the table said: moving takes 0.4 ms and writing corners 0.24 ms. The rest of the 2.2 ms is work on faces and draw lists. If the gain stays below 0.3 ms in a crowd, the step goes again.
 
 ### 4. Finding visible objects
 
@@ -76,12 +83,16 @@ Writing the corners of each particle (`LLParticlePartition::getGeometry`) is spl
 | Obstacle | Solution |
 | --- | --- |
 | Results go into one global list (`sCull`) | Each task has its own list. The main thread joins them in the old order |
-| The camera number is a global (`LLViewerCamera::sCurCameraID`) | Pass it to the task |
+| The camera number is a global (`LLViewerCamera::sCurCameraID`) | It cannot change: the main thread takes part in the search |
 | `rebound()` changes the tree | Run it first, on the main thread |
-| `checkOcclusion()` reads results from the render thread and changes the group | Tasks use the state from the last check; the main thread updates it while joining. Something that comes into view can appear one frame later |
+| `checkOcclusion()` reads results from the render thread and changes the group | Tasks use the state from the last check and note the group. The main thread checks it while joining: it drops a branch that turned hidden and searches one that turned visible itself. Nothing appears later than before |
 | `markOccluder`, `updateDistance`, counters | Done while joining |
 
 A debug setting runs the old way as well and compares both lists in every frame. It has to stay silent for a whole session before the new way becomes the default.
+
+As written: `fscullwalk.h` (split, search, join) and `LLSpatialPartition::cullParallel()`. All trees of one view share one round of the workers. Settings: `FSParallelCull` (off) and `FSParallelCullCheck` (off), which searches again with the old code after joining and logs under `ParallelCull`: up to 10 differences, and once a minute the number of searches compared.
+
+The 3.6 ms in the recording: shadows 1.5 (nearly all of it can be split), main view 1.8 (0.7 of it reading occlusion results, 0.3 `rebound()`), reflections 0.2.
 
 `stateSort` is the largest item, but it changes objects, builds geometry and fills draw lists as it goes. Splitting it would touch most of the upstream drawing code. Not proposed now.
 
@@ -97,8 +108,9 @@ Candidates, chosen by the crowd measurement: the parts of the avatar update that
 
 ## Tests
 
-- Step 3: a stand-alone test moves the same particles serially and in parallel and compares positions, ages and the list of dead ones.
-- Step 4: a test with an artificial tree compares both result lists, including their order; then the in-world comparison above.
+- `indra/newview/tests/fsparallel_test.cpp`, passes 2026-12-28:
+  - Step 3: moves simple stand-in particles serially and in parallel and compares positions, ages and dead ones. The viewer's own particle code is not covered.
+  - Step 4: 3000 rounds with artificial trees, 1.2 million nodes. Compares everything the main thread does, its order, and the occlusion state afterwards, with branches turning hidden and visible. Then the in-world comparison above.
 - All Vulkan suites as before. Only `llvulkan_frame_pacing_test` may fail.
 - In-world, by the user: particles, ribbons, reflections, tooltips and hover text, fast camera turns (missing or late objects), then on and off in the same spot for 2 minutes each.
 
